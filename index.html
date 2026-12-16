@@ -1,0 +1,3588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>胖达趣味数独 Pandoku</title>
+<style>
+  :root{
+    --bg:#F4EFE9;
+    --card:#FFFFFF;
+    --ink:#4A3728;
+    --ink-2:#8A7566;
+    --ink-3:#B8A898;
+    --gold:#F5A623;
+    --gold-2:#FFD36B;
+    --red:#E5484D;
+    --green:#2FA14E;
+    --shadow:0 2px 8px rgba(74,55,40,.10);
+    --shadow-2:0 6px 18px rgba(74,55,40,.16);
+    --home-1:#FFF9EE;
+    --home-2:#F6EFE4;
+    --home-grid:#F1E4D3;
+    --logo:#8B4A2B;
+    --chip:#EADFD3;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+    background:var(--bg);color:var(--ink);
+    -webkit-user-select:none;user-select:none;
+    overflow:hidden;
+  }
+  .app{
+    max-width:520px;margin:0 auto;height:100vh;
+    display:flex;flex-direction:column;
+    padding:10px 12px 8px;
+  }
+
+  /* ================= HUD 第一行 ================= */
+  .hud1{display:flex;align-items:flex-start;justify-content:space-between;flex-shrink:0}
+  .icon-btn{
+    width:40px;height:40px;border-radius:50%;border:none;background:var(--card);color:var(--ink);
+    box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer;
+    transition:transform .12s;
+  }
+  .icon-btn:active{transform:scale(.92)}
+  .icon-btn svg{width:22px;height:22px}
+  .hud-mid{display:flex;gap:34px;padding-top:2px}
+  .stat{text-align:center}
+  .stat .lb{font-size:13px;color:var(--ink-2);font-weight:600;letter-spacing:1px}
+  .stat .vl{font-size:24px;font-weight:800;color:var(--ink);line-height:1.15;font-variant-numeric:tabular-nums}
+
+  /* ================= HUD 第二行 ================= */
+  .hud2{display:flex;align-items:center;justify-content:center;gap:26px;margin-top:8px;flex-shrink:0}
+  .prog{display:flex;align-items:center;gap:6px}
+  .prog .ico{width:26px;height:26px;display:block}
+  .prog .ico svg{width:100%;height:100%}
+  .prog .tx{font-size:18px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+  .hearts{display:flex;gap:3px}
+  .hearts svg{width:26px;height:26px;transition:transform .25s,opacity .25s}
+  .hearts svg.gone{opacity:.28;transform:scale(.86)}
+
+  /* ================= 规则卡 ================= */
+  .rules{
+    display:flex;background:var(--card);border-radius:12px;
+    box-shadow:var(--shadow);margin-top:8px;padding:7px 4px;flex-shrink:0;
+  }
+  .rule{flex:1;display:flex;align-items:center;gap:6px;padding:0 6px;border-right:1px solid #F0E8E0}
+  .rule:last-child{border-right:none}
+  .mini{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:1.5px;
+    width:38px;height:38px;flex-shrink:0;background:#D9CBB9;padding:1.5px;border-radius:3px;
+  }
+  .mini i{background:#9A6B45;border-radius:1px;display:block;position:relative}
+  .mini i.x::after{
+    content:"";position:absolute;inset:22%;
+    background:
+      linear-gradient(45deg,transparent 42%,#fff 42%,#fff 58%,transparent 58%),
+      linear-gradient(-45deg,transparent 42%,#fff 42%,#fff 58%,transparent 58%);
+  }
+  .mini i.c{background:#C2452F}
+  .mini i.c::after{
+    content:"";position:absolute;left:50%;top:50%;width:66%;height:66%;
+    transform:translate(-50%,-50%);border-radius:50%;
+    background:#fff;box-shadow:inset 0 0 0 2px #2b2b2b;
+  }
+  .rule .rt{font-size:11px;line-height:1.3;color:var(--ink-2);font-weight:600}
+  .rule .rt b{display:block;color:var(--ink);font-weight:800}
+
+  /* ================= 棋盘 ================= */
+  .board-wrap{
+    flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+    margin:8px 0;position:relative;
+    container-type:size;
+  }
+  .board{
+    display:grid;gap:3px;
+    width:100%;                 /* 旧浏览器兜底 */
+    width:min(100cqw,100cqh);   /* 取可用宽高中较小者，绝不溢出 */
+    aspect-ratio:1/1;
+    background:var(--card);border-radius:10px;padding:3px;
+    box-shadow:var(--shadow);touch-action:none;
+  }
+  .cell{
+    position:relative;border-radius:6px;background:var(--c);
+    display:grid;place-items:center;cursor:pointer;overflow:hidden;
+    transition:filter .12s;
+  }
+  .cell:active{filter:brightness(.9)}
+  .cell .x{
+    width:56%;height:56%;opacity:0;transform:scale(.4);
+    transition:transform .14s cubic-bezier(.34,1.56,.64,1),opacity .12s;
+  }
+  .cell.marked .x{opacity:1;transform:scale(1)}
+  .cell .panda{width:84%;height:84%}
+  .cell.bad .x{opacity:1;transform:scale(1.25)}
+  .cell.bad .x path{stroke:#E5484D}
+  .cell.shake{animation:shake .38s}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    20%,60%{transform:translateX(-5px)}
+    40%,80%{transform:translateX(5px)}
+  }
+  .cell.hint{animation:hintPulse 1s ease-in-out infinite}
+  @keyframes hintPulse{
+    0%,100%{box-shadow:inset 0 0 0 3px #fff, 0 0 0 2px var(--gold)}
+    50%{box-shadow:inset 0 0 0 5px #fff, 0 0 0 4px var(--gold)}
+  }
+  .cell .panda .p-sway{transform-box:fill-box;transform-origin:center;animation:pSway 2.8s ease-in-out infinite}
+  @keyframes pSway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  .cell .panda .p-eyes{transform-box:fill-box;transform-origin:center;animation:pBlink 3.4s infinite}
+  @keyframes pBlink{0%,90%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}}
+  .cell .panda .p-pupils{transform-box:fill-box;transform-origin:center;animation:pPeek 4.4s ease-in-out infinite}
+  @keyframes pPeek{0%,100%{transform:translateX(0)}30%{transform:translateX(2.4px)}70%{transform:translateX(-2.4px)}}
+  .cell .panda.pop{animation:pop .42s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes pop{from{transform:scale(.2) rotate(-22deg)}to{transform:scale(1) rotate(0)}}
+
+  /* ================= 生成中加载态 ================= */
+  .loading{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:10px;background:rgba(244,239,233,.92);z-index:6;border-radius:10px;
+  }
+  .loading.show{display:flex}
+  .ld-panda{width:66px;height:66px;animation:ldBob .9s ease-in-out infinite}
+  .ld-panda svg{width:100%;height:100%}
+  @keyframes ldBob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-8px) rotate(6deg)}}
+  .ld-txt{font-size:13px;font-weight:700;color:var(--ink-2)}
+
+  /* ================= 社交提示条 ================= */
+  /* 开局提示：贴在棋盘上沿之外（棋盘与关卡信息条之间的空隙），绝不盖住格子 */
+  .tipbar{
+    position:absolute;left:50%;top:0;transform:translate(-50%,-100%);
+    width:max-content;max-width:calc(100% + 24px);
+    background:rgba(40,30,24,.88);color:#fff;
+    padding:8px 14px;border-radius:12px;text-align:center;font-size:13px;font-weight:700;
+    box-shadow:0 4px 14px rgba(40,30,24,.22);
+    opacity:0;pointer-events:none;transition:opacity .35s;z-index:5;
+  }
+  .tipbar.show{opacity:1}
+  .tipbar em{font-style:normal;color:var(--gold-2)}
+
+  /* ================= 底部道具栏（较原版缩小约 30%，去掉文字标签） ================= */
+  .tools-wrap{padding-bottom:12px;flex-shrink:0}
+  .tools{display:flex;justify-content:center;gap:30px;position:relative}
+  .tool{
+    width:46px;height:46px;border-radius:50%;border:none;background:var(--card);
+    box-shadow:var(--shadow-2);display:grid;place-items:center;cursor:pointer;
+    position:relative;transition:transform .12s;
+  }
+  .tool:active{transform:scale(.93)}
+  .tool svg{width:26px;height:26px;display:block}
+  .tool .badge{
+    position:absolute;top:-3px;right:-5px;min-width:18px;height:18px;padding:0 4px;
+    border-radius:9px;background:var(--red);color:#fff;font-size:10px;font-weight:800;
+    display:grid;place-items:center;box-shadow:0 2px 6px rgba(229,72,77,.4);
+  }
+  .tool.empty .badge{background:#B8A898}
+  .tool.empty{opacity:.72}
+
+  /* ================= 提示（推理）浮层 ================= */
+  /* 暗化交给 .app.hinting 逐元素处理，这样目标格可以单独「亮起来」 */
+  .app.hinting .hud1,.app.hinting .hud2,.app.hinting .rules,
+  .app.hinting .diff,.app.hinting .tools-wrap,.app.hinting .banner{
+    opacity:.26;transition:opacity .2s;
+  }
+  .app.hinting .cell{filter:brightness(.36) saturate(.7)}
+  /* 依据格：提示理由所依赖的候选格（比普通暗格亮 + 白色虚线内框，方便对照理由） */
+  .app.hinting .cell.h-focus{
+    filter:brightness(.86) saturate(.95);
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.92);
+    outline:2px dashed rgba(255,255,255,.95);
+    outline-offset:-6px;
+    border-radius:9px;
+  }
+  .app.hinting .cell.h-target{
+    filter:none;
+    box-shadow:0 0 0 3px #fff,0 0 0 6px var(--gold);
+    z-index:2;
+  }
+  .app.hinting .cell.h-target .x{opacity:1;transform:scale(1)}
+  .app.hinting .cell.h-err{
+    filter:none;
+    box-shadow:0 0 0 3px #fff,0 0 0 6px var(--red);
+    z-index:2;
+  }
+  .hintmask{
+    position:fixed;inset:0;z-index:40;display:none;
+    flex-direction:column;align-items:center;
+  }
+  .hintmask.show{display:flex;animation:fade .2s ease-out}
+  .hintcard{
+    position:absolute;left:50%;transform:translateX(-50%);
+    width:max-content;max-width:88%;
+    background:#fff;border-radius:16px;padding:15px 20px;
+    font-size:15px;font-weight:700;line-height:1.55;color:#3A2A20;text-align:center;
+    box-shadow:0 10px 28px rgba(0,0,0,.4);
+  }
+  .hintcard .cn{font-weight:900}
+  .hintcard .ex{color:#E5484D;font-weight:900}
+  .hintcard .num{color:#D2452F;font-weight:900}
+  .hintcard .sub{display:block;margin-top:6px;font-size:12px;font-weight:600;color:#8A7566}
+  .hintacts{
+    position:absolute;left:0;right:0;
+    display:flex;flex-direction:column;align-items:center;gap:12px;
+  }
+  .btn.apply{
+    border:none;border-radius:99px;padding:14px 66px;font-size:20px;font-weight:800;color:#fff;
+    background:linear-gradient(180deg,#FFAE45,#F58A1F);
+    box-shadow:0 4px 0 #C96A12,0 10px 22px rgba(0,0,0,.35);
+    cursor:pointer;transition:transform .1s;
+  }
+  .btn.apply:active{transform:translateY(3px);box-shadow:0 1px 0 #C96A12,0 6px 14px rgba(0,0,0,.35)}
+
+  /* ================= Banner 广告位 ================= */
+  .banner{
+    margin-top:6px;height:50px;border-radius:6px;flex-shrink:0;
+    background:linear-gradient(90deg,#2C3E50,#4A6074);
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    color:#fff;font-size:12px;font-weight:700;position:relative;overflow:hidden;
+  }
+  .banner .adtag{
+    position:absolute;left:6px;top:5px;font-size:9px;background:rgba(255,255,255,.22);
+    padding:1px 5px;border-radius:3px;font-weight:700;
+  }
+  .banner .adclose{
+    position:absolute;right:6px;top:5px;width:14px;height:14px;border-radius:50%;
+    background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:9px;
+  }
+
+  /* ================= 难度条 ================= */
+  .diff{display:flex;gap:5px;justify-content:center;margin-top:8px;flex-shrink:0}
+  .diff button{
+    border:none;background:#EADFD3;color:var(--ink-2);border-radius:99px;
+    padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer;
+  }
+  .diff button.active{background:var(--ink);color:#fff}
+
+  /* ================= 弹窗通用 ================= */
+  .scrim{
+    position:fixed;inset:0;background:rgba(28,20,16,.82);
+    display:none;align-items:center;justify-content:center;z-index:50;
+    flex-direction:column;
+  }
+  .scrim.show{display:flex;animation:fade .25s ease-out}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  /* ================= 排行榜 ================= */
+  .rk-wrap{width:100%;max-width:430px;padding:0 14px}
+  .rk-head{text-align:center;margin-bottom:16px}
+  .rk-time{
+    display:inline-flex;align-items:center;gap:6px;margin-top:8px;
+    background:linear-gradient(180deg,#FFE7A8,#F5C45C);color:#7A4A05;
+    padding:6px 16px;border-radius:99px;font-size:16px;font-weight:800;
+    box-shadow:0 3px 10px rgba(245,166,35,.35);
+  }
+  .rk-list{display:flex;flex-direction:column;gap:10px}
+  .rk-row{
+    display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;
+    background:var(--card);box-shadow:0 3px 10px rgba(0,0,0,.25);position:relative;
+  }
+  .rk-row.top{background:linear-gradient(90deg,#FFE08A,#FFD15C)}
+  .rk-rank{
+    width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+    font-size:14px;font-weight:900;color:#fff;flex-shrink:0;
+  }
+  .rk-rank.r1{background:linear-gradient(180deg,#FFD24A,#E9A100)}
+  .rk-rank.r2{background:linear-gradient(180deg,#C9D3DC,#9AA7B4)}
+  .rk-rank.r3{background:linear-gradient(180deg,#E9A56B,#C2703A)}
+  .rk-rank.r4{background:#B8A898}
+  .rk-ava{
+    width:48px;height:48px;border-radius:10px;flex-shrink:0;overflow:hidden;
+    border:3px solid #F5B942;background:#fff;display:grid;place-items:center;
+  }
+  .rk-ava svg{width:40px;height:40px}
+  .rk-name{flex:1;font-size:17px;font-weight:800;color:#D2452F;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rk-row:not(.top) .rk-name{color:var(--ink)}
+  .rk-coin{display:flex;align-items:center;gap:5px;font-size:17px;font-weight:800;color:var(--ink)}
+  .rk-coin svg{width:22px;height:22px}
+  .rk-me{outline:3px solid var(--green);outline-offset:2px}
+
+  /* ================= 通关动画 ================= */
+  @keyframes winBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+  /* 结算层：加深遮罩，避免棋盘透出来干扰文字 */
+  .btn{
+    border:none;border-radius:99px;padding:12px 26px;font-size:15px;font-weight:800;
+    cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18);
+  }
+  .btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+  .btn.gold{background:linear-gradient(180deg,#FFD36B,#F5A623);color:#6B3F00}
+  .btn.ghost{background:rgba(255,255,255,.18);color:#fff}
+
+  /* ================= 设置/暂停 sheet ================= */
+  .sheet{
+    background:var(--card);border-radius:20px;padding:20px 18px;width:88%;max-width:360px;
+    box-shadow:var(--shadow-2);
+  }
+  .sheet h3{margin:0 0 14px;font-size:18px;font-weight:900;text-align:center}
+  .sheet .opt{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:12px 4px;border-bottom:1px solid #F0E8E0;font-size:15px;font-weight:700;
+  }
+  .sheet .opt:last-of-type{border-bottom:none}
+  .sw{width:46px;height:26px;border-radius:13px;background:#D9CBB9;position:relative;
+    cursor:pointer;transition:background .2s;border:none}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;
+    border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .sw.on{background:var(--green)}
+  .sw.on::after{transform:translateX(20px)}
+  .sheet .acts{display:flex;gap:10px;margin-top:16px}
+  .sheet .acts .btn{flex:1;padding:11px;font-size:14px;box-shadow:none}
+  .btn.dark{background:var(--ink);color:#fff}
+  .btn.line{background:#EFE6DB;color:var(--ink)}
+
+  /* ================= 我的档案 ================= */
+  #scrimMe .sheet{max-width:380px}
+  .me-prev{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:4px}
+  .me-prev .ava{
+    width:72px;height:72px;border-radius:18px;overflow:hidden;flex-shrink:0;
+    border:4px solid #E0524E;background:#FFF6E5;box-shadow:0 3px 8px rgba(74,55,40,.14);
+  }
+  .me-prev .ava svg{width:100%;height:100%;display:block}
+  .me-prev .nm{font-size:20px;font-weight:900;color:var(--ink);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .me-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .me-cell{
+    aspect-ratio:1;border-radius:14px;border:3px solid transparent;background:#fff;padding:0;
+    overflow:hidden;cursor:pointer;box-shadow:var(--shadow);transition:transform .1s;
+  }
+  .me-cell:active{transform:scale(.94)}
+  .me-cell svg{width:100%;height:100%;display:block}
+  .me-cell.on{border-color:var(--green);box-shadow:0 0 0 3px rgba(47,161,78,.28)}
+  .me-input{
+    width:100%;box-sizing:border-box;border:2px solid #EADFD2;border-radius:12px;
+    padding:11px 14px;font-size:16px;font-weight:800;color:var(--ink);background:#fff;
+    outline:none;font-family:inherit;
+  }
+  .me-input:focus{border-color:var(--green)}
+
+  /* ================= 屏幕切换 ================= */
+  .screen{display:none;flex-direction:column;height:100%;min-height:0}
+  .screen.on{display:flex}
+
+  /* ================= 首页（参考 Meowdoku 排版） ================= */
+  #scrHome{
+    margin:-10px -12px -8px;padding:14px 16px 20px;
+    background:radial-gradient(circle at 50% 0%,var(--home-1) 0%,var(--home-2) 62%);
+    position:relative;overflow:hidden;
+  }
+  #scrHome::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.6;
+    background-image:
+      linear-gradient(var(--home-grid) 2px,transparent 2px),
+      linear-gradient(90deg,var(--home-grid) 2px,transparent 2px);
+    background-size:66px 66px;
+  }
+  .h-top{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2}
+  .h-ava{
+    width:60px;height:60px;border-radius:16px;border:4px solid #E0524E;background:#FFF6E5;
+    padding:0;overflow:hidden;cursor:pointer;box-shadow:0 3px 8px rgba(74,55,40,.14);
+  }
+  .h-ava svg{width:100%;height:100%;display:block}
+  .h-pill{
+    display:flex;align-items:center;gap:7px;background:#fff;border-radius:99px;
+    padding:8px 22px;box-shadow:0 3px 10px rgba(74,55,40,.10);
+    font-size:19px;font-weight:800;color:#5A4636;
+  }
+  .h-pill svg{width:24px;height:24px;display:block}
+  .h-logo{margin-top:22px;text-align:center;position:relative;z-index:2;line-height:1}
+  .h-logo .l1,.h-logo .l2{font-size:54px;font-weight:900;color:var(--logo);letter-spacing:3px}
+  .h-logo .l2{margin-top:-2px}
+  .h-logo .o-ring{
+    display:inline-block;width:.62em;height:.62em;border-radius:50%;
+    border:.14em solid #F5A623;vertical-align:.02em;margin:0 .05em;
+  }
+  .h-logo .h-sub{
+    margin-top:10px;font-size:15px;font-weight:800;color:#B08A6E;letter-spacing:6px;
+  }
+  .h-sp{flex:1;min-height:8px}
+
+  /* 排行榜入口：领奖台小组件 + 计时胶囊 */
+  .h-rank{
+    position:relative;z-index:2;align-self:flex-start;
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    background:none;border:none;cursor:pointer;padding:4px 6px;
+  }
+  .h-rank .cap{font-size:11px;font-weight:800;color:#B08A6E;letter-spacing:2px}
+  .h-pod{display:flex;align-items:flex-end;gap:4px}
+  .h-pod i{
+    display:grid;place-items:center;font-style:normal;font-weight:900;color:#fff;
+    border-radius:7px;box-shadow:0 2px 6px rgba(0,0,0,.12);
+  }
+  .h-pod i.b1{width:40px;height:50px;background:linear-gradient(180deg,#FFD24A,#F0A818);font-size:20px}
+  .h-pod i.b2{width:30px;height:36px;background:linear-gradient(180deg,#C9D2F2,#A0ABE2);font-size:15px}
+  .h-pod i.b3{width:30px;height:36px;background:linear-gradient(180deg,#F7B79A,#EC8A68);font-size:15px}
+  .h-rank .tm{
+    display:flex;align-items:center;gap:5px;background:#6E5A4C;color:#fff;
+    border-radius:99px;padding:3px 12px;font-size:13px;font-weight:800;
+    font-variant-numeric:tabular-nums;
+  }
+  .h-rank .tm svg{width:14px;height:14px}
+
+  /* 底部主按钮区 */
+  .h-actions{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center}
+  .h-tab{
+    background:#E07B1F;color:#fff;font-size:15px;font-weight:800;
+    padding:5px 28px;border-radius:10px 10px 0 0;margin-bottom:-13px;position:relative;z-index:1;
+  }
+  /* 深红只留给困难关：普通关不要那圈红框 */
+  .h-tab.hard{background:#D64545}
+  .h-btn{
+    width:80%;max-width:310px;border:none;border-radius:99px;cursor:pointer;
+    padding:17px 0;font-size:25px;font-weight:800;color:#fff;letter-spacing:1px;
+    transition:transform .1s;position:relative;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .h-btn:active{transform:translateY(2px)}
+  .h-btn.orange{
+    background:linear-gradient(180deg,#FFB23E,#F58A1F);
+    box-shadow:0 8px 18px rgba(245,138,31,.35);
+  }
+  .h-btn.orange.hard{box-shadow:0 0 0 4px #D64545,0 8px 18px rgba(245,138,31,.35)}
+  .h-lockico{display:none;width:23px;height:23px;flex-shrink:0}
+  .h-lockico svg{width:100%;height:100%;display:block}
+  .h-btn.locked .h-lockico{display:block}
+  .h-btn.blue{
+    margin-top:16px;background:linear-gradient(180deg,#B9B4F5,#9A93EC);
+    box-shadow:0 8px 18px rgba(154,147,236,.35);
+  }
+  .h-ribbon{
+    position:absolute;right:-6px;top:-13px;background:#E0409A;color:#fff;
+    font-size:12px;font-weight:800;padding:4px 12px;border-radius:6px;
+    box-shadow:0 2px 6px rgba(224,64,154,.4);transform:skewX(-10deg);
+  }
+
+  /* ================= 关卡列表 ================= */
+  #scrimLevels{background:var(--bg);align-items:stretch;justify-content:flex-start}
+  .lv-sheet{
+    flex:1;display:flex;flex-direction:column;min-height:0;
+    max-width:520px;width:100%;margin:0 auto;padding:12px 14px 0;
+  }
+  .lv-head{display:flex;align-items:center;gap:10px;padding:4px 0 12px;flex-shrink:0}
+  .lv-title{flex:1;text-align:center;font-size:19px;font-weight:900}
+  .lv-body{flex:1;min-height:0;overflow-y:auto;padding-bottom:24px}
+  .lv-ch{margin-bottom:18px}
+  .lv-ch-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 9px}
+  .lv-ch-h b{font-size:15px;font-weight:900}
+  .lv-ch-h span{font-size:12px;color:var(--ink-2);font-weight:700}
+  .lv-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .lv-cell{
+    aspect-ratio:1/1;border-radius:13px;border:none;background:#fff;
+    box-shadow:var(--shadow);font-size:17px;font-weight:900;color:var(--ink);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    cursor:pointer;position:relative;padding:0;
+  }
+  .lv-cell .sz{font-size:9px;font-weight:800;color:var(--ink-3)}
+  .lv-cell .st{font-size:8px;letter-spacing:1px;color:var(--gold);height:9px}
+  .lv-cell.done{background:linear-gradient(180deg,#EAF8EE,#D6F0DD)}
+  .lv-cell.cur{
+    background:linear-gradient(180deg,#FFD36B,#F5A623);color:#6B3F00;
+    box-shadow:0 0 0 3px #fff,0 0 0 5px var(--gold);
+  }
+  .lv-cell.cur .sz,.lv-cell.cur .st{color:#8A5A00}
+  .lv-cell.lock{background:var(--chip);color:var(--ink-3);cursor:not-allowed;box-shadow:none}
+  .lv-cell.lock .sz{color:#C9B8A6}
+
+  /* ================= 排行榜（参考 Meowdoku 排版） ================= */
+  #scrimRank{
+    background:linear-gradient(180deg,#FFF1CF 0%,#F8EBD3 42%,#F4EFE9 100%);
+    align-items:stretch;justify-content:flex-start;
+  }
+  .rk2{
+    flex:1;display:flex;flex-direction:column;min-height:0;
+    max-width:520px;width:100%;margin:0 auto;padding:14px 14px 18px;
+  }
+  .rk2-top{display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+  .rk2-btn{
+    width:40px;height:40px;border-radius:50%;border:none;background:#fff;
+    box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer;
+    font-size:17px;font-weight:900;color:#8A7566;flex-shrink:0;
+  }
+  .rk2-ribbon{
+    position:relative;isolation:isolate;
+    background:linear-gradient(180deg,#FFD766,#F5B93C);
+    padding:9px 48px;border-radius:8px;font-size:22px;font-weight:900;color:#fff;
+    text-shadow:0 1px 2px rgba(150,95,0,.55);box-shadow:0 4px 12px rgba(245,185,60,.4);
+  }
+  .rk2-ribbon::before,.rk2-ribbon::after{
+    content:"";position:absolute;top:9px;bottom:-9px;width:26px;background:#E3A327;z-index:-1;
+  }
+  .rk2-ribbon::before{left:-15px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,38% 50%)}
+  .rk2-ribbon::after{right:-15px;clip-path:polygon(0 0,100% 0,62% 50%,100% 100%,0 100%)}
+  .rk2-time{
+    align-self:center;margin-top:12px;display:inline-flex;align-items:center;gap:6px;
+    background:#fff;border-radius:99px;padding:5px 18px;
+    font-size:15px;font-weight:800;color:#7A4A05;box-shadow:var(--shadow);flex-shrink:0;
+  }
+  .rk2-time svg{width:17px;height:17px}
+  /* 前三名领奖台：常驻在列表上方，永远显示当前前三（列表里那三行只是普通行） */
+  .rk2-podium{display:flex;align-items:flex-end;justify-content:center;gap:7px;margin-top:14px;flex-shrink:0}
+  .pd{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+  .pd-ava{
+    width:64px;height:64px;border-radius:14px;background:#fff;display:grid;place-items:center;
+    margin-bottom:-9px;position:relative;z-index:2;box-shadow:0 3px 8px rgba(0,0,0,.12);
+  }
+  .pd-ava svg{width:50px;height:50px}
+  .pd.me .pd-ava{box-shadow:0 0 0 3px var(--green),0 3px 8px rgba(0,0,0,.12)}
+  .pd-body{width:100%;border-radius:16px 16px 0 0;padding:18px 4px 8px;text-align:center;position:relative}
+  .pd1 .pd-body{background:linear-gradient(180deg,#FFE48A,#F7C64E);min-height:118px}
+  .pd2 .pd-body{background:linear-gradient(180deg,#CDD5F4,#A9B4E6);min-height:98px}
+  .pd3 .pd-body{background:linear-gradient(180deg,#F8BBA0,#EE8E6E);min-height:88px}
+  .pd-rank{
+    width:30px;height:30px;border-radius:50%;display:grid;place-items:center;margin:-30px auto 4px;
+    font-size:15px;font-weight:900;color:#fff;border:3px solid #fff;position:relative;z-index:3;
+  }
+  .pd1 .pd-rank{background:#F5A623}
+  .pd2 .pd-rank{background:#7C8BD9}
+  .pd3 .pd-rank{background:#E0704A}
+  .pd-name{
+    font-size:14px;font-weight:900;color:#fff;padding:0 4px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.18);
+  }
+  .pd-coin{
+    display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.78);
+    border-radius:99px;padding:2px 10px;margin-top:4px;font-size:13px;font-weight:900;color:#7A4A05;
+  }
+  .pd-coin svg{width:15px;height:15px}
+  /* 前三换人时整组弹一下 */
+  .rk2-podium.swap .pd{animation:pdPop .5s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes pdPop{0%{transform:translateY(8px) scale(.9)}100%{transform:none}}
+  .rk2-list{
+    flex:1;min-height:0;overflow-y:auto;margin-top:14px;position:relative;
+    display:flex;flex-direction:column;gap:8px;padding-bottom:4px;
+  }
+  .rk2-row{
+    display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;
+    padding:8px 12px;box-shadow:var(--shadow);flex-shrink:0;
+  }
+  .rk2-row.r1{background:linear-gradient(90deg,#FFE9B0,#FFF1D2)}
+  .rk2-row.r2{background:linear-gradient(90deg,#E3E8FA,#F0F2FD)}
+  .rk2-row.r3{background:linear-gradient(90deg,#FBDCCF,#FEEAE1)}
+  .rk2-row.me{outline:3px solid var(--green);outline-offset:1px}
+  .rk2-rk{
+    width:30px;height:30px;flex-shrink:0;display:grid;place-items:center;
+    font-size:16px;font-weight:900;color:#8A7566;
+  }
+  .rk2-rk.b1,.rk2-rk.b2,.rk2-rk.b3{width:34px;height:34px;border-radius:50%;color:#fff;font-size:15px}
+  .rk2-rk.b1{background:#F5A623}
+  .rk2-rk.b2{background:#7C8BD9}
+  .rk2-rk.b3{background:#E0704A}
+  .rk2-av{
+    width:46px;height:46px;border-radius:11px;flex-shrink:0;overflow:hidden;
+    border:3px solid #F5B942;background:#fff;display:grid;place-items:center;
+  }
+  .rk2-av svg{width:38px;height:38px}
+  .rk2-nm{
+    flex:1;min-width:0;font-size:16px;font-weight:900;color:#C2452F;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .rk2-row:not(.r1):not(.r2):not(.r3) .rk2-nm{color:var(--ink)}
+  .rk2-coin{display:flex;align-items:center;gap:5px;font-size:16px;font-weight:900;color:var(--ink);flex-shrink:0}
+  .rk2-coin svg{width:20px;height:20px}
+  .rk2-coin span{background:#FFF3D6;border-radius:99px;padding:2px 11px}
+  .rk2-gift{width:26px;height:26px;flex-shrink:0}
+  .rk2-gift svg{width:100%;height:100%;display:block}
+  .rk2-cta{
+    margin-top:12px;flex-shrink:0;align-self:center;width:74%;max-width:290px;border:none;
+    border-radius:99px;padding:15px 0;font-size:21px;font-weight:800;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,#FFB23E,#F58A1F);box-shadow:0 5px 14px rgba(245,138,31,.35);
+    transition:transform .1s;
+  }
+  .rk2-cta:active{transform:translateY(2px)}
+
+
+  /* 章节标签（替代原难度条：尺寸现在由关卡决定） */
+  .diff .chip{
+    display:inline-flex;align-items:center;gap:6px;background:var(--chip);color:var(--ink-2);
+    border-radius:99px;padding:4px 15px;font-size:12px;font-weight:800;
+  }
+  .diff .chip b{color:var(--ink)}
+
+  .toast{
+    position:fixed;left:50%;bottom:132px;transform:translateX(-50%);
+    background:rgba(40,30,24,.92);color:#fff;padding:10px 18px;border-radius:99px;
+    font-size:13px;font-weight:700;z-index:60;opacity:0;pointer-events:none;
+    transition:opacity .22s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;
+  }
+  .toast.show{opacity:1}
+  .toast.bad{background:rgba(229,72,77,.95)}
+
+  /* ================= 主题（可随时切换） ================= */
+  .theme-btn{
+    width:34px;height:34px;border-radius:50%;border:none;background:var(--card);color:var(--ink);
+    box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer;flex-shrink:0;
+  }
+  .theme-btn svg{width:20px;height:20px}
+  .theme-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .theme-chip{
+    border:none;border-radius:12px;padding:7px 12px;cursor:pointer;
+    background:var(--card);color:var(--ink);box-shadow:var(--shadow);
+    font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px;
+  }
+  .theme-chip .tsw{width:16px;height:16px;border-radius:50%;border:2px solid rgba(0,0,0,.12);flex-shrink:0}
+  .theme-chip.on{outline:3px solid var(--gold);outline-offset:1px}
+  .h-themes{position:relative;z-index:2;margin-top:10px}
+  .h-themes .cap{font-size:11px;font-weight:800;color:var(--ink-3);letter-spacing:2px;text-align:center;margin-bottom:6px}
+
+  /* ================= 连胜倍率链（参考 Meowdoku：x1 › x2 › x4 › x8 › x10） ================= */
+  .chain{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:8px}
+  .chain .tier{
+    position:relative;padding:5px 13px;font-size:14px;font-weight:900;color:#fff;
+    background:linear-gradient(180deg,#FFC64D,#F59E1B);
+    clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%,9px 50%);
+  }
+  .chain .tier:first-child{clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%)}
+  .chain .tier:last-child{clip-path:polygon(0 0,100% 0,100% 100%,0 100%,9px 50%)}
+  .chain .tier.on{background:linear-gradient(180deg,#8CE08A,#3FBF6F);transform:scale(1.08)}
+  .chain .tier.next{background:linear-gradient(180deg,#FFE08A,#F5C45C);color:#7A4A05}
+
+  /* ================= 竹子奖励 ================= */
+
+  /* 领取动画：竹子从顶部飞向「你」那一行 */
+  .fly{
+    position:fixed;width:26px;height:26px;z-index:80;pointer-events:none;
+    transition:transform .62s cubic-bezier(.4,0,.2,1),opacity .62s;
+  }
+  .fly svg{width:100%;height:100%}
+  .rk2-row{transition:transform .45s cubic-bezier(.4,0,.2,1),background .3s}
+  .rk2-row.bump{animation:rowBump .5s ease-out}
+  @keyframes rowBump{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+  .rk2-count{display:inline-block;min-width:2ch;text-align:right}
+  .rk2-count.up{animation:countUp .5s ease-out}
+  @keyframes countUp{0%{transform:scale(1.5);color:#2FA14E}100%{transform:scale(1)}}
+
+  /* ================= 进关百叶窗 ================= */
+  .blinds{
+    position:fixed;inset:0;z-index:95;display:none;pointer-events:none;
+    perspective:900px;overflow:hidden;
+  }
+  .blinds.show{display:block}
+  .blinds i{
+    position:absolute;left:-2%;width:104%;display:block;
+    background:
+      repeating-linear-gradient(180deg,rgba(255,255,255,.18) 0 2px,transparent 2px 9px),
+      linear-gradient(180deg,#FBF1DE 0%,#F3E2C6 38%,#E6CFA9 49%,#D8BC92 52%,#EBD8B8 64%,#F7EAD4 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(120,85,40,.28),0 2px 5px rgba(60,40,15,.22);
+    transform-origin:center center;backface-visibility:hidden;
+    animation:blindFlip .43s cubic-bezier(.45,.05,.55,.95) both;
+  }
+  @keyframes blindFlip{
+    0%{transform:rotateX(0deg);opacity:1}
+    72%{opacity:1}
+    100%{transform:rotateX(90deg);opacity:0}
+  }
+
+  /* ================= 新手引导 ================= */
+  .coach{
+    position:fixed;inset:0;z-index:70;display:none;align-items:flex-end;justify-content:center;
+    background:rgba(28,20,16,.55);padding:0 14px 128px;
+  }
+  .coach.show{display:flex}
+  /* 可操作步骤 / 演示步骤：遮罩放行点击，只保留很轻的压暗 */
+  .coach.pass{background:rgba(28,20,16,.16)}
+  /* 打开提示浮层时：彻底让路（不压暗提示卡、不遮住「应用」按钮） */
+  .coach.hint-open{background:transparent}
+  .coach.hint-open .coach-card{display:none}
+  /* 卡片与目标重叠时翻到顶部 */
+  .coach.top{align-items:flex-start;padding-top:10px}
+  .coach-card{
+    position:relative;z-index:2;
+    width:100%;max-width:420px;background:#fff;color:#4A3728;border-radius:18px;
+    padding:16px 16px 14px;box-shadow:0 12px 30px rgba(0,0,0,.28);
+  }
+  /* 引导目标格：高亮描边 + 轻呼吸 */
+  .cell.coach-hit{
+    box-shadow:0 0 0 3px #fff, 0 0 0 6px var(--gold);
+    z-index:3;animation:coachPulse 1.1s ease-in-out infinite;
+  }
+  .coach-card h4{margin:0 0 6px;font-size:17px;font-weight:900}
+  .coach-card p{margin:0;font-size:14px;line-height:1.55;font-weight:600;color:#6B5546}
+  .coach-card p b{color:#D2452F}
+  .coach-foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+  .coach-dots{display:flex;gap:5px}
+  .coach-dots i{width:7px;height:7px;border-radius:50%;background:#E4D8CA}
+  .coach-dots i.on{background:#F5A623}
+  .coach-btns{display:flex;gap:8px}
+  .coach-skip{background:none;border:none;color:#B8A898;font-size:13px;font-weight:800;cursor:pointer}
+  .coach-next{
+    border:none;border-radius:99px;padding:9px 20px;font-size:14px;font-weight:900;
+    background:linear-gradient(180deg,#FFD36B,#F5A623);color:#6B3F00;cursor:pointer;
+    box-shadow:0 3px 0 rgba(0,0,0,.15);
+  }
+  .coach-ring{
+    position:fixed;z-index:71;border:3px solid #F5A623;border-radius:14px;
+    box-shadow:0 0 0 4px rgba(245,166,35,.28);pointer-events:none;
+    animation:coachPulse 1.1s ease-in-out infinite;display:none;
+  }
+  @keyframes coachPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+
+  /* 困难关徽标 / 每日挑战锁 */
+  .hard-tag{
+    display:inline-flex;align-items:center;gap:4px;background:#D2452F;color:#fff;
+    border-radius:99px;padding:2px 9px;font-size:11px;font-weight:900;letter-spacing:1px;
+  }
+  .lv-cell.hard{box-shadow:0 0 0 2px #D2452F,var(--shadow)}
+  .lv-cell.hard .sz{color:#D2452F}
+  .h-btn.locked{filter:grayscale(1);opacity:.62}
+
+  /* ---- 今日榜：名次变化、目标条、图标化标题 ---- */
+  .rk2-ribbon svg{width:24px;height:24px;vertical-align:-5px;margin:0 1px}
+  .rk2-delta{display:inline-block;font-size:11px;font-weight:900;margin-left:6px;padding:1px 6px;border-radius:99px;vertical-align:2px}
+  .rk2-delta.up{background:#E3F7E8;color:#1F8A3D}
+  .rk2-delta.down{background:#FDE8E8;color:#C93A3A}
+  .rk-goal{
+    margin-top:10px;align-self:center;display:flex;align-items:center;gap:5px;flex-shrink:0;
+    background:#fff;border-radius:99px;padding:7px 16px;font-size:14px;font-weight:800;color:var(--ink-2);box-shadow:var(--shadow);
+  }
+  .rk-goal b{color:#E08A00;font-size:16px;font-weight:900}
+  .rk-goal svg{width:18px;height:18px;flex-shrink:0}
+  .rk-goal.top{background:linear-gradient(90deg,#FFE9B0,#FFF1D2);color:#8A5A00}
+  .rk-goal.flash{background:linear-gradient(90deg,#D8F5DF,#EEFBF1);color:#1F7A3A;animation:goalFlash .5s ease-out}
+  .rk-goal.flash b{color:#146B2E}
+  .rk-goal .up{font-weight:900}
+  @keyframes goalFlash{from{transform:scale(.92);opacity:.4}to{transform:scale(1);opacity:1}}
+  .rk-goal.top b{color:#B86E00}
+  .tipbar svg{width:16px;height:16px;vertical-align:-3px}
+  .coach-card p svg{width:17px;height:17px;vertical-align:-3px}
+  #hRankCapIco{display:inline-block;width:15px;height:15px;vertical-align:-3px;margin:0 1px}
+  #hRankCapIco svg{width:100%;height:100%;display:block}
+
+  /* ================= 通关庆祝：熊猫吃竹子（功夫熊猫式圆滚滚） ================= */
+  #scrimEat{
+    background:radial-gradient(circle at 50% 42%,#FFF6DC 0%,#FFE7A8 46%,#F7C96B 100%);
+  }
+  .eat-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+  .eat-svg{width:300px;height:330px;overflow:visible}
+  /* 只给「靠 CSS transform 做动画」的元素设 fill-box。
+     带 transform 属性的 SVG 元素一旦被改成 fill-box，旋转中心会跑偏。 */
+  .e-head,.e-earL,.e-earR,.e-mouth,.e-cheek,.e-crumb{transform-box:fill-box}
+  .e-bamboo{transform-origin:0 0;transform-box:view-box;animation:eatSlide 2s cubic-bezier(.3,1.4,.5,1) forwards}
+  @keyframes eatSlide{
+    0%,17%{transform:translate(104px,118px) rotate(-18deg)}
+    20%,37%{transform:translate(97.2px,97.1px) rotate(-18deg)}
+    40%,57%{transform:translate(90.4px,76.2px) rotate(-18deg)}
+    60%,77%{transform:translate(83.6px,55.3px) rotate(-18deg)}
+    80%,100%{transform:translate(76.8px,34.4px) rotate(-18deg)}
+  }
+  .e-seg1{animation:seg1 2s linear forwards}
+  .e-seg2{animation:seg2 2s linear forwards}
+  .e-seg3{animation:seg3 2s linear forwards}
+  .e-seg4{animation:seg4 2s linear forwards}
+  @keyframes seg1{0%,17%{opacity:1}19%,100%{opacity:0}}
+  @keyframes seg2{0%,37%{opacity:1}39%,100%{opacity:0}}
+  @keyframes seg3{0%,57%{opacity:1}59%,100%{opacity:0}}
+  @keyframes seg4{0%,77%{opacity:1}79%,100%{opacity:0}}
+  .e-head{transform-origin:50% 100%;animation:eHead .4s ease-in-out infinite}
+  @keyframes eHead{0%,100%{transform:translateY(0) rotate(-1.6deg)}50%{transform:translateY(3.5px) rotate(1.6deg)}}
+  .e-earL{transform-origin:60% 90%;animation:eEarL .4s ease-in-out infinite}
+  .e-earR{transform-origin:40% 90%;animation:eEarR .4s ease-in-out infinite}
+  @keyframes eEarL{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(5deg)}}
+  @keyframes eEarR{0%,100%{transform:rotate(9deg)}50%{transform:rotate(-5deg)}}
+  .e-mouth{transform-origin:50% 0}
+  .e-cheek{transform-origin:50% 50%;animation:eCheek .4s ease-in-out infinite}
+  @keyframes eCheek{0%,100%{transform:scale(1)}45%{transform:scale(1.22)}}
+  /* 注意：不要用 steps(1) —— Chrome 里它结束后 forwards 填充会失效，
+     熊猫会在最后半秒「睁眼 + 笑容消失」。改用线性 + 极窄的硬切关键帧。 */
+  .e-eyes{animation:eOpen 2s linear forwards}
+  .e-happy{opacity:0;animation:eHappy 2s linear forwards}
+  /* 第一口咬下去就眯眼 —— 整段都在「享受」，不是吃完才笑 */
+  @keyframes eOpen{0%,20.5%{opacity:1}21%,100%{opacity:0}}
+  @keyframes eHappy{0%,20.5%{opacity:0}21%,100%{opacity:1}}
+  .e-mouth{animation:eMouthVis 2s linear forwards,eChew .4s ease-in-out infinite}
+  @keyframes eChew{0%,100%{transform:scaleY(1)}45%{transform:scaleY(.28)}}
+  @keyframes eMouthVis{0%,79.5%{opacity:1}80%,100%{opacity:0}}
+  .e-smile{opacity:0;animation:eSmile 2s linear forwards}
+  @keyframes eSmile{0%,79.5%{opacity:0}80%,100%{opacity:1}}
+  .e-paws{animation:ePaws 2s cubic-bezier(.3,1.4,.5,1) forwards}
+  @keyframes ePaws{
+    0%,17%{transform:translate(0,0)}
+    20%,37%{transform:translate(-2px,-5px)}
+    40%,57%{transform:translate(-4px,-10px)}
+    60%,77%{transform:translate(-6px,-15px)}
+    82%,100%{transform:translate(0,10px)}
+  }
+  .e-crumb{opacity:0;animation:eCrumb .5s ease-out forwards}
+  @keyframes eCrumb{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+  /* 飘起来的小爱心：吃开心了 */
+  .e-heart{opacity:0;transform-box:fill-box;transform-origin:50% 50%;animation:eHeart 1s ease-out forwards}
+  @keyframes eHeart{
+    0%{opacity:0;transform:translateY(8px) scale(.4)}
+    22%{opacity:.95}
+    100%{opacity:0;transform:translateY(-36px) scale(1.15)}
+  }
+  .eat-svg.done{animation:eatDone .5s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes eatDone{0%{transform:scale(1)}40%{transform:scale(1.09) translateY(-8px)}100%{transform:scale(1)}}
+  .eat-rw{
+    display:flex;gap:12px;min-height:48px;margin-bottom:6px;pointer-events:none;
+  }
+  .eat-rw>div{
+    display:flex;align-items:center;gap:5px;background:#fff;border-radius:99px;padding:7px 16px;
+    box-shadow:0 4px 12px rgba(160,100,0,.22);
+    animation:eatRw .5s cubic-bezier(.34,1.56,.64,1) backwards;
+  }
+  .eat-rw>div:nth-child(2){animation-delay:.12s}
+  .eat-rw svg{width:30px;height:30px}
+  .eat-rw b{font-size:20px;font-weight:900;color:#E08A00}
+  @keyframes eatRw{from{transform:translateY(16px) scale(.4);opacity:0}to{transform:none;opacity:1}}
+
+  /* ================= 结算页 = 今日榜（参考 Meowdoku：只有名次，没有战绩小作文） ================= */
+  .rk2-mid{position:relative;display:flex;justify-content:center;margin-top:12px;flex-shrink:0}
+  .rk2-mid .rk2-time{margin-top:0}
+  .rk2-gain{
+    position:absolute;right:4px;top:50%;display:flex;align-items:center;gap:4px;
+    font-size:21px;font-weight:900;color:#E08A00;opacity:0;transform:translateY(-50%) scale(.4);
+  }
+  .rk2-gain svg{width:27px;height:27px}
+  .rk2-gain.show{animation:gainPop .55s cubic-bezier(.34,1.56,.64,1) forwards}
+  @keyframes gainPop{to{opacity:1;transform:translateY(-50%) scale(1)}}
+  /* 「你」整行绿底（参考视频） */
+  .rk2-row.me{
+    background:linear-gradient(180deg,#BFF3AE,#93DE80);outline:none;
+    box-shadow:0 4px 14px rgba(47,161,78,.32);
+  }
+  .rk2-row.me .rk2-nm,.rk2-row.me .rk2-rk{color:#1B6630}
+  .rk2-row.me .rk2-coin{color:#1B6630}
+  .rk2-row.me .rk2-coin span{background:rgba(255,255,255,.62)}
+  .rk2-row.me.rise{animation:rowRise .8s ease-out}
+  @keyframes rowRise{
+    0%{box-shadow:0 0 0 0 rgba(110,225,135,.95),0 4px 14px rgba(47,161,78,.32)}
+    100%{box-shadow:0 0 0 18px rgba(110,225,135,0),0 4px 14px rgba(47,161,78,.32)}
+  }
+  /* 结算模式：没有返回、没有目标条、没有说明文字，只有「继续」 */
+  #scrimRank.res .rk2-btn{display:none}
+  #scrimRank.res .rk2-top{justify-content:center}
+  #scrimRank.res .rk-goal{display:none}
+  #scrimRank.res .rk2-delta{display:none}   /* 结算页只要名次变化，不要上下箭头小字 */
+  #scrimRank.res .rk2-cta{background:linear-gradient(180deg,#6CDD92,#2FA14E);box-shadow:0 5px 14px rgba(47,161,78,.35)}
+  #scrimRank.res .rk2-cta:active{box-shadow:0 2px 8px rgba(47,161,78,.35)}
+  .chain .tier svg{width:15px;height:15px;vertical-align:-2.5px;margin-right:2px}
+  /* 每日挑战结算：没有榜，只有奖励图标 */
+  #scrimRank.daily .rk2-mid,#scrimRank.daily .chain,#scrimRank.daily .rk2-podium,
+  #scrimRank.daily .rk2-list,#scrimRank.daily .rk-goal{display:none}
+  .rk2-daily{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+  #scrimRank.daily .rk2-daily{display:flex}
+  .rk2-daily .big-rw{display:flex;gap:14px}
+  .rk2-daily .big-rw>div{
+    display:flex;align-items:center;gap:8px;background:#fff;border-radius:99px;padding:14px 26px;
+    box-shadow:var(--shadow);animation:eatRw .5s cubic-bezier(.34,1.56,.64,1) backwards;
+  }
+  .rk2-daily .big-rw>div:nth-child(2){animation-delay:.12s}
+  .rk2-daily .big-rw svg{width:52px;height:52px}
+  .rk2-daily .big-rw b{font-size:30px;font-weight:900;color:#2FA14E}
+  .rk2-daily .none{font-size:14px;font-weight:800;color:var(--ink-2);opacity:.7}
+  /* 结算页里的静态胖达（吃饱后的满足脸），填住空旷的中间 */
+  .rk2-mascot .eat-svg{width:186px;height:205px}
+  .eat-svg.static,.eat-svg.static *{animation:none!important}
+  .eat-svg.static .e-seg,.eat-svg.static .e-eyes,.eat-svg.static .e-mouth,.eat-svg.static .e-crumb{opacity:0}
+  .eat-svg.static .e-happy,.eat-svg.static .e-smile{opacity:1}
+  .eat-svg.static .e-bamboo{transform:translate(76.8px,34.4px) rotate(-18deg)}
+  .eat-svg.static .e-paws{transform:translate(0,10px)}
+  .eat-svg.static .e-heart{opacity:0}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+<!-- ================= 首页 ================= -->
+<div class="screen" id="scrHome">
+  <div class="h-top">
+    <button class="h-ava" id="hAva" aria-label="我的头像"></button>
+    <div class="h-pill"><span id="hMedalIco"></span><span id="hMedal">0</span></div>
+    <button class="icon-btn" id="hSet" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <div class="h-logo">
+    <div class="l1">PAN</div>
+    <div class="l2">D<span class="o-ring"></span>KU</div>
+    <div class="h-sub">胖达趣味数独</div>
+  </div>
+
+  <div class="h-sp"></div>
+
+  <button class="h-rank" id="hRank" aria-label="排行榜">
+    <span class="cap">今日<span id="hRankCapIco"></span>榜</span>
+    <span class="h-pod"><i class="b2">2</i><i class="b1">1</i><i class="b3">3</i></span>
+    <span class="tm"><span id="hRankIco"></span><span id="hRankTm">--:--</span></span>
+  </button>
+
+  <div class="h-sp"></div>
+
+  <div class="h-actions">
+    <div class="h-tab" id="hTab">4×4</div>
+    <button class="h-btn orange" id="hPlay">第 1 关</button>
+    <button class="h-btn blue" id="hDaily">
+      <span class="h-lockico" id="hDailyLockIco"></span>
+      每日挑战
+      <span class="h-ribbon" id="hRibbon">今日可领</span>
+    </button>
+  </div>
+</div>
+
+<!-- ================= 游戏页 ================= -->
+<div class="screen" id="scrGame">
+
+  <!-- HUD 1 -->
+  <div class="hud1">
+    <button class="icon-btn" id="btnBack" aria-label="返回">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="hud-mid">
+      <div class="stat"><div class="lb" id="lbLv">关卡</div><div class="vl" id="lvNo">1</div></div>
+      <div class="stat"><div class="lb">分数</div><div class="vl" id="score">0</div></div>
+    </div>
+    <button class="icon-btn" id="btnSet" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <!-- HUD 2 -->
+  <div class="hud2">
+    <div class="prog">
+      <span class="ico" id="progIco"></span>
+      <span class="tx" id="progTx">0/10</span>
+    </div>
+    <div class="hearts" id="hearts"></div>
+  </div>
+
+  <!-- 规则卡 -->
+  <div class="rules" id="rules"></div>
+
+  <!-- 难度 -->
+  <div class="diff" id="diff"></div>
+
+  <!-- 棋盘 -->
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="loading" id="loading">
+      <div class="ld-panda" id="ldPanda"></div>
+      <div class="ld-txt">胖达正在开辟竹林…</div>
+    </div>
+    <div class="tipbar" id="tipbar"></div>
+  </div>
+
+  <!-- 道具：熊猫 = 任意落一只熊猫；灯泡 = 一次推理提示 -->
+  <div class="tools-wrap">
+    <div class="tools">
+      <button class="tool" id="toolPanda" title="落一只熊猫（任意位置）" aria-label="落一只熊猫">
+        <span id="icoPanda"></span>
+        <span class="badge" id="bdPanda">48</span>
+      </button>
+      <button class="tool" id="toolHint" title="提示：哪些格可以排除，以及为什么" aria-label="推理提示">
+        <span id="icoHint"></span>
+        <span class="badge" id="bdHint">5</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Banner -->
+  <div class="banner">
+    <span class="adtag">广告</span>
+    <span>Banner 广告位 · 原型占位</span>
+    <span class="adclose">✕</span>
+  </div>
+</div><!-- /scrGame -->
+</div><!-- /app -->
+
+<div class="toast" id="toast"></div>
+
+<!-- 推理提示浮层：暗化棋盘 + 白色提示卡（说明理由）+ 唯一操作「应用提示」
+     浮层不可手动关闭：停留的意义就是让玩家看清「为什么这样排除」 -->
+<div class="hintmask" id="hintmask">
+  <div class="hintcard" id="hintcard"></div>
+  <div class="hintacts">
+    <button class="btn apply" id="hintApply">应用</button>
+  </div>
+</div>
+
+<!-- 关卡列表 -->
+<div class="scrim" id="scrimLevels">
+  <div class="lv-sheet">
+    <div class="lv-head">
+      <button class="icon-btn" id="lvClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="lv-title">选择关卡</div>
+      <span style="width:40px"></span>
+    </div>
+    <div class="lv-body" id="lvBody"></div>
+  </div>
+</div>
+
+<!-- 排行榜 / 结算（通关后直接进这里：只有名次变化，没有战绩小作文） -->
+<div class="scrim" id="scrimRank">
+  <div class="rk2">
+    <div class="rk2-top">
+      <button class="rk2-btn" id="rkBack" aria-label="返回">←</button>
+      <div class="rk2-ribbon" id="rkTitle">排行榜</div>
+      <button class="rk2-btn" id="rkInfo" aria-label="说明">i</button>
+    </div>
+    <div class="rk2-mid">
+      <div class="rk2-time"><span id="rkTimeIco"></span><span id="rkTime">00:00:00</span></div>
+      <div class="rk2-gain" id="rkGain"></div>
+    </div>
+    <div class="chain" id="rkChain"></div>
+    <div class="rk2-podium" id="rkPodium"></div>
+    <div class="rk2-list" id="rkList"></div>
+    <div class="rk2-daily" id="rkDaily"></div>
+    <div class="rk-goal" id="rkGoal"></div>
+    <button class="rk2-cta" id="rkCta">继续</button>
+  </div>
+</div>
+
+<!-- 通关庆祝：熊猫吃竹子（不可跳过） -->
+<div class="scrim" id="scrimEat">
+  <div class="eat-wrap">
+    <div class="eat-rw" id="eatRw"></div>
+    <div id="eatStage"></div>
+  </div>
+</div>
+
+<!-- 新手引导（第 1~3 关，教会规则、玩法与道具） -->
+<div class="coach" id="coach">
+  <div class="coach-card">
+    <h4 id="coachTitle"></h4>
+    <p id="coachText"></p>
+    <div class="coach-foot">
+      <div class="coach-dots" id="coachDots"></div>
+      <div class="coach-btns">
+        <button class="coach-skip" id="coachSkip">跳过</button>
+        <button class="coach-next" id="coachNext">下一步</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="coach-ring" id="coachRing"></div>
+<div class="blinds" id="blinds" aria-hidden="true"></div>
+
+<!-- 设置 -->
+<div class="scrim" id="scrimSet">  <div class="sheet">
+    <h3>设置</h3>
+    <div class="opt"><span>音效</span><button class="sw on" id="swSound"></button></div>
+    <div class="opt"><span>震动</span><button class="sw on" id="swVib"></button></div>
+    <div class="opt"><span>高亮提示</span><button class="sw on" id="swHint"></button></div>
+    <div class="opt"><span>档案</span><button class="btn line" id="actMe" style="padding:7px 18px;font-size:14px;box-shadow:none">头像与名字</button></div>
+    <div class="acts">
+      <button class="btn line" id="actReset">重玩本关</button>
+      <button class="btn dark" id="actNew">回首页</button>
+    </div>
+    <div class="acts" style="margin-top:10px">
+      <button class="btn gold" id="actClose" style="flex:1">继续游戏</button>
+    </div>
+  </div>
+</div>
+
+<!-- 我的档案：点头像图标进来，改头像和名字 -->
+<div class="scrim" id="scrimMe">
+  <div class="sheet">
+    <h3>我的档案</h3>
+    <div class="me-prev">
+      <div class="ava" id="mePrevAva"></div>
+      <div class="nm" id="mePrevName">你</div>
+    </div>
+    <div class="opt" style="display:block">
+      <span style="display:block;margin-bottom:8px">头像</span>
+      <div class="me-grid" id="meGrid"></div>
+    </div>
+    <div class="opt" style="display:block">
+      <span style="display:block;margin-bottom:8px">名字</span>
+      <input class="me-input" id="meName" maxlength="8" placeholder="你" autocomplete="off">
+    </div>
+    <div class="acts">
+      <button class="btn line" id="meCancel">取消</button>
+      <button class="btn gold" id="meSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 谜题生成（Star Battle 变体） ================= */
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function isAdj(placed,r,c){for(const p of placed)if(Math.abs(p.r-r)<=1&&Math.abs(p.c-c)<=1)return true;return false}
+function randomSolution(n){
+  const placed=[],usedCols=new Set(),sol=new Array(n).fill(-1);
+  function bt(row){
+    if(row===n)return true;
+    for(const c of shuffle([...Array(n).keys()])){
+      if(usedCols.has(c)||isAdj(placed,row,c))continue;
+      usedCols.add(c);placed.push({r:row,c});sol[row]=c;
+      if(bt(row+1))return true;
+      sol[row]=-1;placed.pop();usedCols.delete(c);
+    }
+    return false;
+  }
+  return bt(0)?sol:null;
+}
+function growRegions(n,sol){
+  const region=Array.from({length:n},()=>new Array(n).fill(-1));
+  const frontier=[];
+  for(let r=0;r<n;r++){region[r][sol[r]]=r;frontier.push({r,c:sol[r],id:r})}
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  while(frontier.length){
+    const idx=Math.floor(Math.random()*frontier.length),f=frontier[idx];
+    const nbs=[];
+    for(const [dr,dc] of dirs){
+      const nr=f.r+dr,nc=f.c+dc;
+      if(nr<0||nr>=n||nc<0||nc>=n)continue;
+      if(region[nr][nc]===-1)nbs.push([nr,nc]);
+    }
+    if(!nbs.length){frontier.splice(idx,1);continue}
+    const [nr,nc]=nbs[Math.floor(Math.random()*nbs.length)];
+    region[nr][nc]=f.id;frontier.push({r:nr,c:nc,id:f.id});
+  }
+  return region;
+}
+function countSolutions(n,region,cap=2){
+  let count=0;const placed=[],usedCols=new Set(),usedR=new Set();
+  function bt(row){
+    if(count>=cap)return;
+    if(row===n){count++;return}
+    for(let c=0;c<n;c++){
+      if(usedCols.has(c))continue;
+      const reg=region[row][c];
+      if(usedR.has(reg)||isAdj(placed,row,c))continue;
+      usedCols.add(c);usedR.add(reg);placed.push({r:row,c});
+      bt(row+1);
+      placed.pop();usedCols.delete(c);usedR.delete(reg);
+      if(count>=cap)return;
+    }
+  }
+  bt(0);return count;
+}
+/* 区域是否连通（4 邻接） */
+function isConnected(n,region,id){
+  const cells=[];
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(region[r][c]===id)cells.push([r,c]);
+  if(!cells.length)return false;
+  const seen=new Set(),q=[cells[0]];
+  seen.add(cells[0][0]*n+cells[0][1]);
+  while(q.length){
+    const [r,c]=q.pop();
+    for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nr=r+dr,nc=c+dc;
+      if(nr<0||nr>=n||nc<0||nc>=n)continue;
+      if(region[nr][nc]!==id)continue;
+      const k=nr*n+nc;
+      if(seen.has(k))continue;
+      seen.add(k);q.push([nr,nc]);
+    }
+  }
+  return seen.size===cells.length;
+}
+function countSize(n,region){
+  const s=new Array(n).fill(0);
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)s[region[r][c]]++;
+  return s;
+}
+function overCount(size,maxS){let o=0;for(const s of size)if(s>maxS)o+=s-maxS;return o}
+/* 均衡生长：优先扩展当前最小的区域 */
+function growBalanced(n,sol){
+  const region=Array.from({length:n},()=>new Array(n).fill(-1));
+  const frontier=[],size=new Array(n).fill(0);
+  for(let r=0;r<n;r++){region[r][sol[r]]=r;frontier.push({r,c:sol[r],id:r});size[r]=1}
+  const D=[[1,0],[-1,0],[0,1],[0,-1]];
+  while(frontier.length){
+    let bi=0;
+    for(let i=1;i<frontier.length;i++)if(size[frontier[i].id]<size[frontier[bi].id])bi=i;
+    const f=frontier[bi],nbs=[];
+    for(const [dr,dc] of D){
+      const nr=f.r+dr,nc=f.c+dc;
+      if(nr<0||nr>=n||nc<0||nc>=n)continue;
+      if(region[nr][nc]===-1)nbs.push([nr,nc]);
+    }
+    if(!nbs.length){frontier.splice(bi,1);continue}
+    const [nr,nc]=nbs[Math.floor(Math.random()*nbs.length)];
+    region[nr][nc]=f.id;size[f.id]++;
+    frontier.push({r:nr,c:nc,id:f.id});
+  }
+  return region;
+}
+/* 局部搜索：移动边界格直到解唯一（唯一解优先，不限区域大小）
+   起点用随机生长 —— 实测比均衡起点快约 2.5 倍（n=10 约 0.85s） */
+function solveUnique(n,sol,maxIter,cap){
+  const region=growRegions(n,sol);
+  let cur=countSolutions(n,region,cap);
+  if(cur===1)return{region,iters:0,ok:true};
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(let it=1;it<=maxIter;it++){
+    const cand=[];
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      if(sol[r]===c)continue;              /* 解位置不可动 */
+      const a=region[r][c];
+      for(const [dr,dc] of dirs){
+        const nr=r+dr,nc=c+dc;
+        if(nr<0||nr>=n||nc<0||nc>=n)continue;
+        const b=region[nr][nc];
+        if(b!==a)cand.push([r,c,a,b]);
+      }
+    }
+    if(!cand.length)break;
+    const [r,c,a,b]=cand[Math.floor(Math.random()*cand.length)];
+    region[r][c]=b;
+    if(!isConnected(n,region,a)||!isConnected(n,region,b)){region[r][c]=a;continue}
+    const nx=countSolutions(n,region,cap);
+    if(nx<=cur){cur=nx;if(cur===1)return{region,iters:it,ok:true}}
+    else region[r][c]=a;
+  }
+  return{region,iters:maxIter,ok:cur===1};
+}
+/* 软约束搜索：目标 = 解数量 + 超限惩罚
+   惩罚只用于引导搜索方向（抑制区域膨胀），成功条件仅为「解唯一」
+   这样成功率与无约束方案一致，同时区域大小更均衡 */
+function solveSoft(n,sol,maxIter,cap,maxS,w){
+  const region=growBalanced(n,sol);
+  const size=countSize(n,region);
+  let cnt=countSolutions(n,region,cap);
+  let obj=cnt+overCount(size,maxS)*w;
+  if(cnt===1)return{region,iters:0,ok:true,size};
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(let it=1;it<=maxIter;it++){
+    const cand=[];
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      if(sol[r]===c)continue;
+      const a=region[r][c];
+      if(size[a]<=1)continue;             /* 不能把区域掏空 */
+      for(const [dr,dc] of dirs){
+        const nr=r+dr,nc=c+dc;
+        if(nr<0||nr>=n||nc<0||nc>=n)continue;
+        const b=region[nr][nc];
+        if(b!==a)cand.push([r,c,a,b]);
+      }
+    }
+    if(!cand.length)break;
+    const [r,c,a,b]=cand[Math.floor(Math.random()*cand.length)];
+    region[r][c]=b;size[a]--;size[b]++;
+    if(!isConnected(n,region,a)||!isConnected(n,region,b)){
+      region[r][c]=a;size[a]++;size[b]--;continue;
+    }
+    const nc=countSolutions(n,region,cap);
+    const no=nc+overCount(size,maxS)*w;
+    if(no<=obj){
+      obj=no;cnt=nc;
+      if(cnt===1)return{region,iters:it,ok:true,size};
+    }else{region[r][c]=a;size[a]++;size[b]--}
+  }
+  return{region,iters:maxIter,ok:false,size};
+}
+/* 离线关卡库（由 inject_bank.js 从 levels_bank.json 注入）
+   正式版用它在运行时零延迟取关：唯一解 + 区域均衡都已离线保证 */
+const LEVEL_BANK={"4":[{"s":[2,0,3,1],"r":[[1,0,0,0],[1,1,0,0],[1,3,2,2],[3,3,3,2]]},{"s":[1,3,0,2],"r":[[0,0,1,1],[2,0,1,1],[2,2,3,1],[2,3,3,3]]},{"s":[1,3,0,2],"r":[[0,0,0,1],[2,0,1,1],[2,2,3,1],[2,2,3,3]]},{"s":[1,3,0,2],"r":[[0,0,0,1],[2,0,1,1],[2,2,3,3],[2,3,3,3]]},{"s":[1,3,0,2],"r":[[0,0,0,1],[0,0,1,1],[2,2,2,1],[2,3,3,3]]},{"s":[1,3,0,2],"r":[[0,0,0,1],[2,0,3,1],[2,2,3,1],[2,2,3,3]]},{"s":[2,0,3,1],"r":[[1,0,0,0],[1,1,0,2],[3,3,2,2],[3,3,3,2]]},{"s":[2,0,3,1],"r":[[1,1,0,0],[1,1,0,2],[1,3,2,2],[3,3,3,2]]},{"s":[1,3,0,2],"r":[[0,0,0,1],[0,0,1,1],[2,2,3,1],[2,3,3,3]]},{"s":[1,3,0,2],"r":[[0,0,1,1],[2,2,1,1],[2,2,3,1],[2,3,3,3]]},{"s":[2,0,3,1],"r":[[1,0,0,2],[1,0,0,2],[1,3,2,2],[3,3,2,2]]},{"s":[2,0,3,1],"r":[[1,0,0,0],[1,0,0,0],[1,3,2,2],[3,3,3,2]]}],"5":[{"s":[4,2,0,3,1],"r":[[2,2,2,1,0],[2,2,1,1,0],[2,3,1,1,1],[2,3,3,3,3],[4,4,4,3,3]]},{"s":[1,4,2,0,3],"r":[[0,0,0,1,1],[0,0,0,1,1],[0,2,2,2,1],[3,3,2,2,1],[3,3,3,4,4]]},{"s":[3,0,2,4,1],"r":[[1,1,1,0,0],[1,1,0,0,0],[1,1,2,2,2],[1,4,2,3,3],[4,4,4,4,3]]},{"s":[4,2,0,3,1],"r":[[2,2,2,1,0],[2,4,1,1,0],[2,4,4,1,1],[4,4,4,3,3],[4,4,3,3,3]]},{"s":[4,1,3,0,2],"r":[[1,1,1,2,0],[1,1,1,2,0],[1,1,3,2,2],[3,3,3,4,2],[3,3,4,4,2]]},{"s":[1,4,2,0,3],"r":[[3,0,0,1,1],[3,3,2,1,1],[3,4,2,2,1],[3,4,1,1,1],[3,4,4,4,4]]},{"s":[2,4,0,3,1],"r":[[0,0,0,1,1],[2,2,1,1,1],[2,3,3,3,1],[2,2,3,3,3],[4,4,3,3,3]]},{"s":[3,1,4,2,0],"r":[[1,1,1,0,0],[1,1,1,0,0],[1,1,1,0,2],[4,4,3,3,2],[4,4,4,3,2]]},{"s":[0,2,4,1,3],"r":[[0,0,0,2,2],[3,3,1,1,2],[3,3,4,1,2],[3,3,4,4,2],[3,3,3,4,4]]},{"s":[3,0,2,4,1],"r":[[0,0,0,0,3],[1,1,2,3,3],[1,4,2,3,3],[4,4,3,3,3],[4,4,4,3,3]]},{"s":[1,3,0,2,4],"r":[[2,0,2,1,1],[2,0,2,1,1],[2,2,2,2,2],[2,3,3,4,4],[3,3,4,4,4]]},{"s":[1,4,2,0,3],"r":[[0,0,1,1,1],[3,3,1,1,1],[3,3,2,2,1],[3,3,3,3,4],[3,3,3,4,4]]}],"6":[{"s":[4,0,3,1,5,2],"r":[[1,1,1,1,0,0],[1,1,1,2,2,2],[1,3,1,2,2,2],[1,3,3,3,2,2],[5,5,3,3,2,4],[5,5,5,3,2,4]]},{"s":[1,4,2,0,3,5],"r":[[0,0,0,0,1,1],[0,0,0,0,1,1],[3,3,2,1,1,1],[3,2,2,2,1,1],[2,2,2,4,4,1],[2,2,2,2,5,5]]},{"s":[3,1,5,0,4,2],"r":[[1,1,0,0,2,2],[1,1,0,4,2,2],[4,4,4,4,4,2],[3,5,5,4,4,2],[3,5,5,4,4,4],[5,5,5,5,5,5]]},{"s":[1,4,2,0,3,5],"r":[[0,0,1,1,1,5],[0,2,2,4,1,5],[3,3,2,4,5,5],[3,3,3,4,5,5],[3,4,4,4,5,5],[4,4,4,5,5,5]]},{"s":[3,5,0,2,4,1],"r":[[0,0,0,0,4,1],[0,0,0,4,4,1],[2,2,0,4,4,1],[2,2,3,4,1,1],[5,3,3,4,4,4],[5,5,5,4,4,4]]},{"s":[0,3,1,4,2,5],"r":[[0,0,0,0,1,1],[0,0,0,1,1,1],[4,2,2,1,3,1],[4,2,4,1,3,5],[4,4,4,4,5,5],[4,4,4,4,4,5]]},{"s":[0,4,2,5,1,3],"r":[[0,0,0,0,0,0],[0,0,0,0,1,1],[0,4,2,2,1,3],[0,4,4,2,1,3],[0,4,2,2,1,3],[2,2,2,5,5,3]]},{"s":[1,3,0,4,2,5],"r":[[2,0,0,1,1,1],[2,2,2,1,1,1],[2,2,2,4,4,1],[2,2,4,4,3,1],[2,4,4,4,3,3],[2,2,2,4,5,5]]},{"s":[4,0,3,1,5,2],"r":[[1,1,1,1,0,0],[1,3,2,2,2,2],[3,3,2,2,2,2],[3,3,2,2,2,2],[5,5,2,5,5,4],[5,5,5,5,5,4]]},{"s":[2,5,3,1,4,0],"r":[[0,0,0,0,0,0],[0,0,2,0,0,1],[0,2,2,2,2,1],[0,3,2,2,2,1],[0,3,2,2,4,4],[5,5,2,2,4,4]]},{"s":[2,5,0,4,1,3],"r":[[0,0,0,1,1,1],[2,0,1,1,0,1],[2,0,1,0,0,1],[2,0,0,0,3,3],[4,4,0,0,5,5],[4,4,4,5,5,5]]},{"s":[5,3,0,2,4,1],"r":[[0,0,0,0,0,0],[2,1,1,1,0,0],[2,5,1,0,0,0],[5,5,3,0,0,0],[5,5,3,3,4,4],[5,5,3,3,3,4]]}],"7":[{"s":[3,6,0,5,1,4,2],"r":[[0,0,0,0,3,1,1],[2,2,2,3,3,3,1],[2,4,3,3,3,3,3],[4,4,4,6,5,3,3],[4,4,6,6,5,5,3],[4,4,6,6,5,5,5],[6,6,6,6,6,5,5]]},{"s":[3,0,2,4,6,1,5],"r":[[1,1,0,0,0,0,0],[1,1,1,1,0,0,0],[1,1,2,2,0,0,0],[5,2,2,2,3,0,0],[5,2,2,2,3,0,4],[5,5,2,2,2,6,4],[5,5,5,2,6,6,4]]},{"s":[3,1,6,4,2,5,0],"r":[[6,1,0,0,2,2,2],[6,1,1,2,2,5,2],[6,6,1,4,2,5,2],[6,6,6,4,3,5,5],[6,6,4,4,3,5,5],[6,6,6,4,4,5,5],[6,6,6,4,4,4,5]]},{"s":[6,4,1,5,2,0,3],"r":[[2,1,1,1,1,0,0],[2,1,1,3,1,1,1],[2,2,2,3,3,1,1],[2,2,2,3,3,3,3],[2,4,4,3,3,3,3],[5,5,4,3,3,3,3],[5,5,5,6,6,6,6]]},{"s":[5,1,6,4,2,0,3],"r":[[0,0,0,0,0,0,3],[1,1,3,3,3,3,3],[4,3,3,3,2,2,2],[4,4,3,3,3,2,2],[4,4,4,2,2,2,2],[5,5,6,6,2,2,2],[5,5,6,6,2,2,2]]},{"s":[3,1,5,0,6,2,4],"r":[[1,1,0,0,2,2,2],[3,1,0,2,2,2,2],[3,0,0,2,2,2,2],[3,0,0,2,2,4,4],[5,0,0,0,2,2,4],[5,0,5,0,2,4,4],[5,5,5,6,6,4,4]]},{"s":[0,6,3,5,2,4,1],"r":[[0,0,0,0,0,0,0],[0,0,0,5,5,5,1],[0,2,2,2,5,1,1],[2,2,2,5,5,3,1],[2,2,4,5,5,3,3],[2,4,4,5,5,5,5],[2,6,6,5,5,5,5]]}],"8":[{"s":[1,5,0,4,7,3,6,2],"r":[[3,0,0,3,1,1,1,1],[3,3,0,3,3,1,1,1],[2,3,3,3,3,1,1,1],[2,5,3,6,3,3,1,1],[2,5,5,6,6,3,4,4],[2,5,5,5,6,4,4,4],[5,5,7,5,6,4,6,4],[5,5,7,5,6,6,6,6]],"d":145},{"s":[1,6,2,0,5,3,7,4],"r":[[0,0,0,0,0,0,1,2],[0,2,2,2,0,0,1,2],[3,2,2,2,0,2,2,2],[3,3,3,2,2,2,4,2],[3,5,5,5,4,4,4,6],[3,3,3,5,5,6,6,6],[3,3,3,3,7,6,6,6],[3,3,3,7,7,7,6,6]],"d":113},{"s":[0,4,1,6,2,7,5,3],"r":[[0,1,1,1,1,1,1,1],[0,1,1,1,1,1,3,3],[0,2,1,1,1,1,3,3],[2,2,2,3,3,3,3,3],[2,4,4,3,3,3,3,3],[2,2,4,4,3,3,6,5],[7,2,7,4,4,6,6,5],[7,7,7,7,4,4,6,5]],"d":121},{"s":[0,3,6,1,4,2,5,7],"r":[[0,2,2,2,2,2,2,2],[0,3,1,1,2,2,2,2],[3,3,3,4,2,2,2,2],[3,3,4,4,4,6,6,2],[3,5,5,4,4,6,6,6],[5,5,5,6,6,6,7,7],[7,5,7,7,7,6,7,7],[7,7,7,7,7,7,7,7]],"d":94},{"s":[5,0,7,1,4,2,6,3],"r":[[1,0,0,0,0,0,2,2],[1,0,5,0,4,4,4,2],[3,3,5,4,4,4,4,2],[3,3,5,4,4,6,6,6],[5,5,5,5,4,6,6,6],[5,5,5,5,6,6,6,6],[5,5,5,7,7,6,6,6],[5,5,5,7,7,6,6,6]],"d":76},{"s":[6,2,0,7,4,1,3,5],"r":[[0,0,0,1,0,0,0,0],[2,0,1,1,0,3,3,0],[2,0,0,0,0,3,3,3],[5,0,0,0,0,3,4,3],[5,4,4,4,4,3,4,3],[5,5,5,4,4,4,4,3],[5,5,5,6,4,4,4,4],[5,5,5,6,7,7,4,4]],"d":79},{"s":[1,4,6,3,7,5,0,2],"r":[[0,0,0,1,1,1,2,2],[3,1,0,1,1,1,1,2],[3,1,1,1,1,2,2,2],[3,3,3,3,1,2,2,2],[2,2,2,2,2,2,2,4],[6,6,7,2,5,5,5,4],[6,6,7,2,4,4,4,4],[7,7,7,4,4,4,4,4]],"d":119}],"9":[{"s":[6,3,7,5,0,8,2,4,1],"r":[[4,4,1,1,0,0,0,2,2],[4,4,1,1,1,1,0,2,2],[4,4,6,6,1,3,2,2,5],[4,6,6,6,6,3,3,5,5],[4,6,6,6,6,7,5,5,5],[6,6,6,7,6,7,7,5,5],[6,8,6,7,7,7,7,7,7],[6,8,8,8,7,7,7,7,7],[8,8,8,8,8,7,7,7,7]],"d":101},{"s":[7,4,2,6,3,1,8,5,0],"r":[[1,1,1,1,3,3,3,0,0],[1,1,1,1,1,3,3,3,0],[1,2,2,2,1,1,3,7,7],[2,2,2,2,1,1,3,3,7],[2,2,4,4,1,1,3,7,7],[2,5,5,4,4,4,3,7,7],[2,5,4,4,4,4,7,7,6],[5,5,7,7,7,7,7,6,6],[8,8,7,7,7,7,7,7,6]],"d":180},{"s":[7,4,0,8,2,5,1,6,3],"r":[[2,2,2,2,2,1,1,0,3],[2,6,2,2,1,1,1,0,3],[2,6,6,2,2,1,1,3,3],[6,6,6,3,3,3,1,3,3],[6,6,4,3,3,3,3,3,3],[6,6,4,4,3,5,5,3,3],[6,6,6,4,4,7,7,3,3],[6,6,6,4,4,4,7,4,4],[6,6,6,8,8,4,4,4,4]],"d":91},{"s":[6,4,0,2,7,3,5,8,1],"r":[[1,1,1,1,0,0,0,0,0],[1,1,1,1,1,0,0,0,0],[2,1,1,1,1,0,0,0,0],[2,3,3,5,1,0,4,4,0],[2,3,5,5,1,0,1,4,0],[2,6,6,5,1,1,1,4,0],[2,2,6,5,1,6,4,4,4],[8,2,6,6,6,6,6,7,7],[8,8,6,6,6,6,7,7,7]],"d":75},{"s":[5,1,4,8,6,0,2,7,3],"r":[[1,1,1,2,2,0,0,0,0],[1,1,1,5,2,2,0,0,0],[1,1,5,5,2,2,2,3,3],[1,1,5,5,5,8,8,3,3],[5,5,5,8,8,8,4,4,3],[5,5,5,8,8,8,8,8,3],[5,5,6,6,8,8,8,7,3],[5,5,5,8,8,8,8,7,3],[5,5,5,8,3,3,3,3,3]],"d":99},{"s":[2,8,1,6,0,5,3,7,4],"r":[[0,0,0,0,0,0,3,3,1],[2,2,0,3,3,3,3,3,1],[2,2,0,2,2,2,2,3,3],[2,2,2,2,2,3,3,3,3],[4,2,2,3,3,3,3,3,3],[4,4,4,4,4,5,3,3,3],[4,4,4,6,6,5,5,5,7],[4,4,6,6,5,5,5,7,7],[4,4,6,8,8,7,7,7,7]],"d":115},{"s":[3,6,0,7,2,5,1,8,4],"r":[[2,3,3,0,0,0,1,1,1],[2,2,3,3,3,3,1,3,3],[2,2,3,5,5,3,3,3,3],[2,2,4,5,5,5,5,3,3],[2,2,4,5,5,5,5,7,3],[2,2,4,5,6,5,5,7,7],[2,6,6,6,6,5,7,7,7],[2,2,2,6,6,5,5,5,7],[2,2,2,6,8,8,5,5,5]],"d":176},{"s":[2,0,3,8,1,5,7,4,6],"r":[[1,1,0,0,0,0,2,2,2],[1,1,0,0,0,2,2,2,2],[1,1,1,2,2,2,2,2,2],[1,1,1,2,2,2,2,2,3],[1,4,4,4,5,2,3,3,3],[1,1,1,4,5,5,5,6,6],[1,4,4,4,5,5,5,6,6],[1,1,1,1,7,5,5,6,6],[1,1,7,7,7,7,8,8,8]],"d":83},{"s":[4,2,8,1,7,5,3,6,0],"r":[[1,1,1,0,0,0,0,2,2],[1,0,1,0,5,5,0,0,2],[3,0,0,0,5,5,0,0,2],[3,3,0,0,5,5,5,4,4],[6,6,6,0,5,5,4,4,4],[6,0,0,0,5,5,5,5,4],[6,6,6,6,5,5,5,5,5],[8,6,6,6,6,5,7,7,5],[8,6,6,6,6,6,6,7,7]],"d":88},{"s":[6,4,0,8,2,5,3,1,7],"r":[[2,2,2,1,1,5,0,0,0],[2,2,2,1,1,5,5,5,0],[2,2,2,1,5,5,5,5,0],[2,2,2,1,1,1,5,5,3],[2,7,4,4,1,5,5,5,3],[2,7,7,7,5,5,6,6,3],[2,2,7,6,5,5,6,6,3],[2,7,7,6,6,6,6,3,3],[7,7,7,7,7,6,6,8,8]],"d":123},{"s":[2,5,3,8,0,6,4,7,1],"r":[[0,0,0,0,0,0,0,1,1],[0,0,0,0,1,1,1,1,1],[0,0,0,2,1,1,1,1,1],[0,0,2,2,2,1,1,1,3],[4,0,2,2,2,2,3,3,3],[4,4,2,5,5,5,5,5,3],[8,4,5,5,6,6,5,5,3],[8,4,5,7,7,6,6,7,7],[8,8,5,7,7,7,7,7,7]],"d":115},{"s":[1,4,2,6,3,5,7,0,8],"r":[[0,0,2,1,1,1,3,3,3],[2,2,2,1,1,1,3,3,3],[4,2,2,2,1,1,1,3,3],[4,4,4,1,1,1,3,3,3],[4,4,4,4,4,1,3,3,3],[4,4,4,4,4,5,5,3,3],[7,4,4,4,5,5,6,6,8],[7,4,4,4,5,5,8,8,8],[7,7,7,4,5,5,5,5,8]],"d":192},{"s":[2,4,1,5,7,0,8,6,3],"r":[[2,0,0,0,1,1,4,4,4],[2,2,2,1,1,4,4,4,4],[2,2,1,1,3,3,4,4,6],[2,2,2,3,3,3,3,4,6],[5,5,5,3,3,4,4,4,6],[5,3,3,3,3,4,6,6,6],[5,8,8,4,4,4,4,6,6],[8,8,8,4,4,7,7,6,6],[8,8,8,8,7,7,6,6,6]],"d":112},{"s":[8,4,2,6,1,3,0,7,5],"r":[[2,2,2,2,2,2,2,0,0],[4,2,2,1,1,1,1,1,0],[4,4,2,5,5,1,1,1,1],[4,4,4,4,5,5,3,3,3],[4,4,4,5,5,3,3,3,3],[4,4,4,5,3,3,3,3,3],[6,4,5,5,3,3,3,3,3],[6,6,5,5,5,8,7,7,3],[6,6,5,5,5,8,8,8,8]],"d":170},{"s":[7,3,6,8,5,0,2,4,1],"r":[[1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,0,0,0],[1,1,1,1,1,1,2,2,2],[1,1,1,1,2,2,2,3,3],[5,6,6,2,2,4,4,3,3],[5,6,6,7,7,7,7,3,3],[8,8,6,7,7,7,7,3,3],[8,8,6,7,7,7,7,3,3],[8,8,8,7,7,7,7,7,3]],"d":170},{"s":[1,6,8,5,0,3,7,4,2],"r":[[0,0,2,2,2,2,2,2,2],[0,3,3,3,2,2,1,1,2],[3,3,2,2,2,2,1,1,2],[3,3,2,2,2,3,1,1,2],[4,3,3,3,3,3,3,3,2],[4,3,3,5,3,3,3,6,2],[4,4,5,5,5,6,6,6,6],[4,4,7,7,7,7,6,6,6],[8,8,8,7,7,7,7,7,6]],"d":99},{"s":[5,2,6,3,0,4,8,1,7],"r":[[1,1,1,0,0,0,0,2,2],[1,3,1,0,2,2,2,2,2],[3,3,3,0,0,0,2,2,2],[4,4,3,3,5,5,5,2,2],[4,3,3,5,5,2,2,2,2],[4,3,3,5,5,2,5,2,2],[3,3,5,5,5,5,5,5,6],[7,7,7,5,5,5,5,8,6],[7,7,7,7,5,5,5,8,8]],"d":157}],"10":[{"s":[0,2,8,1,3,9,6,4,7,5],"r":[[0,0,0,0,0,4,4,6,6,6],[0,1,1,0,0,4,4,6,2,6],[3,3,3,4,4,4,4,6,2,5],[4,3,4,4,4,4,6,6,2,5],[4,4,4,4,6,6,6,6,6,5],[4,4,4,7,7,7,6,6,6,5],[9,9,7,7,7,7,6,8,6,8],[9,9,9,9,7,7,8,8,6,8],[9,9,9,9,7,8,8,8,8,8],[9,9,9,9,9,9,9,8,8,8]],"d":148},{"s":[8,2,0,9,7,1,4,6,3,5],"r":[[2,2,3,3,3,3,3,0,0,3],[2,1,1,3,3,3,3,3,3,3],[2,2,3,3,6,4,3,3,3,3],[5,5,6,6,6,4,4,4,3,3],[6,5,5,5,6,6,7,4,9,9],[6,5,6,5,6,6,7,7,9,9],[6,6,6,6,6,7,7,7,9,9],[6,7,7,7,7,7,7,7,7,9],[9,7,8,8,8,8,8,7,7,9],[9,9,9,9,9,9,9,9,9,9]],"d":141},{"s":[5,2,8,6,9,7,4,1,3,0],"r":[[0,0,0,0,0,0,4,4,4,4],[0,0,1,3,3,2,2,4,4,4],[0,1,1,1,3,2,2,2,2,4],[0,1,1,3,3,3,3,2,4,4],[1,1,1,3,3,3,2,2,4,4],[1,1,1,3,3,3,3,5,5,4],[1,1,1,1,6,3,5,5,5,4],[9,7,7,7,6,6,6,5,5,6],[9,8,8,8,6,6,6,6,6,6],[9,8,8,8,8,6,6,6,6,6]],"d":124},{"s":[1,7,0,5,8,2,9,3,6,4],"r":[[2,0,0,0,0,0,1,1,1,3],[2,0,0,0,0,0,1,1,1,3],[2,2,2,0,0,0,1,3,3,3],[2,5,2,5,5,3,3,3,4,4],[2,5,5,5,5,5,3,3,4,6],[2,2,5,5,5,5,3,3,6,6],[2,2,2,2,7,5,5,3,6,6],[2,2,2,7,7,5,5,3,6,6],[7,7,7,7,9,9,8,3,3,6],[7,7,7,7,9,9,8,8,8,6]],"d":137},{"s":[7,9,6,4,1,3,0,5,8,2],"r":[[0,0,0,0,0,0,0,0,1,1],[0,0,0,3,0,0,2,1,1,1],[3,3,3,3,0,2,2,1,1,1],[3,3,3,3,3,3,2,1,1,1],[3,4,4,4,2,3,2,1,1,1],[4,4,4,5,2,2,2,2,1,1],[6,6,4,5,2,2,2,2,2,8],[6,6,6,5,7,7,5,2,2,8],[6,6,5,5,7,5,5,8,8,8],[9,9,9,5,5,5,5,5,5,5]],"d":111},{"s":[8,4,0,3,1,5,9,6,2,7],"r":[[2,2,2,2,2,2,2,0,0,0],[2,2,2,2,1,2,2,0,0,0],[2,2,2,2,1,1,3,3,3,0],[3,3,3,3,3,3,3,3,0,0],[3,4,3,3,3,3,6,6,0,0],[5,4,4,4,4,5,6,6,0,0],[5,5,5,5,5,5,7,6,0,6],[5,5,5,5,5,7,7,6,6,6],[5,5,8,8,8,9,9,9,6,6],[5,8,8,8,8,8,9,9,6,6]],"d":244},{"s":[0,7,9,5,8,2,6,4,1,3],"r":[[0,3,3,1,1,1,1,2,2,2],[0,0,3,2,2,2,1,1,1,2],[9,9,3,3,2,2,2,2,2,2],[9,9,9,3,3,3,4,4,4,2],[9,5,5,3,3,3,3,4,4,2],[9,9,5,7,6,6,3,4,2,2],[9,9,5,7,6,6,6,4,4,4],[9,9,9,7,7,7,4,4,4,4],[8,8,9,7,7,7,7,4,4,4],[8,8,9,9,7,7,7,7,7,4]],"d":121},{"s":[6,1,7,0,2,5,8,4,9,3],"r":[[3,3,3,3,3,3,0,0,0,0],[3,1,3,3,3,3,3,0,0,0],[3,1,1,1,1,1,3,2,0,2],[3,1,1,1,1,3,3,2,2,2],[4,1,4,1,1,2,2,2,2,2],[4,1,4,4,1,5,7,2,2,2],[4,4,4,5,5,5,7,7,6,6],[4,4,4,5,7,7,7,7,6,6],[4,4,7,7,7,7,7,7,7,8],[4,4,7,9,9,9,9,8,8,8]],"d":103},{"s":[8,4,1,6,0,2,5,3,7,9],"r":[[2,2,2,2,2,2,3,3,0,0],[2,2,2,2,1,1,3,0,0,0],[2,2,2,5,5,1,3,3,3,6],[2,2,2,5,5,1,3,6,3,6],[4,4,2,5,5,1,6,6,3,6],[4,4,5,5,5,6,6,6,6,6],[4,4,5,5,5,6,7,8,8,6],[4,5,5,7,7,7,7,8,8,9],[4,4,4,4,7,7,7,8,8,9],[4,4,4,4,7,7,7,7,9,9]],"d":111},{"s":[4,6,0,2,5,7,9,3,1,8],"r":[[2,2,0,0,0,0,0,1,1,1],[2,0,0,2,2,1,1,1,1,1],[2,2,2,2,2,2,4,1,1,5],[2,3,3,2,2,2,4,1,5,5],[2,3,3,4,2,4,4,4,5,5],[3,3,3,4,4,4,4,5,5,5],[3,3,3,4,4,4,5,5,6,6],[3,3,3,7,4,4,5,5,8,6],[3,8,8,7,7,8,5,8,8,9],[3,8,8,8,8,8,8,8,9,9]],"d":147}],"12":[{"s":[4,11,7,2,8,3,0,6,9,1,10,5],"r":[[3,3,2,2,0,2,2,2,2,1,1,1],[3,2,2,2,2,2,2,2,1,1,10,1],[3,2,3,2,2,4,4,2,1,10,10,10],[3,2,3,3,6,6,4,4,4,8,10,10],[3,3,3,3,6,6,4,4,4,8,10,10],[6,6,3,5,6,4,4,8,8,8,10,10],[6,6,6,6,6,4,4,8,8,11,11,10],[6,6,6,6,6,4,7,8,11,11,11,10],[6,6,8,8,8,8,8,8,8,8,11,10],[6,9,8,8,9,9,9,11,8,11,11,10],[9,9,9,9,9,11,11,11,11,11,10,10],[9,9,9,9,9,11,11,11,11,11,11,10]]},{"s":[7,5,0,6,3,8,11,2,10,4,1,9],"r":[[2,2,2,0,0,0,0,0,5,5,5,5],[2,2,2,2,4,1,0,0,5,5,5,5],[2,2,4,4,4,0,0,5,5,5,5,5],[4,4,4,4,0,0,3,5,5,6,5,5],[4,4,4,4,0,0,0,0,5,6,6,6],[4,4,4,9,0,0,10,6,5,6,6,6],[4,4,9,9,0,10,10,6,6,6,6,6],[4,4,7,9,0,10,10,8,8,8,6,6],[9,9,9,9,9,9,10,8,8,8,8,6],[9,9,9,9,9,9,10,8,8,8,6,6],[9,10,10,10,9,9,10,8,8,8,8,8],[9,10,10,10,10,10,10,8,8,11,8,8]]},{"s":[3,7,11,2,9,1,6,0,10,4,8,5],"r":[[3,3,3,0,3,3,3,2,2,2,2,2],[3,3,3,3,3,3,3,1,1,2,2,2],[3,5,3,3,5,5,3,3,1,1,1,2],[3,5,3,5,5,5,5,5,1,1,1,1],[5,5,5,5,5,5,1,1,1,4,1,8],[5,5,5,6,6,6,6,11,1,1,1,8],[6,6,6,6,9,9,6,11,1,8,8,8],[7,6,6,6,9,9,9,11,1,1,8,8],[6,6,6,9,9,11,11,11,8,8,8,8],[6,6,9,9,9,11,11,11,11,11,11,8],[6,6,9,9,9,9,11,11,10,8,8,8],[9,9,9,9,11,11,11,11,11,8,8,8]]},{"s":[9,2,8,6,1,3,0,5,10,4,7,11],"r":[[1,1,1,1,1,1,1,0,0,0,0,0],[1,1,1,1,1,1,1,0,0,0,0,0],[5,1,1,1,1,1,2,2,2,0,0,0],[5,5,5,5,5,5,3,2,2,0,2,2],[4,4,4,5,5,5,5,2,2,2,2,2],[4,4,5,5,7,5,7,2,2,2,11,2],[6,4,4,5,7,7,7,7,2,11,11,2],[4,4,5,5,7,7,11,11,11,11,2,2],[4,4,5,7,7,7,11,11,11,11,8,11],[4,4,7,7,9,7,7,11,11,11,11,11],[4,4,7,9,9,7,7,10,9,9,9,11],[4,4,9,9,9,9,9,9,9,9,11,11]]},{"s":[8,2,7,0,5,3,10,1,6,9,4,11],"r":[[4,4,4,4,4,0,0,0,0,0,0,0],[4,4,1,4,2,2,2,2,0,0,0,0],[4,4,1,4,4,2,2,2,0,0,0,0],[3,1,1,4,2,2,2,2,2,2,0,6],[5,1,1,4,4,4,2,2,2,0,0,6],[5,5,1,5,4,4,4,4,2,2,0,6],[5,5,5,5,5,5,5,6,2,2,6,6],[7,7,7,5,5,8,8,6,6,6,6,6],[7,5,5,5,5,8,8,6,8,6,6,6],[7,10,5,5,8,8,8,8,8,9,6,6],[7,10,10,10,10,8,8,8,9,9,6,6],[7,7,7,10,10,10,10,10,10,10,6,11]]},{"s":[2,8,1,11,4,7,5,3,6,10,0,9],"r":[[2,2,0,2,1,1,1,1,1,1,1,1],[2,2,2,2,5,5,1,1,1,1,3,3],[2,2,2,2,5,5,1,1,1,1,3,3],[2,4,2,2,5,5,5,1,3,1,1,3],[2,4,4,4,4,5,5,5,3,3,1,3],[2,4,4,4,4,4,5,5,3,3,3,3],[2,4,4,4,6,6,5,5,11,11,11,3],[4,4,4,7,6,6,5,5,5,11,11,3],[4,8,4,6,6,8,8,5,5,11,11,3],[4,8,4,6,6,6,8,8,11,11,9,3],[10,8,8,6,6,6,8,8,8,11,11,3],[8,8,8,8,8,8,8,8,8,11,3,3]]},{"s":[0,8,1,3,10,5,7,4,11,6,2,9],"r":[[0,3,3,3,5,5,5,5,1,1,1,11],[3,3,3,5,5,5,5,5,1,1,11,11],[3,2,3,3,5,5,1,1,1,1,1,11],[3,3,3,3,5,5,1,1,1,1,1,11],[3,3,3,5,5,5,6,6,6,1,4,11],[7,3,7,7,7,5,6,6,6,1,1,11],[7,7,7,7,7,5,6,6,6,1,11,11],[10,10,7,7,7,7,6,6,11,11,11,11],[10,10,7,7,7,6,6,6,6,6,11,8],[10,7,7,7,9,9,9,9,9,6,11,11],[10,10,10,7,9,9,9,9,9,9,9,11],[10,10,10,9,9,9,9,9,9,11,11,11]]},{"s":[5,11,3,6,10,2,8,1,9,4,0,7],"r":[[2,2,2,2,3,0,3,3,1,1,1,1],[2,2,2,3,3,3,3,1,1,1,1,1],[2,2,2,2,3,3,3,1,1,1,1,1],[2,2,2,3,3,3,3,3,4,1,1,1],[2,2,2,3,3,3,6,6,4,4,4,1],[2,2,5,3,7,6,6,6,6,4,1,1],[7,7,7,7,7,6,6,6,6,4,4,4],[7,7,7,6,6,6,6,6,6,4,4,4],[7,7,9,9,9,6,6,9,9,8,4,4],[7,7,9,9,9,9,9,9,9,9,9,4],[10,7,7,9,9,10,10,10,10,10,9,4],[10,10,10,10,10,10,10,11,10,10,10,4]]},{"s":[4,11,6,9,0,8,5,10,3,1,7,2],"r":[[0,0,0,0,0,6,6,2,2,2,2,2],[0,0,0,0,0,6,2,2,2,2,2,1],[0,4,0,6,6,6,2,2,2,2,2,2],[0,4,0,0,6,2,2,3,3,3,3,7],[4,4,0,6,6,2,6,3,3,3,3,7],[4,4,4,4,6,2,6,3,5,3,3,7],[4,8,4,4,6,6,6,3,3,3,3,7],[8,8,4,4,6,6,6,3,3,3,7,7],[8,8,8,8,6,6,7,7,7,7,7,7],[8,9,8,8,7,7,7,10,7,10,10,10],[11,11,11,8,8,7,7,10,7,10,10,10],[11,11,11,11,10,10,10,10,10,10,10,10]]},{"s":[10,8,4,1,9,2,6,11,5,7,3,0],"r":[[2,2,2,2,4,4,4,1,1,1,0,1],[2,2,2,2,2,4,4,4,1,1,1,1],[2,2,2,2,2,5,5,4,4,4,1,1],[2,3,5,5,2,5,5,5,5,4,1,1],[3,3,5,5,5,5,5,4,4,4,4,1],[5,5,5,10,10,5,6,4,6,6,1,1],[5,5,10,10,10,5,6,6,6,6,6,1],[10,10,10,10,10,8,8,6,6,6,6,7],[10,10,10,8,8,8,8,6,6,6,6,6],[10,8,8,8,8,8,8,9,6,6,9,9],[10,10,10,10,8,8,8,9,9,9,9,9],[11,10,10,8,8,8,8,9,9,9,9,9]]},{"s":[7,1,6,4,9,0,2,11,8,3,5,10],"r":[[6,6,2,2,2,0,0,0,7,7,7,7],[6,1,2,2,2,0,2,0,7,7,7,7],[6,6,2,2,2,2,2,0,7,7,7,7],[6,6,3,3,3,2,0,0,0,0,0,7],[6,6,6,3,3,2,2,0,0,4,0,7],[5,6,6,3,3,2,2,0,0,0,0,7],[6,6,6,3,3,2,2,10,0,0,7,7],[9,9,9,9,10,10,10,10,10,10,7,7],[9,9,9,10,10,8,8,8,8,10,8,8],[9,9,9,9,10,8,8,8,8,8,8,8],[9,9,9,10,10,10,8,8,8,8,8,8],[9,9,9,9,10,10,10,10,10,10,11,8]]},{"s":[9,6,2,8,1,3,0,11,7,4,10,5],"r":[[2,2,1,1,1,1,0,0,0,0,8,8],[2,1,1,1,1,1,1,1,0,0,0,8],[2,1,2,2,2,1,1,1,0,0,8,8],[2,2,2,2,2,1,1,0,3,0,8,8],[2,4,2,2,2,1,0,0,0,0,8,8],[4,4,4,5,2,1,1,0,0,8,8,8],[6,4,4,5,2,2,2,0,8,8,7,8],[4,4,4,5,5,5,0,0,8,8,7,7],[4,4,4,4,4,5,5,8,8,8,7,7],[4,4,4,4,9,5,5,7,7,7,7,7],[4,5,5,5,5,5,5,7,7,7,10,7],[5,5,5,5,5,11,7,7,7,7,7,7]]},{"s":[9,11,6,8,3,10,4,0,2,5,7,1],"r":[[4,4,4,4,0,0,0,0,0,0,1,1],[4,4,4,0,0,6,0,0,0,1,1,1],[4,4,4,6,6,6,2,0,1,1,1,1],[4,4,6,6,6,0,0,0,3,1,1,1],[4,4,4,4,6,3,3,3,3,1,1,1],[4,4,4,6,6,3,3,3,3,1,5,1],[4,8,8,6,6,9,9,3,3,3,5,1],[7,8,8,8,8,9,3,3,3,3,5,5],[8,8,8,9,9,9,3,5,5,5,5,5],[8,8,9,9,10,9,3,5,10,5,5,5],[8,8,9,9,10,10,10,10,10,5,5,5],[8,11,9,9,9,9,10,10,10,10,10,10]]},{"s":[10,0,11,6,3,7,9,2,8,4,1,5],"r":[[1,1,1,1,1,3,3,3,3,5,0,0],[1,7,7,1,3,3,3,3,5,5,0,0],[7,7,1,1,1,1,3,3,5,5,0,2],[7,7,7,1,1,1,3,5,5,5,0,0],[7,7,7,4,1,1,3,3,5,0,0,0],[10,7,7,7,8,8,5,5,5,5,6,6],[10,10,7,7,7,8,8,5,5,6,6,6],[10,10,7,7,8,8,8,8,5,8,6,6],[10,10,10,11,11,11,8,8,8,8,6,6],[10,10,10,10,9,11,8,8,8,6,6,6],[10,10,10,10,11,11,8,11,8,8,6,6],[10,10,11,11,11,11,11,11,11,11,6,6]]},{"s":[8,0,9,11,6,2,10,7,3,5,1,4],"r":[[1,1,1,1,0,0,0,0,0,0,0,0],[1,1,1,5,0,0,0,0,0,0,3,0],[1,1,1,5,0,5,0,0,3,2,3,3],[1,1,1,5,0,5,5,5,3,3,3,3],[1,5,5,5,5,5,4,9,3,3,3,3],[1,1,5,5,9,9,9,9,3,3,3,3],[1,1,10,5,5,5,9,3,3,6,6,3],[10,1,10,9,9,9,9,7,11,6,6,6],[10,10,10,8,9,9,9,11,11,6,6,6],[10,10,10,10,9,9,9,11,11,11,6,6],[11,10,10,10,9,9,9,11,11,11,6,6],[11,11,11,11,11,11,11,11,6,6,6,6]]},{"s":[7,5,9,6,1,10,8,0,3,11,2,4],"r":[[4,4,4,0,0,0,0,0,0,0,0,0],[4,4,3,3,3,1,0,0,2,2,0,0],[4,4,4,3,3,3,3,2,2,2,0,0],[4,4,4,4,3,3,3,3,2,2,2,0],[4,4,3,3,3,11,2,3,2,2,0,0],[4,4,4,3,3,11,2,2,2,2,5,0],[4,4,4,3,11,11,11,2,6,2,5,5],[7,10,10,3,3,11,11,2,11,2,2,5],[10,10,10,8,10,11,11,11,11,11,5,5],[10,10,10,10,10,11,11,11,11,5,5,9],[10,10,10,10,10,11,5,5,5,5,5,5],[10,10,10,10,11,11,5,5,5,5,5,5]]},{"s":[7,1,6,3,0,11,2,4,9,5,10,8],"r":[[1,1,1,1,1,1,1,0,0,0,0,0],[9,1,1,1,9,1,2,2,0,0,0,0],[9,9,9,9,9,1,2,2,2,0,8,8],[9,3,3,3,9,9,9,2,8,0,0,8],[4,4,4,3,3,9,9,2,8,8,8,8],[4,4,4,4,3,3,9,2,8,8,8,5],[4,4,6,6,3,3,9,2,8,8,5,5],[7,4,4,4,7,7,9,2,2,8,11,10],[7,4,4,4,7,7,9,2,2,8,11,10],[7,7,7,7,7,9,9,2,2,11,11,10],[7,7,7,7,7,9,11,11,11,11,10,10],[7,7,7,7,7,9,9,9,11,11,11,10]]},{"s":[7,2,5,11,4,6,8,10,0,9,3,1],"r":[[1,1,1,1,1,1,1,0,0,0,0,0],[8,8,1,1,1,1,2,2,0,0,0,0],[8,1,1,1,2,2,2,2,0,0,0,3],[8,8,8,2,2,2,4,0,0,0,3,3],[8,2,2,2,4,4,4,0,5,0,3,3],[8,2,2,2,4,4,5,5,5,0,3,3],[8,8,8,2,4,4,4,5,6,6,7,3],[8,11,8,2,2,4,4,5,5,6,7,3],[8,11,8,8,2,8,4,5,5,3,3,3],[11,11,11,8,8,8,5,5,5,9,3,3],[11,11,10,10,11,9,9,9,9,9,3,3],[11,11,11,11,11,11,11,11,11,11,11,11]]},{"s":[10,8,6,2,11,3,0,4,7,1,5,9],"r":[[2,2,2,2,2,2,2,1,1,1,0,0],[3,2,2,3,3,2,2,2,1,1,1,1],[3,3,3,3,3,3,2,2,2,2,1,1],[3,3,3,11,3,3,3,3,11,11,11,4],[3,3,5,11,11,11,11,11,11,11,11,4],[5,5,5,5,8,8,8,11,11,4,4,4],[6,6,5,5,7,8,8,8,11,4,4,4],[6,6,5,5,7,10,10,8,11,4,4,4],[6,9,5,5,10,10,8,8,11,11,4,4],[6,9,5,5,10,8,8,11,11,4,4,4],[5,5,5,5,10,10,8,11,4,4,4,4],[5,5,5,11,11,11,11,11,11,11,11,11]]},{"s":[11,2,9,0,3,7,1,6,10,5,8,4],"r":[[3,3,1,1,1,1,1,2,2,2,0,0],[3,3,1,5,1,1,5,2,2,2,2,2],[3,3,5,5,5,5,5,8,8,2,8,8],[3,5,5,5,5,5,5,5,8,8,8,8],[6,4,4,4,4,4,5,8,8,8,8,8],[6,6,4,4,4,4,5,5,5,8,8,8],[6,6,4,4,4,9,7,5,5,8,10,10],[6,6,4,4,4,9,7,9,9,8,10,10],[6,4,4,6,6,9,9,9,9,8,8,10],[6,4,4,6,6,9,9,9,10,10,10,10],[6,4,6,6,11,9,9,9,10,10,10,10],[6,6,6,6,11,11,9,9,9,9,10,10]]},{"s":[11,1,7,3,9,2,10,8,6,4,0,5],"r":[[1,4,4,4,4,4,4,4,4,4,0,0],[1,1,1,1,3,4,2,4,2,4,0,0],[1,1,1,1,3,4,2,2,2,4,0,0],[1,1,1,3,3,4,2,2,2,2,2,2],[1,1,1,3,3,4,4,4,4,4,6,2],[1,1,5,5,5,7,6,6,6,6,6,2],[5,1,1,5,5,7,6,6,6,6,6,2],[5,5,1,5,7,7,7,7,7,6,6,2],[10,5,5,5,5,5,8,7,7,6,6,2],[10,5,11,11,9,5,8,7,7,6,2,2],[10,5,5,11,9,5,8,7,7,7,7,2],[10,5,11,11,11,11,8,7,7,7,7,2]]},{"s":[3,5,7,1,10,6,8,2,9,0,11,4],"r":[[1,1,1,0,0,1,1,4,4,4,4,4],[1,1,1,1,1,1,1,2,4,4,4,4],[1,1,1,1,1,2,2,2,4,4,8,4],[9,3,3,2,1,1,2,2,4,8,8,4],[9,9,2,2,2,2,2,2,2,8,4,4],[9,2,2,9,2,2,5,5,2,8,4,4],[9,9,9,9,5,5,5,5,6,8,4,4],[9,9,7,7,5,5,5,5,6,8,8,8],[9,9,9,7,5,5,5,5,8,8,8,8],[9,9,9,7,7,8,8,8,8,7,8,8],[9,9,7,7,7,7,7,7,7,7,7,10],[9,7,7,11,11,7,7,10,10,10,10,10]]},{"s":[8,4,6,0,5,10,1,7,3,11,9,2],"r":[[3,3,3,0,0,0,0,0,0,0,0,5],[3,0,0,0,1,1,0,0,0,5,5,5],[3,3,3,3,3,2,2,5,5,5,5,5],[3,6,6,6,3,5,5,5,5,4,5,5],[6,6,6,6,3,4,4,4,4,4,5,5],[6,6,3,3,3,3,4,4,4,4,5,5],[6,6,6,3,3,3,8,4,4,4,4,5],[6,6,6,3,8,8,8,7,4,4,4,4],[6,6,6,8,8,8,8,7,7,7,4,4],[6,6,7,7,7,7,8,7,7,7,9,9],[7,7,7,11,11,7,7,7,7,10,9,9],[7,7,11,11,11,10,10,10,10,10,10,10]]},{"s":[4,2,0,10,8,11,1,9,7,5,3,6],"r":[[2,2,2,1,0,0,0,0,0,0,0,4],[2,1,1,1,1,0,0,0,0,4,4,4],[2,2,2,2,1,1,0,0,0,4,4,4],[2,2,1,1,1,8,8,8,4,4,3,4],[2,2,1,1,1,8,8,8,4,4,3,3],[2,2,6,1,8,8,8,8,8,8,5,5],[2,6,6,1,1,8,8,8,8,8,7,5],[2,2,6,6,1,9,9,8,9,7,7,7],[2,10,1,1,1,9,9,8,9,9,7,7],[2,10,10,10,10,9,9,9,9,9,9,9],[2,10,10,10,10,10,11,11,11,9,9,9],[10,10,10,10,10,10,11,11,11,9,9,9]]},{"s":[7,11,8,2,10,6,1,5,9,4,0,3],"r":[[6,6,6,5,5,5,5,0,0,0,1,1],[6,6,6,9,5,5,5,0,2,0,1,1],[6,6,6,9,5,5,5,5,2,0,1,1],[6,3,3,9,9,5,2,2,2,0,0,0],[6,3,3,3,9,5,5,2,2,4,4,0],[6,6,9,9,9,7,5,5,5,5,0,0],[6,6,9,7,7,7,7,5,8,0,0,0],[6,9,9,7,9,7,7,5,8,0,0,0],[6,6,9,9,9,7,7,7,8,8,0,0],[11,11,11,9,9,9,7,7,7,8,8,8],[10,11,11,11,9,8,8,7,8,8,8,8],[10,11,11,11,9,8,8,8,8,8,8,8]]},{"s":[3,1,5,7,4,8,6,0,10,2,9,11],"r":[[0,1,0,0,2,2,2,2,2,2,2,2],[0,1,0,4,4,2,2,3,3,3,5,2],[0,0,0,4,4,2,3,3,3,5,5,2],[0,0,0,4,3,3,3,3,3,3,5,2],[0,0,4,4,4,3,3,3,3,3,5,2],[0,0,0,4,6,3,3,3,5,5,5,2],[7,7,7,4,6,6,6,6,5,5,2,2],[7,9,9,4,6,5,5,5,5,2,2,11],[7,9,9,4,6,5,5,5,5,8,8,11],[9,9,9,4,4,4,4,5,5,10,8,11],[9,9,9,9,9,4,4,4,4,10,11,11],[9,9,9,9,9,9,9,9,11,11,11,11]]},{"s":[8,4,10,0,9,6,11,1,7,2,5,3],"r":[[3,3,3,3,1,1,1,5,0,0,6,6],[3,3,3,3,1,1,5,5,5,2,6,6],[3,3,3,3,3,5,5,2,2,2,2,6],[3,7,7,3,3,3,5,2,2,4,6,6],[3,7,7,7,3,3,5,2,2,4,6,6],[7,7,5,5,5,5,5,2,2,2,6,6],[7,5,5,5,11,5,2,2,2,2,6,6],[7,7,5,5,11,5,2,8,2,2,6,6],[7,7,11,11,11,8,8,8,8,8,6,6],[7,7,9,9,11,10,10,8,8,8,6,6],[7,7,11,11,11,10,11,11,8,8,8,8],[7,7,7,11,11,11,11,8,8,8,8,8]]},{"s":[6,3,5,1,10,8,4,9,7,2,11,0],"r":[[0,0,0,0,0,0,0,4,4,4,4,4],[0,1,1,1,0,2,4,4,5,5,5,4],[0,3,1,1,1,2,5,5,5,5,4,4],[0,3,1,1,5,5,5,6,6,5,4,4],[0,0,1,1,5,6,6,6,5,5,4,4],[9,0,0,0,6,6,6,6,5,5,5,4],[9,9,0,0,6,7,7,7,5,7,5,5],[9,9,0,6,6,6,8,7,7,7,7,7],[9,9,6,6,6,8,8,8,7,7,7,7],[9,9,9,6,6,8,8,8,8,8,7,10],[11,11,6,6,8,8,8,8,8,8,7,10],[11,11,8,8,8,8,8,7,7,7,7,7]]},{"s":[9,5,1,6,2,0,3,7,4,11,8,10],"r":[[2,2,5,5,5,5,5,5,0,0,0,0],[2,2,5,5,5,1,1,5,0,0,0,0],[5,2,5,0,5,0,0,0,0,6,0,9],[5,5,5,0,0,0,3,6,6,6,9,9],[5,5,4,0,0,3,3,6,9,9,9,9],[5,5,4,6,6,6,6,6,9,9,9,9],[6,6,6,6,6,8,8,9,9,9,9,9],[7,6,6,8,8,8,8,7,11,9,11,9],[7,6,6,6,8,8,8,7,11,11,11,9],[7,7,7,7,7,8,8,7,11,11,11,9],[7,8,8,8,8,8,7,7,10,10,11,11],[7,7,7,7,7,7,7,11,11,11,11,11]]},{"s":[0,2,4,6,10,1,5,3,8,11,9,7],"r":[[0,0,1,1,1,1,1,1,1,1,1,3],[2,1,1,2,2,2,1,1,1,1,1,3],[2,2,2,2,2,2,3,1,4,4,1,3],[2,2,2,2,5,5,3,4,4,4,1,3],[2,2,2,2,5,5,3,4,4,4,4,3],[5,5,5,5,5,6,3,4,3,3,3,3],[5,6,6,6,6,6,3,3,3,3,3,3],[5,6,7,7,6,6,7,7,7,7,9,3],[5,6,7,7,6,6,7,8,8,9,9,9],[5,6,6,7,6,7,7,8,8,8,9,9],[6,6,6,7,6,7,11,11,10,10,9,9],[6,7,7,7,7,7,7,11,9,9,9,9]]},{"s":[8,0,9,7,11,1,4,6,3,5,2,10],"r":[[1,1,1,1,0,0,0,0,0,0,2,2],[1,1,1,1,0,0,0,0,2,2,2,2],[11,1,1,1,1,0,0,3,2,2,3,3],[11,6,1,1,1,0,0,3,3,3,3,3],[11,6,6,1,1,1,1,3,3,3,4,4],[11,5,6,6,1,3,3,3,3,4,4,4],[11,5,6,6,6,6,7,7,3,4,4,4],[11,10,10,8,8,9,7,9,3,4,4,4],[11,10,10,8,9,9,9,9,3,4,4,4],[11,10,10,10,9,9,9,3,3,4,4,4],[11,10,10,9,9,9,9,9,9,9,4,4],[11,11,11,11,11,11,11,11,11,11,11,4]]},{"s":[7,9,11,1,5,2,4,6,0,10,3,8],"r":[[3,4,4,4,4,4,0,0,2,2,2,2],[3,4,3,3,4,0,0,2,2,1,1,2],[3,4,3,4,4,4,4,4,4,4,2,2],[3,3,3,4,4,4,4,2,2,2,2,2],[3,3,6,6,6,4,2,2,9,9,9,9],[3,3,5,5,6,6,6,2,2,2,2,9],[3,3,6,6,6,6,6,10,9,9,9,9],[8,3,3,6,10,7,7,10,9,11,11,9],[8,3,10,10,10,10,10,10,9,11,9,9],[3,3,10,11,11,11,10,10,9,11,9,9],[10,10,10,10,11,11,11,10,11,11,11,9],[10,10,10,11,11,11,11,11,11,11,9,9]]},{"s":[7,9,5,1,3,8,2,0,4,11,6,10],"r":[[1,1,1,1,1,1,0,0,0,1,1,5],[1,4,4,4,4,1,1,1,1,1,1,5],[1,4,4,4,2,2,2,2,2,1,5,5],[1,3,3,4,4,4,4,2,2,2,2,5],[1,1,3,4,4,4,4,2,2,2,5,5],[6,3,3,3,2,2,2,2,5,2,5,5],[6,6,6,3,2,2,5,2,5,5,5,5],[7,6,6,3,3,3,5,5,5,5,10,5],[7,7,6,6,8,3,3,3,3,3,10,10],[10,7,7,8,8,8,10,3,3,3,10,9],[10,7,7,7,7,7,10,3,3,10,10,9],[10,10,10,10,10,10,10,10,10,10,11,11]]},{"s":[9,0,6,10,7,5,8,4,2,11,1,3],"r":[[1,1,1,1,2,2,2,2,2,0,0,2],[1,1,2,2,2,2,2,2,2,2,2,2],[8,1,8,7,4,2,2,6,6,3,3,3],[8,1,8,7,4,4,4,4,6,6,3,3],[8,1,8,7,4,5,4,4,6,6,6,3],[8,1,8,7,7,5,4,4,4,6,6,3],[8,8,8,8,7,4,4,6,6,6,6,3],[8,8,8,8,7,7,4,4,4,4,6,9],[8,10,8,11,11,7,7,7,7,4,6,9],[8,10,11,11,11,11,11,11,7,6,6,9],[8,10,11,11,11,11,11,7,7,7,6,9],[11,11,11,11,11,11,11,7,7,7,6,9]]},{"s":[0,9,1,8,5,7,11,3,10,6,2,4],"r":[[0,0,7,1,1,1,1,1,1,1,1,1],[0,2,7,4,4,4,4,4,4,1,1,1],[0,2,7,4,4,4,1,1,1,1,1,1],[10,7,7,7,4,4,5,5,3,3,3,1],[10,7,7,4,4,4,4,5,5,3,3,3],[10,7,4,4,4,5,5,5,5,5,3,3],[10,7,7,7,4,4,5,5,5,5,6,6],[10,10,7,7,7,5,5,5,5,5,6,6],[10,10,10,10,7,5,6,6,6,5,8,6],[10,10,10,10,7,9,9,9,6,6,8,6],[10,10,10,10,7,7,7,9,6,6,6,6],[10,10,11,11,11,9,9,9,6,6,6,6]]}]};
+/* 生成器：
+   1) 优先取离线关卡库（零延迟、唯一解、已筛均衡）
+   2) 库空时在线生成：n≤8 软约束（均衡+唯一解，≤300ms）；n≥9 唯一解优先
+   9×9/10×10 的完全均衡关卡必须离线预生成（见 gen_levels.js） */
+function generate(n){
+  const bank=LEVEL_BANK&&LEVEL_BANK[n];
+  if(bank&&bank.length){
+    const lv=bank[Math.floor(Math.random()*bank.length)];
+    return{n,sol:lv.s,region:lv.r,unique:true,fromBank:true};
+  }
+  if(n<=8){
+    const maxS=Math.ceil(n*1.6);
+    for(let attempt=0;attempt<4;attempt++){
+      const sol=randomSolution(n);if(!sol)continue;
+      const r=solveSoft(n,sol,8000,4,maxS,0.05);
+      if(r.ok)return{n,sol,region:r.region,unique:true};
+    }
+  }
+  for(let attempt=0;attempt<6;attempt++){
+    const sol=randomSolution(n);if(!sol)continue;
+    const r=solveUnique(n,sol,6000,4);
+    if(r.ok)return{n,sol,region:r.region,unique:true};
+  }
+  const sol=randomSolution(n);
+  return{n,sol,region:growRegions(n,sol),unique:false};
+}
+
+/* ================= 关卡系统（无章节，改为「主题」可随时切换） =================
+   每一关 = 「关卡库里的第几题」×「8 种对称变换」×「配色种子」，全部由关卡号确定性算出，
+   所以「下一关」一定是另一道题，且刷新/重进都能复现。
+   对称变换保持唯一解、区域连通与区域大小（等距变换），不会降低谜题质量。
+
+   难度曲线（按用户要求）：
+     · 第 1~3 关：新手关 4×4 / 5×5 / 6×6，并在关卡内完成玩法指引
+     · 第 4 关起：直接要找 8~10 只熊猫（8×8 / 9×9 / 10×10 轮转）
+     · 每逢 10 的倍数关：困难关 —— 必须 10 只熊猫，且从难度分最高的一批 10×10 题里取 */
+const LEVEL_COUNT=60;
+const LEVELS=(()=>{
+  const out=[];
+  for(let i=0;i<LEVEL_COUNT;i++){
+    const id=i+1;
+    let n,hard=false,tutorial=0;
+    if(id<=3){n=3+id;tutorial=id}                 /* 4 / 5 / 6 */
+    else if(id%10===0){n=10;hard=true}            /* 困难关：10 只熊猫 */
+    else n=[8,9,10][(id-4)%3];                    /* 8 / 9 / 10 轮转 */
+    out.push({id,i,n,hard,tutorial,seed:i*7919+13});
+  }
+  return out;
+})();
+/* 第 idx 关用哪道题（库下标 + 对称），确定性 */
+function levelPick(L){
+  const bank=LEVEL_BANK[L.n]||[];
+  const len=bank.length;
+  if(!len)return{bi:0,sym:0};
+  if(L.hard){
+    /* 困难关：按难度分 d 从高到低取前几道，再按第几个困难关轮转 */
+    const order=bank.map((_,i)=>i).sort((a,b)=>((bank[b].d||0)-(bank[a].d||0))||(a-b));
+    const top=order.slice(0,Math.max(2,Math.min(4,len)));
+    const k=Math.floor(L.i/10);                    /* 第 k 个困难关 */
+    return{bi:top[k%top.length],sym:(k*3+1)%8};
+  }
+  const pair=L.i%(len*8);
+  return{bi:pair%len,sym:Math.floor(pair/len)%8};
+}
+
+/* 正方形 8 种等距变换（点坐标） */
+function xf(n,r,c,k){
+  switch(k){
+    case 0:return [r,c];
+    case 1:return [r,n-1-c];
+    case 2:return [n-1-r,c];
+    case 3:return [n-1-r,n-1-c];
+    case 4:return [c,n-1-r];
+    case 5:return [n-1-c,r];
+    case 6:return [c,r];
+    default:return [n-1-c,n-1-r];
+  }
+}
+function transformLevel(base,n,k){
+  const region=Array.from({length:n},()=>new Array(n).fill(0));
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    const [nr,nc]=xf(n,r,c,k);
+    region[nr][nc]=base.r[r][c];
+  }
+  const sol=new Array(n).fill(-1);
+  for(let r=0;r<n;r++){
+    const [nr,nc]=xf(n,r,base.s[r],k);
+    sol[nr]=nc;
+  }
+  return {n,sol,region,unique:true,fromBank:true};
+}
+/* 教学关（第 1~3 关）专用简单谜题：每关都带「一整块颜色只有一格」的色块，
+   一眼就能确定那只熊猫，其余位置也能一路靠「某行/列/色块只剩一个候选」推完，
+   不再从题库随取导致开局太难。 */
+const TUTORIAL_PUZZLES={
+  1:{n:4,sol:[1,3,0,2],
+     region:[[0,0,0,0],
+             [0,1,1,1],
+             [2,2,2,1],
+             [2,2,3,1]]},          /* 3 号色块只有 (3,2) 一格 */
+  2:{n:5,sol:[4,2,0,3,1],
+     region:[[1,0,0,0,0],
+             [1,1,1,0,0],
+             [2,1,1,3,3],
+             [4,4,4,3,3],
+             [4,4,4,3,3]]},        /* 2 号色块只有 (2,0) 一格 */
+  3:{n:6,sol:[5,2,4,1,3,0],
+     region:[[0,0,0,0,0,0],
+             [0,0,1,1,1,1],
+             [4,4,4,2,2,1],
+             [4,3,4,2,2,2],
+             [5,5,4,4,5,2],
+             [5,5,5,5,5,2]]}       /* 3 号色块只有 (3,1) 一格 */
+};
+/* 取第 idx 关的谜题（确定性） */
+function levelPuzzle(idx){
+  const L=LEVELS[idx];
+  if(L.tutorial&&TUTORIAL_PUZZLES[L.tutorial]){
+    const p=TUTORIAL_PUZZLES[L.tutorial];
+    return {n:p.n,sol:p.sol.slice(),region:p.region.map(r=>r.slice()),unique:true,fromBank:false};
+  }
+  const bank=LEVEL_BANK[L.n]||[];
+  if(!bank.length)return generate(L.n);
+  const p=levelPick(L);
+  const lv=transformLevel(bank[p.bi],L.n,p.sym);
+  lv.hard=!!L.hard;
+  return lv;
+}
+/* 每日挑战：按日期取 12×12，同一天永远同一题 */
+const DAILY_N=12;
+function dayKey(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function dayIndex(key){
+  const [y,m,d]=key.split('-').map(Number);
+  return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,0,1))/86400000);
+}
+/* 每日题库：优先用「没有 1 格区域」的题（1 格区域等于送分，削弱难度）；
+   一道都没有时才退回全库 */
+function dailyBank(){
+  const bank=LEVEL_BANK[DAILY_N]||[];
+  if(!bank.length)return bank;
+  const good=bank.filter(lv=>{
+    const sz=new Array(DAILY_N).fill(0);
+    for(let r=0;r<DAILY_N;r++)for(let c=0;c<DAILY_N;c++)sz[lv.r[r][c]]++;
+    return Math.min(...sz)>=2;
+  });
+  return good.length?good:bank;
+}
+function dailyInfo(){
+  const key=dayKey(new Date());
+  const di=dayIndex(key);
+  return {key,di,bankLen:dailyBank().length};
+}
+function dailyPuzzle(){
+  const {di}=dailyInfo();
+  const bank=dailyBank();
+  if(!bank.length)return null;
+  const bi=((di%bank.length)+bank.length)%bank.length;
+  const sym=(((di*5+3)%8)+8)%8;
+  return transformLevel(bank[bi],DAILY_N,sym);
+}
+
+/* ================= 存档 ================= */
+const SAVE_KEY='pandoku_save_v1';
+const save={lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ver:2};
+/* 云托管环境优先用 OpenDesignGameSDK.storage；本地预览仍走同步 localStorage。 */
+function sdkStorage(){try{return globalThis.OpenDesignGameSDK?.storage||null}catch(e){return null}}
+/* 旧存档（没有 ver 标记）曾默认送 48 熊猫 / 5 提示，数量虚高：
+   迁移时收紧为「已完成的教学关数 × 各 1 个」，其余道具以后靠广告/目标获得。 */
+function adoptSave(s){
+  if(!s||typeof s!=='object')return;
+  const legacy=!s.ver;
+  Object.assign(save,s);
+  if(legacy){
+    let tutDone=0;
+    for(const id of [1,2,3])if(save.done&&save.done[id])tutDone++;
+    save.panda=Math.max(0,Math.min(save.panda|0,tutDone));
+    save.hints=Math.max(0,Math.min(save.hints|0,tutDone));
+  }
+  save.ver=2;
+  if(typeof save.panda!=='number'||save.panda<0||isNaN(save.panda))save.panda=0;
+  if(typeof save.hints!=='number'||save.hints<0||isNaN(save.hints))save.hints=0;
+}
+function loadSave(){
+  try{
+    const s=JSON.parse(localStorage.getItem(SAVE_KEY));
+    if(s&&typeof s==='object')adoptSave(s);
+  }catch(e){}
+  const st=sdkStorage();
+  if(st&&typeof st.getJson==='function'){
+    try{
+      const remote=st.getJson(SAVE_KEY,null);
+      if(remote&&typeof remote.then==='function'){
+        remote.then(s=>{
+          if(s&&typeof s==='object'){
+            adoptSave(s);
+            state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
+            persist();renderHome&&renderHome();renderHUD&&renderHUD();
+          }
+        }).catch(()=>{});
+      }else if(remote&&typeof remote==='object')adoptSave(remote);
+    }catch(e){}
+  }
+  if(typeof save.lv!=='number'||save.lv<0)save.lv=0;
+  if(save.lv>=LEVELS.length)save.lv=LEVELS.length-1;
+  if(!save.done||typeof save.done!=='object')save.done={};
+  if(!save.daily||typeof save.daily!=='object')save.daily={};
+  if(typeof save.streak!=='number'||save.streak<0)save.streak=0;
+  if(!save.tut||typeof save.tut!=='object')save.tut={};
+  if(!save.rank||typeof save.rank!=='object')save.rank=null;
+  if(typeof save.theme!=='string')save.theme='bamboo';
+  if(typeof save.ava!=='number'||save.ava<0||save.ava>=8)save.ava=0;
+  if(typeof save.name!=='string')save.name='';
+  state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
+}
+function persist(){
+  /* save.lv = 「最远可玩关卡」= 第一个还没通关的关卡；
+     不能用 state.lvIndex 覆盖，否则重玩旧关会把首页入口拉回去 */
+  save.panda=state.panda;save.hints=state.hints;
+  save.lv=unlockedUpTo();
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}
+  const st=sdkStorage();
+  if(st&&typeof st.setJson==='function'){try{st.setJson(SAVE_KEY,save)}catch(e){}}
+}
+
+/* ================= 区域配色：每块领地独占一色 =================
+   色板 12 色；n ≤ 12 时每块领地都拿到不同颜色（相邻必然不同色）。
+   颜色由种子打乱，避免「同一颜色总在同一个位置」。 */
+const REGION_COLORS=[
+  '#2FA14E','#E05297','#8AD467','#22B4CC','#F6E07E',
+  '#8E6BD8','#8B5E3C','#F5A04A','#B8A618','#3E7BD9',
+  '#D9534F','#12A08A'
+];
+const COLOR_NAMES=['翠绿','玫粉','嫩绿','湖青','鹅黄','藤紫','栗棕','蜜橙','橄榄','晴蓝','朱红','青碧'];
+function colorRegions(n,seed){
+  const idx=Array.from({length:n},(_,i)=>i);
+  let s=(seed>>>0)||1;
+  const rnd=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296};
+  for(let i=idx.length-1;i>0;i--){
+    const j=Math.floor(rnd()*(i+1));
+    const t=idx[i];idx[i]=idx[j];idx[j]=t;
+  }
+  return idx;                       /* 区域 id → 色板下标 */
+}
+
+/* ================= SVG 资源 ================= */
+const SVG_PANDA=`
+<svg class="panda" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <g class="p-sway">
+    <circle cx="23" cy="24" r="15" fill="#232323"/>
+    <circle cx="77" cy="24" r="15" fill="#232323"/>
+    <ellipse cx="50" cy="55" rx="38" ry="34" fill="#FFFFFF"/>
+    <ellipse cx="32" cy="50" rx="12" ry="15" fill="#232323" transform="rotate(-18 32 50)"/>
+    <ellipse cx="68" cy="50" rx="12" ry="15" fill="#232323" transform="rotate(18 68 50)"/>
+    <g class="p-eyes">
+      <ellipse cx="32" cy="50" rx="6.4" ry="7.2" fill="#FFFFFF"/>
+      <ellipse cx="68" cy="50" rx="6.4" ry="7.2" fill="#FFFFFF"/>
+      <g class="p-pupils">
+        <circle cx="33" cy="50" r="3.6" fill="#111"/>
+        <circle cx="69" cy="50" r="3.6" fill="#111"/>
+        <circle cx="34.5" cy="48.4" r="1.5" fill="#fff"/>
+        <circle cx="70.5" cy="48.4" r="1.5" fill="#fff"/>
+      </g>
+    </g>
+    <ellipse cx="19" cy="64" rx="7" ry="4.2" fill="#FF9DB6" opacity=".8"/>
+    <ellipse cx="81" cy="64" rx="7" ry="4.2" fill="#FF9DB6" opacity=".8"/>
+    <ellipse cx="50" cy="62" rx="5.2" ry="3.6" fill="#232323"/>
+    <path d="M42.5 70 Q50 78 57.5 70" fill="none" stroke="#232323" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>`;
+const SVG_X=`<svg class="x" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/></svg>`;
+const SVG_X_RED=`<svg class="x" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="#E5484D" stroke-width="4.2" stroke-linecap="round"/></svg>`;
+const SVG_HEART=`<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.1 2.7 4.5 6.3 4.5c2.1 0 3.7 1.1 5.7 3.3 2-2.2 3.6-3.3 5.7-3.3 3.6 0 5.4 3.6 3.9 7.2C19.5 16.4 12 21 12 21z" fill="#F5B924"/></svg>`;
+const SVG_BULB=`<svg viewBox="0 0 24 24" fill="none"><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.7h5.2v-.7c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="#F5B924"/><rect x="9.2" y="17.2" width="5.6" height="2" rx="1" fill="#B8860B"/><rect x="10" y="19.6" width="4" height="1.8" rx=".9" fill="#8A6508"/></svg>`;
+const SVG_COIN=`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#F5B924"/><circle cx="12" cy="12" r="7" fill="#FFD86B"/><path d="M12 7.5v9M9.6 10h4.8M9.6 14h4.8" stroke="#B8860B" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+const SVG_CLOCK=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="9" fill="#7A4A05"/><path d="M12 7v5.4l3.4 2" stroke="#FFE7A8" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const SVG_MEDAL=`<svg viewBox="0 0 24 24"><path d="M7.4 1.5h9.2l-2.3 8H9.7z" fill="#E0524E"/><circle cx="12" cy="15.4" r="6.4" fill="#F5B924"/><circle cx="12" cy="15.4" r="4.1" fill="#FFE08A"/><path d="M12 13v4.8M10 14.7h4" stroke="#B8860B" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+const SVG_LOCK=`<svg viewBox="0 0 24 24" fill="none"><rect x="4.6" y="10.2" width="14.8" height="10.6" rx="2.8" fill="#fff"/><path d="M8 10.2V7.8a4 4 0 0 1 8 0v2.4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="15.2" r="1.7" fill="#7B75D6"/><rect x="11.1" y="15.6" width="1.8" height="3" rx=".9" fill="#7B75D6"/></svg>`;
+const SVG_CHECK=`<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M7 12.4l3.2 3.2L17.2 9" stroke="#2FA14E" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const giftSVG=c=>`<svg viewBox="0 0 24 24"><rect x="3" y="10.5" width="18" height="10.5" rx="2" fill="${c}"/><rect x="2" y="7" width="20" height="4.6" rx="1.6" fill="${c}"/><rect x="10.4" y="7" width="3.2" height="14" fill="#fff" opacity=".9"/><path d="M12 7C10.4 3.6 7 4 7.6 6.6 8 7 12 7 12 7zm0 0c1.6-3.4 5-3 4.4-.4C16 7 12 7 12 7z" fill="#fff" opacity=".9"/></svg>`;
+/* 头像：4 只不同表情/配饰的胖达 */
+const AVA=[
+  `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#FFF6E5"/><circle cx="27" cy="27" r="15" fill="#232323"/><circle cx="73" cy="27" r="15" fill="#232323"/><ellipse cx="50" cy="56" rx="35" ry="31" fill="#fff" stroke="#232323" stroke-width="3"/><ellipse cx="35" cy="52" rx="10" ry="13" fill="#232323"/><ellipse cx="65" cy="52" rx="10" ry="13" fill="#232323"/><circle cx="36" cy="52" r="4.2" fill="#fff"/><circle cx="66" cy="52" r="4.2" fill="#fff"/><ellipse cx="50" cy="65" rx="5" ry="3.4" fill="#232323"/><path d="M43 72q7 6 14 0" stroke="#232323" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`,
+  `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#EAF4FF"/><circle cx="27" cy="27" r="15" fill="#232323"/><circle cx="73" cy="27" r="15" fill="#232323"/><ellipse cx="50" cy="56" rx="35" ry="31" fill="#fff" stroke="#232323" stroke-width="3"/><ellipse cx="35" cy="52" rx="10" ry="13" fill="#232323"/><ellipse cx="65" cy="52" rx="10" ry="13" fill="#232323"/><path d="M31 52q5-5 10 0M59 52q5-5 10 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="50" cy="65" rx="5" ry="3.4" fill="#232323"/><ellipse cx="24" cy="66" rx="6" ry="3.6" fill="#FF9DB6" opacity=".85"/><ellipse cx="76" cy="66" rx="6" ry="3.6" fill="#FF9DB6" opacity=".85"/></svg>`,
+  `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#EAF8EE"/><circle cx="27" cy="27" r="15" fill="#232323"/><circle cx="73" cy="27" r="15" fill="#232323"/><ellipse cx="50" cy="56" rx="35" ry="31" fill="#fff" stroke="#232323" stroke-width="3"/><ellipse cx="35" cy="52" rx="10" ry="13" fill="#232323"/><ellipse cx="65" cy="52" rx="10" ry="13" fill="#232323"/><circle cx="36" cy="51" r="4.6" fill="#fff"/><circle cx="66" cy="51" r="4.6" fill="#fff"/><ellipse cx="50" cy="65" rx="5" ry="3.4" fill="#232323"/><path d="M74 78L92 70" stroke="#5FAF63" stroke-width="7" stroke-linecap="round"/><path d="M74 78L92 70" stroke="#A8E0A8" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#FFF0F5"/><circle cx="27" cy="27" r="15" fill="#232323"/><circle cx="73" cy="27" r="15" fill="#232323"/><ellipse cx="50" cy="56" rx="35" ry="31" fill="#fff" stroke="#232323" stroke-width="3"/><ellipse cx="35" cy="52" rx="10" ry="13" fill="#232323"/><ellipse cx="65" cy="52" rx="10" ry="13" fill="#232323"/><circle cx="36" cy="52" r="4.2" fill="#fff"/><circle cx="66" cy="52" r="4.2" fill="#fff"/><ellipse cx="50" cy="65" rx="5" ry="3.4" fill="#232323"/><path d="M44 71q6 7 12 0" stroke="#232323" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M50 76q3 5 0 8" stroke="#F08A8A" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`
+];
+
+/* ================= 通关庆祝：熊猫吃竹子 =================
+   圆滚滚的坐姿熊猫（功夫熊猫式的憨态），抱着竹子一口一节往上推。
+   竹子分成 4 节，第 1~3 节各被咬掉一次（整根上推一节，嘴始终贴着竹口），
+   最后一口吃完露出满足的笑眼。所有动作 2 秒内播完。 */
+const SVG_EAT=`
+<svg class="eat-svg" viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="100" cy="209" rx="64" ry="8" fill="rgba(0,0,0,.16)"/>
+  <ellipse cx="100" cy="162" rx="56" ry="44" fill="#232323"/>
+  <ellipse cx="100" cy="171" rx="38" ry="32" fill="#FFFFFF"/>
+  <ellipse cx="100" cy="141" rx="50" ry="12" fill="#000000" opacity=".22"/>
+  <ellipse cx="62" cy="197" rx="21" ry="14" fill="#232323"/>
+  <ellipse cx="138" cy="197" rx="21" ry="14" fill="#232323"/>
+  <ellipse cx="62" cy="199" rx="10" ry="6.4" fill="#FF9DB6"/>
+  <ellipse cx="138" cy="199" rx="10" ry="6.4" fill="#FF9DB6"/>
+  <g class="e-ear e-earL"><circle cx="52" cy="44" r="22" fill="#232323"/><circle cx="52" cy="46" r="10" fill="#3C3C3C"/></g>
+  <g class="e-ear e-earR"><circle cx="148" cy="44" r="22" fill="#232323"/><circle cx="148" cy="46" r="10" fill="#3C3C3C"/></g>
+  <g class="e-head">
+    <ellipse cx="100" cy="86" rx="62" ry="54" fill="#FFFFFF"/>
+    <ellipse cx="72" cy="80" rx="19" ry="23" fill="#232323" transform="rotate(-16 72 80)"/>
+    <ellipse cx="128" cy="80" rx="19" ry="23" fill="#232323" transform="rotate(16 128 80)"/>
+    <g class="e-eyes">
+      <ellipse cx="72" cy="80" rx="10.5" ry="11.5" fill="#FFFFFF"/>
+      <ellipse cx="128" cy="80" rx="10.5" ry="11.5" fill="#FFFFFF"/>
+      <circle cx="74" cy="81" r="6.4" fill="#111111"/>
+      <circle cx="130" cy="81" r="6.4" fill="#111111"/>
+      <circle cx="76.6" cy="78.2" r="2.6" fill="#FFFFFF"/>
+      <circle cx="132.6" cy="78.2" r="2.6" fill="#FFFFFF"/>
+    </g>
+    <g class="e-happy">
+      <path d="M62 85q10-12 20 0M118 85q10-12 20 0" stroke="#FFFFFF" stroke-width="4.8" fill="none" stroke-linecap="round"/>
+    </g>
+    <ellipse class="e-cheek" cx="50" cy="107" rx="12" ry="7.5" fill="#FF9DB6" opacity=".85"/>
+    <ellipse class="e-cheek" cx="150" cy="107" rx="12" ry="7.5" fill="#FF9DB6" opacity=".85"/>
+    <ellipse cx="100" cy="100" rx="8.5" ry="6" fill="#232323"/>
+    <g class="e-mouth">
+      <path d="M85 110 Q100 135 115 110 Z" fill="#7A2E3A"/>
+      <ellipse cx="100" cy="123" rx="9" ry="4.6" fill="#FF7A9A"/>
+    </g>
+    <path class="e-smile" d="M86 112 Q100 125 114 112" stroke="#232323" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  </g>
+  <g class="e-bamboo">
+    <g class="e-seg e-seg1">
+      <rect x="-11" y="0" width="22" height="22" rx="3.5" fill="#7AD55D"/>
+      <rect x="2" y="0" width="9" height="22" rx="3.5" fill="#58B03E" opacity=".55"/>
+      <rect x="-7.4" y="3" width="3.4" height="15" rx="1.7" fill="#FFFFFF" opacity=".5"/>
+      <rect x="-13.4" y="20.4" width="26.8" height="3.6" rx="1.8" fill="#2F8A28"/>
+      <rect x="-13.4" y="19.6" width="26.8" height="1.3" rx=".65" fill="#D6FABF"/>
+    </g>
+    <g class="e-seg e-seg2">
+      <rect x="-11" y="22" width="22" height="22" rx="3.5" fill="#7AD55D"/>
+      <rect x="2" y="22" width="9" height="22" rx="3.5" fill="#58B03E" opacity=".55"/>
+      <rect x="-7.4" y="25" width="3.4" height="15" rx="1.7" fill="#FFFFFF" opacity=".5"/>
+      <rect x="-13.4" y="42.4" width="26.8" height="3.6" rx="1.8" fill="#2F8A28"/>
+      <rect x="-13.4" y="41.6" width="26.8" height="1.3" rx=".65" fill="#D6FABF"/>
+    </g>
+    <g class="e-seg e-seg3">
+      <rect x="-11" y="44" width="22" height="22" rx="3.5" fill="#7AD55D"/>
+      <rect x="2" y="44" width="9" height="22" rx="3.5" fill="#58B03E" opacity=".55"/>
+      <rect x="-7.4" y="47" width="3.4" height="15" rx="1.7" fill="#FFFFFF" opacity=".5"/>
+      <rect x="-13.4" y="64.4" width="26.8" height="3.6" rx="1.8" fill="#2F8A28"/>
+      <rect x="-13.4" y="63.6" width="26.8" height="1.3" rx=".65" fill="#D6FABF"/>
+    </g>
+    <g class="e-seg e-seg4">
+      <rect x="-11" y="66" width="22" height="24" rx="4.5" fill="#7AD55D"/>
+      <rect x="2" y="66" width="9" height="24" rx="4" fill="#58B03E" opacity=".55"/>
+      <rect x="-7.4" y="69" width="3.4" height="17" rx="1.7" fill="#FFFFFF" opacity=".5"/>
+    </g>
+  </g>
+  <g class="e-paws">
+    <ellipse cx="97" cy="151" rx="17" ry="13" fill="#232323" transform="rotate(-18 97 151)"/>
+    <ellipse cx="129" cy="158" rx="17" ry="13" fill="#232323" transform="rotate(18 129 158)"/>
+  </g>
+  <g>
+    <circle class="e-crumb" cx="100" cy="118" r="3" fill="#7AD55D" style="--dx:-26px;--dy:-14px;animation-delay:.36s"/>
+    <circle class="e-crumb" cx="100" cy="118" r="2.2" fill="#46AE40" style="--dx:-18px;--dy:6px;animation-delay:.4s"/>
+    <circle class="e-crumb" cx="100" cy="118" r="3" fill="#7AD55D" style="--dx:26px;--dy:-12px;animation-delay:.76s"/>
+    <circle class="e-crumb" cx="100" cy="118" r="2.2" fill="#46AE40" style="--dx:20px;--dy:8px;animation-delay:.8s"/>
+    <circle class="e-crumb" cx="100" cy="118" r="3" fill="#7AD55D" style="--dx:-24px;--dy:-10px;animation-delay:1.16s"/>
+    <circle class="e-crumb" cx="100" cy="118" r="2.2" fill="#46AE40" style="--dx:22px;--dy:-4px;animation-delay:1.2s"/>
+  </g>
+  <g transform="translate(14 76) scale(1.3)"><path class="e-heart" style="animation-delay:.42s" d="M0 3.5C-4-1-9 .5-9 4.5-9 8-4.5 11 0 13.5 4.5 11 9 8 9 4.5 9 .5 4-1 0 3.5Z" fill="#FF6B8E"/></g>
+  <g transform="translate(186 72) scale(1.3)"><path class="e-heart" style="animation-delay:.86s" d="M0 3.5C-4-1-9 .5-9 4.5-9 8-4.5 11 0 13.5 4.5 11 9 8 9 4.5 9 .5 4-1 0 3.5Z" fill="#FF8FA8"/></g>
+  <g transform="translate(100 12) scale(1.3)"><path class="e-heart" style="animation-delay:1.3s" d="M0 3.5C-4-1-9 .5-9 4.5-9 8-4.5 11 0 13.5 4.5 11 9 8 9 4.5 9 .5 4-1 0 3.5Z" fill="#FF6B8E"/></g>
+</svg>`;
+
+/* ================= 状态 ================= */const state={
+  n:10, level:null, regionColor:[],
+  cells:[], hearts:3, score:0, mistakes:0,
+  over:false, won:false,
+  hint:null,               /* 当前展示的提示 {type,targets,focus,html} */
+  panda:0, hints:0, elapsed:0, timer:null,
+  lvNo:1, sound:true, vib:true, hintOn:true,
+  mode:'level',            /* 'level' 关卡模式 | 'daily' 每日挑战 */
+  lvIndex:0,               /* 当前关卡下标 */
+  usedItems:0              /* 本局用掉的道具数（用于每日挑战奖励判定） */
+};
+function buildCells(n,region){
+  const cs=[];
+  for(let r=0;r<n;r++){
+    const row=[];
+    for(let c=0;c<n;c++)row.push({type:'empty',region:region[r][c],r,c,bad:false,fresh:false});
+    cs.push(row);
+  }
+  return cs;
+}
+
+/* ================= DOM ================= */
+const $=id=>document.getElementById(id);
+const $board=$('board');
+function toast(msg,bad){
+  const t=$('toast');t.innerHTML=msg;t.classList.toggle('bad',!!bad);t.classList.add('show');
+  clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove('show'),1500);
+}
+function buzz(ms){ if(state.vib&&navigator.vibrate) try{navigator.vibrate(ms)}catch(e){} }
+
+/* ================= 音效（WebAudio 实时合成，零外部资源） =================
+   参考视频音轨实测：名次变化处是 1.5~2.3kHz 的亮铃音 + 3.5~4.6kHz 泛音，
+   所以用「正弦基频 + 2/3/4 倍泛音 + 4ms 起音」的钟铃模型，而不是方波蜂鸣。 */
+let AC=null,master=null,noiseBuf=null;
+function ensureAC(){
+  if(!AC){
+    const C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return null;
+    try{
+      AC=new C();
+      master=AC.createGain();master.gain.value=.85;
+      const comp=AC.createDynamicsCompressor();      /* 多个音效叠加时不爆音 */
+      master.connect(comp);comp.connect(AC.destination);
+      noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+      const d=noiseBuf.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }catch(e){AC=null;return null}
+  }
+  if(AC.state==='suspended')AC.resume();
+  return AC;
+}
+function ac(){ return state.sound ? ensureAC() : null; }
+/* 首次交互解锁音频（移动端 WebView 要求用户手势才能出声） */
+['pointerdown','touchstart','keydown'].forEach(ev=>
+  window.addEventListener(ev,()=>{ensureAC()},{once:true,passive:true}));
+
+/* 钟铃：基频 + 三个泛音，高泛音衰减更快 */
+function bell(freq,at,vol,dur){
+  const c=ac();if(!c)return;
+  const t0=c.currentTime+(at||0);
+  [[1,1],[2.01,.45],[3.02,.22],[4.12,.1]].forEach(([m,g])=>{
+    const o=c.createOscillator(),gn=c.createGain();
+    o.type='sine';o.frequency.value=freq*m;
+    gn.gain.setValueAtTime(0,t0);
+    gn.gain.linearRampToValueAtTime(vol*g,t0+.004);
+    gn.gain.exponentialRampToValueAtTime(.0001,t0+dur/(m>1?1.7:1));
+    o.connect(gn);gn.connect(master);o.start(t0);o.stop(t0+dur+.06);
+  });
+}
+/* 噪声颗粒：type/f0/f1 决定音色，可做「咔」「唰」「沙」 */
+function noise(at,dur,vol,type,f0,f1,q){
+  const c=ac();if(!c)return;
+  const t0=c.currentTime+at;
+  const s=c.createBufferSource();s.buffer=noiseBuf;s.loop=true;
+  const fl=c.createBiquadFilter();fl.type=type;fl.Q.value=q||1;
+  fl.frequency.setValueAtTime(f0,t0);
+  if(f1)fl.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+  const gn=c.createGain();
+  gn.gain.setValueAtTime(0,t0);
+  gn.gain.linearRampToValueAtTime(vol,t0+.003);
+  gn.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  s.connect(fl);fl.connect(gn);gn.connect(master);
+  s.start(t0,Math.random()*.5);s.stop(t0+dur+.02);
+}
+
+/* ---- 咬竹子的「嘎吱」：一串不规则的短噪声颗粒 + 一下低频「咔」 + 两下闷闷的咀嚼 ---- */
+function sfxCrunch(){
+  if(!ac())return;
+  const n=6+Math.floor(Math.random()*3);
+  let t=0;
+  for(let k=0;k<n;k++){
+    noise(t,.026+Math.random()*.03,.36*Math.pow(.87,k),'bandpass',1700+Math.random()*1800,0,1.4);
+    t+=.017+Math.random()*.03;
+  }
+  noise(0,.05,.44,'lowpass',900,300,.7);        /* 咔 */
+  noise(0,.012,.26,'highpass',5200,0,.7);       /* 崩口的高频 */
+  noise(t+.05,.07,.15,'bandpass',700,420,2);    /* 嚼 */
+  noise(t+.17,.07,.12,'bandpass',620,380,2);
+}
+/* 吃完的满足声：一声上扬的「嗯~」+ 两颗小铃 */
+function sfxYum(){
+  const c=ac();if(!c)return;
+  const t0=c.currentTime;
+  const o=c.createOscillator(),gn=c.createGain(),fl=c.createBiquadFilter();
+  o.type='triangle';
+  o.frequency.setValueAtTime(330,t0);
+  o.frequency.exponentialRampToValueAtTime(494,t0+.16);
+  o.frequency.exponentialRampToValueAtTime(440,t0+.34);
+  fl.type='lowpass';fl.frequency.value=1400;
+  gn.gain.setValueAtTime(0,t0);
+  gn.gain.linearRampToValueAtTime(.17,t0+.05);
+  gn.gain.exponentialRampToValueAtTime(.0001,t0+.42);
+  o.connect(fl);fl.connect(gn);gn.connect(master);o.start(t0);o.stop(t0+.46);
+  bell(1568,.16,.1,.35);bell(2093,.27,.09,.4);
+}
+
+/* ---- 操作音效：每种操作一个专属音色，听声音就能知道自己点中了没有 ---- */
+/* 排除一格：清脆的「嗒」（高频短噪声 + 一颗很短的木鱼音） */
+function sfxMark(){ noise(0,.034,.2,'bandpass',2700,1500,1.6); bell(880,0,.06,.09); }
+/* 擦掉排除：低一度的「嗒」，和排除区分开 */
+function sfxUnmark(){ noise(0,.03,.13,'bandpass',1500,900,1.6); bell(660,0,.05,.09); }
+/* 拖动连排：一格一声，很轻很快 */
+function sfxDrag(){ noise(0,.022,.14,'bandpass',3000,2200,1.4); }
+/* 木琴/马林巴音色：基频 + 4x/10x 泛音快速衰减，带一点木槌敲击噪声
+   比纯正弦铃更温暖、有木质打击的颗粒感，贴合熊猫竹林主题 */
+function mallet(freq,at,vol,dur){
+  const c=ac();if(!c)return;
+  const t0=c.currentTime+(at||0);
+  [[1,1,1],[4.01,.3,.5],[10,.1,.28]].forEach(([m,g,dk])=>{
+    const o=c.createOscillator(),gn=c.createGain();
+    o.type='sine';o.frequency.value=freq*m;
+    gn.gain.setValueAtTime(0,t0);
+    gn.gain.linearRampToValueAtTime(vol*g,t0+.003);
+    gn.gain.exponentialRampToValueAtTime(.0001,t0+dur*dk);
+    o.connect(gn);gn.connect(master);o.start(t0);o.stop(t0+dur+.05);
+  });
+  noise(at||0,.016,vol*.55,'bandpass',freq*3,freq*2,1.2);
+}
+/* 落对熊猫：五声音阶上行琶音 + 一枚尾铃，明亮治愈，带明显的「答对了」奖励感 */
+function sfxPanda(){
+  const c=ac();if(!c)return;
+  [523.25,659.25,783.99,1046.5].forEach((f,i)=>mallet(f,i*.058,.17,.3));
+  bell(2093,.23,.075,.42);
+}
+/* 把已落的熊猫撤回 */
+function sfxUnpanda(){ bell(784,0,.08,.14);bell(587,.06,.07,.18); }
+/* 落错：柔和的下行小三度 + 一记轻「噗」，是温柔提醒而非刺耳惩罚 */
+function sfxWrong(){
+  const c=ac();if(!c)return;
+  const t0=c.currentTime;
+  [[392,0],[311.13,.15]].forEach(([f,at])=>{
+    const o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();
+    o.type='triangle';
+    o.frequency.setValueAtTime(f,t0+at);
+    o.frequency.exponentialRampToValueAtTime(f*.94,t0+at+.2);
+    fl.type='lowpass';fl.frequency.value=1200;
+    g.gain.setValueAtTime(0,t0+at);
+    g.gain.linearRampToValueAtTime(.18,t0+at+.012);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+at+.24);
+    o.connect(fl);fl.connect(g);g.connect(master);o.start(t0+at);o.stop(t0+at+.28);
+  });
+  noise(0,.09,.11,'lowpass',520,210,.7);
+}
+/* 用道具：魔法闪光三连音 */
+function sfxItem(){ [1175,1568,2093].forEach((f,i)=>bell(f,i*.06,.11,.3)); }
+/* 灯泡：清亮的「叮」 */
+function sfxHint(){ bell(1568,0,.12,.32);bell(2093,.09,.1,.38); }
+/* 应用提示：一记「唰」+ 落定音 */
+function sfxApply(){ noise(0,.13,.16,'bandpass',700,2500,1.2);bell(1047,.05,.09,.2); }
+/* 道具不够 / 无效动作：干巴巴的两声低响 */
+function sfxDeny(){ bell(330,0,.09,.12);bell(262,.09,.09,.18); }
+/* 失败：三声下行 */
+function sfxLose(){ [392,330,262,196].forEach((f,i)=>bell(f,i*.16,.14,.5)); }
+
+/* ---- 排行变化 ---- */
+function sfxWhoosh(){ noise(0,.36,.26,'bandpass',500,2600,1.1); }
+const SFX_SCALE=[1568,1760,2093,2349,2637,3136,3520,4186];
+function sfxCoin(i){ bell(SFX_SCALE[Math.min(i,SFX_SCALE.length-1)],0,.12,.28); }
+function sfxTick(k){ bell(1250+k*30,0,.05,.07); }
+function sfxRankUp(passed){
+  const notes=[1568,1976,2349,3136,3951];
+  const n=Math.min(5,Math.max(2,passed));
+  for(let i=0;i<n;i++)bell(notes[i],i*.07,.13,.42);
+  noise(0,.5,.05,'highpass',6000,0,.7);          /* 闪一下 */
+}
+/* 领奖台换人：一声金属「叮」的琶音 */
+function sfxPodium(){
+  [1568,2093,2637,3136,4186].forEach((f,i)=>bell(f,i*.08,.14,.7));
+  noise(.05,.7,.06,'highpass',7000,0,.7);
+}
+
+/* ---- 进关百叶窗：木质百叶自上而下一片片翻起，配「唰 + 嗒 + 开场铃」 ---- */
+function sfxBlinds(S,stag){
+  const c=ac();if(!c)return;
+  /* 整体拉开的一阵柔和气流 */
+  noise(.02,.46,.075,'bandpass',420,2600,1.15);
+  /* 每片百叶翻开一声轻木「嗒」，自上而下、逐个变轻 */
+  for(let i=0;i<S;i++){
+    noise(i*stag+.018,.05,.065-i*.0048,'bandpass',1650-i*55,860,3.4);
+  }
+  /* 全部打开后一记清亮的上行铃：进入关卡的仪式感 */
+  [659.25,830.61,987.77,1318.51].forEach((f,i)=>bell(f,.40+i*.055,.105,.5));
+}
+let blindTimer=null;
+const BLIND_N=8,BLIND_STAG=45,BLIND_DUR=430;
+/* 播放百叶窗并回调（如启动引导）；重复调用会取消上一次 */
+function playBlinds(done){
+  const el=$('blinds');
+  if(!el){ if(done)done(); return; }
+  clearTimeout(blindTimer);
+  el.innerHTML='';
+  for(let i=0;i<BLIND_N;i++){
+    const s=document.createElement('i');
+    s.style.top=(i*100/BLIND_N)+'%';
+    s.style.height=(100/BLIND_N+.4)+'%';
+    s.style.animationDelay=(i*BLIND_STAG)+'ms';
+    el.appendChild(s);
+  }
+  el.classList.add('show');
+  sfxBlinds(BLIND_N,BLIND_STAG/1000);
+  blindTimer=setTimeout(()=>{
+    el.classList.remove('show');el.innerHTML='';
+    blindTimer=null;
+    if(done)done();
+  },BLIND_DUR+BLIND_N*BLIND_STAG+90);
+}
+
+/* ================= 渲染 ================= */
+/* 棋盘自适应：CSS 容器查询单位已保证「取宽高较小者」；
+   这里给不支持 cqw/cqh 的旧 WebView 做 JS 兜底，避免棋盘溢出遮挡上下栏 */
+const CQ_OK = typeof CSS!=='undefined' && CSS.supports && CSS.supports('width','1cqw');
+function fitBoard(){
+  if(CQ_OK){ $board.style.width=''; $board.style.height=''; return; }
+  const wrap=document.querySelector('.board-wrap');
+  if(!wrap) return;
+  const s=Math.max(120,Math.floor(Math.min(wrap.clientWidth,wrap.clientHeight)));
+  $board.style.width=s+'px';
+  $board.style.height=s+'px';
+}
+window.addEventListener('resize',fitBoard);
+window.addEventListener('orientationchange',()=>setTimeout(fitBoard,120));
+
+function renderBoard(){
+  const n=state.n;
+  /* 防御：局面还没建好（启动 / 切主题时）不渲染 */
+  if(!n||!state.cells||state.cells.length<n||!state.cells[0]||state.cells[0].length<n||!state.regionColor||state.regionColor.length<n){
+    console.warn('renderBoard 跳过：局面未就绪',n,state.cells&&state.cells.length,state.regionColor&&state.regionColor.length);
+    return;
+  }
+  fitBoard();
+  $board.style.gap=(n>=11?'2px':'3px');
+  $board.style.gridTemplateColumns=`repeat(${n},1fr)`;
+  $board.style.gridTemplateRows=`repeat(${n},1fr)`;
+  $board.innerHTML='';
+  const H=state.hint;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    const cell=state.cells[r][c];
+    const el=document.createElement('div');
+    el.className='cell';
+    el.style.setProperty('--c',PALETTE[state.regionColor[cell.region]]);
+    if(cell.type==='panda'){
+      el.innerHTML=SVG_PANDA;
+      if(cell.fresh)el.firstElementChild.classList.add('pop');
+    }else if(cell.type==='mark'){
+      el.classList.add('marked');
+      el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
+    }
+    if(H){
+      const k=r+','+c;
+      if(H.targets.has(k)){
+        el.classList.add(H.type==='unmark'?'h-err':'h-target');
+        if(cell.type==='empty')el.innerHTML=SVG_X;      /* 预览：将被排除 */
+      }else if(H.focus.has(k)){
+        el.classList.add('h-focus');
+      }
+    }
+    el.dataset.r=r;el.dataset.c=c;
+    $board.append(el);
+  }
+  /* 入场动画只播一次；bad（放错的红叉）保留，直到玩家再次操作该格 */
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){state.cells[r][c].fresh=false}
+  if(coachSteps)applyCoachTargets();
+  renderHUD();
+}
+function cellEl(r,c){return $board.children[r*state.n+c]}
+function renderHUD(){
+  const n=state.n;
+  const placed=state.cells.flat().filter(x=>x.type==='panda').length;
+  $('progTx').textContent=placed+'/'+n;
+  $('score').textContent=state.score;
+  if(state.mode==='daily'){
+    $('lbLv').textContent='每日挑战';
+    $('lvNo').textContent=n+'×'+n;
+  }else{
+    $('lbLv').textContent='关卡';
+    $('lvNo').textContent=state.lvNo;
+  }
+  const h=$('hearts');h.innerHTML='';
+  for(let i=0;i<3;i++){
+    const s=document.createElement('span');s.innerHTML=SVG_HEART;
+    const svg=s.firstElementChild;
+    if(i>=state.hearts)svg.classList.add('gone');
+    h.append(svg);
+  }
+  $('bdPanda').textContent=state.panda;
+  $('bdHint').textContent=state.hints;
+  $('toolPanda').classList.toggle('empty',state.panda<=0);
+  $('toolHint').classList.toggle('empty',state.hints<=0);
+}
+function renderRules(){
+  const defs=[
+    {x:[1,0,1,1,1,1,1,1,1],c:4,t:'一块颜色',s:'一只熊猫'},
+    {x:[1,0,1,1,0,1,1,1,1],c:1,t:'同行同列',s:'各一只'},
+    {x:[1,1,1,1,0,1,1,1,1],c:4,t:'熊猫',s:'不能相邻'}
+  ];
+  $('rules').innerHTML=defs.map(d=>{
+    const cells=d.x.map((v,i)=>`<i class="${i===d.c?'c':(v?'x':'')}"></i>`).join('');
+    return `<div class="rule"><div class="mini">${cells}</div><div class="rt"><b>${d.t}</b>${d.s}</div></div>`;
+  }).join('');
+}
+/* 关卡信息条：尺寸由关卡决定，不提供自由难度切换（那正是「下一关还是同一关」的根源） */
+function renderDiff(){
+  const el=$('diff');
+  if(state.mode==='daily'){
+    el.innerHTML='<span class="chip"><b>每日挑战</b> · '+state.n+'×'+state.n+' · 找 '+state.n+' 只熊猫</span>';
+    return;
+  }
+  const L=LEVELS[state.lvIndex];
+  el.innerHTML='<span class="chip">第 <b>'+L.id+'</b> 关 · <b>'+L.n+'×'+L.n+'</b> · 找 '+L.n+' 只熊猫'+
+    (L.hard?' <span class="hard-tag">困难关</span>':'')+'</span>';
+}
+
+/* ================= 规则校验 ================= */
+function ruleViolation(r,c){
+  const n=state.n;
+  for(let i=0;i<n;i++){
+    if(i!==c&&state.cells[r][i].type==='panda')return '这一行已经有熊猫了';
+    if(i!==r&&state.cells[i][c].type==='panda')return '这一列已经有熊猫了';
+  }
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+    if(!dr&&!dc)continue;
+    const nr=r+dr,nc=c+dc;
+    if(nr<0||nr>=n||nc<0||nc>=n)continue;
+    if(state.cells[nr][nc].type==='panda')return '熊猫不喜欢挨着邻居';
+  }
+  return null;
+}
+function checkWin(){
+  const n=state.n,placed=state.cells.flat().filter(x=>x.type==='panda');
+  if(placed.length!==n)return false;
+  for(const p of placed)if(ruleViolation(p.r,p.c))return false;
+  const m=new Map();
+  for(const p of placed)m.set(p.region,(m.get(p.region)||0)+1);
+  for(const v of m.values())if(v!==1)return false;
+  return true;
+}
+
+/* ================= 交互：单击/拖动排除 · 双击放熊猫 ================= */
+const DOUBLE_MS=260,DRAG_THD=8;
+let tapTimer=null,lastTap=null,pointerStart=null,dragging=false,dragCells=new Set();
+
+function setMark(r,c,value,quiet){
+  const cell=state.cells[r][c];
+  if(cell.type==='panda')return;
+  if(cell.type===value)return;
+  cell.type=value;cell.bad=false;
+  /* 拖动中用局部更新：整盘重建会移除按下时的格子，导致触屏的隐式指针捕获丢失、拖动中断 */
+  if(quiet)paintCellMark(r,c);
+  else renderBoard();
+  if(quiet)sfxDrag();
+  else if(value==='mark')sfxMark();
+  else sfxUnmark();
+}
+/* 只更新一个格子的 ✕ 显示（不重建 DOM，不打断指针捕获） */
+function paintCellMark(r,c){
+  const el=cellEl(r,c);if(!el)return;
+  const cell=state.cells[r][c];
+  el.classList.toggle('marked',cell.type==='mark');
+  if(cell.type==='mark')el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
+  else el.innerHTML='';
+}
+function placePanda(r,c){
+  if(state.over||state.won||!state.level)return;
+  const cell=state.cells[r][c];
+  if(cell.type==='panda'){
+    cell.type='empty';state.score=Math.max(0,state.score-1000);renderBoard();
+    sfxUnpanda();
+    return;
+  }
+  cell.type='empty';
+  const v=ruleViolation(r,c);
+  const ok=state.level.sol[r]===c;
+  if(v||!ok){
+    cell.type='mark';cell.bad=true;state.mistakes++;
+    renderBoard();
+    const el=cellEl(r,c);
+    if(el){el.classList.add('shake');setTimeout(()=>{const e2=cellEl(r,c);if(e2)e2.classList.remove('shake')},400)}
+    buzz(60);
+    state.hearts=Math.max(0,state.hearts-1);
+    renderHUD();
+    sfxWrong();
+    toast(v||'这格不对哦，再推一推',true);
+    if(state.hearts===0){state.over=true;stopTimer();setTimeout(showLose,700)}
+    return;
+  }
+  cell.type='panda';cell.fresh=true;
+  state.score+=1000;
+  buzz(18);
+  sfxPanda();
+  renderBoard();
+  coachAction('panda',r,c);
+  if(checkWin()){state.won=true;stopTimer();setTimeout(showWin,650)}
+}
+
+$board.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  const t=e.target.closest('.cell');if(!t)return;
+  if(state.over||state.won||!state.level||state.hint)return;
+  const r=+t.dataset.r,c=+t.dataset.c;
+  pointerStart={x:e.clientX,y:e.clientY,r,c,
+    markValue:(state.cells[r][c].type==='mark'?'empty':'mark'),lastKey:null};
+  dragging=false;dragCells.clear();
+  /* 触屏必做：把指针捕获到棋盘本体（它不会因重绘消失），
+     否则浏览器隐式捕获在按下那个格子上，格子一变就等于丢掉了后续 pointermove */
+  try{$board.setPointerCapture(e.pointerId)}catch(_){}
+});
+function markUnderPoint(x,y){
+  const el=document.elementFromPoint(x,y);
+  const t=el&&el.closest?el.closest('.cell'):null;
+  if(!t||!pointerStart)return;
+  const r=+t.dataset.r,c=+t.dataset.c,key=r+','+c;
+  if(pointerStart.lastKey===key)return;
+  pointerStart.lastKey=key;
+  dragCells.add(key);
+  setMark(r,c,pointerStart.markValue,true);
+}
+$board.addEventListener('pointermove',e=>{
+  if(!pointerStart)return;
+  const dx=e.clientX-pointerStart.x,dy=e.clientY-pointerStart.y;
+  if(!dragging&&dx*dx+dy*dy>DRAG_THD*DRAG_THD){
+    dragging=true;
+    dragCells.add(pointerStart.r+','+pointerStart.c);
+    setMark(pointerStart.r,pointerStart.c,pointerStart.markValue,true);
+    pointerStart.lastKey=pointerStart.r+','+pointerStart.c;
+  }
+  if(!dragging)return;
+  /* 触屏快速滑动时合并事件可能跳过中间格：逐点处理 coalesced 事件，避免漏格 */
+  const pts=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
+  if(pts&&pts.length)for(const ev of pts)markUnderPoint(ev.clientX,ev.clientY);
+  else markUnderPoint(e.clientX,e.clientY);
+});
+/* 触屏被系统手势/来电等打断时会发 pointercancel，必须收掉状态，否则残留 pointerStart 会误判 */
+window.addEventListener('pointercancel',()=>{pointerStart=null;dragging=false;dragCells.clear()});
+window.addEventListener('pointerup',()=>{
+  if(!pointerStart)return;
+  const ps=pointerStart;pointerStart=null;
+  if(dragging){
+    dragging=false;lastTap=null;
+    const cnt=dragCells.size;dragCells.clear();
+    coachAction('drag',cnt);
+    return;
+  }
+  const now=Date.now();
+  if(lastTap&&lastTap.r===ps.r&&lastTap.c===ps.c&&(now-lastTap.t)<DOUBLE_MS){
+    clearTimeout(tapTimer);tapTimer=null;lastTap=null;
+    placePanda(ps.r,ps.c);
+  }else{
+    lastTap={r:ps.r,c:ps.c,t:now};
+    tapTimer=setTimeout(()=>{
+      tapTimer=null;lastTap=null;
+      const cur=state.cells[ps.r][ps.c].type;
+      const val=cur==='mark'?'empty':'mark';
+      setMark(ps.r,ps.c,val);
+      coachAction(val==='mark'?'mark':'unmark',ps.r,ps.c);
+    },DOUBLE_MS);
+  }
+});
+$board.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ================= 道具 ================= */
+/* 消耗规则：只要点了道具就立刻扣 1 个；「应用」只是帮玩家省时间，不额外收费。
+   唯一不扣的情况：数量为 0（引导看广告）或本局已结束。 */
+
+/* 道具 1：熊猫 —— 任意落一只正确的熊猫（优先落在还没被排除的格子上） */
+/* 教学关（第 2、3 关）的道具演示：效果照常生效，但不扣数量 */
+function itemFree(){
+  return state.mode==='level'&&!!LEVELS[state.lvIndex]&&LEVELS[state.lvIndex].tutorial>=2;
+}
+function usePanda(){
+  if(state.over||state.won||!state.level||state.hint)return;
+  const free=itemFree();
+  if(!free){
+    if(state.panda<=0){toast('熊猫用完了，看广告可补充',true);sfxDeny();return}
+    state.panda--;state.usedItems++;                /* 点击即扣 */
+  }
+  sfxItem();
+  const n=state.n,sol=state.level.sol,all=[],open=[];
+  for(let r=0;r<n;r++){
+    const c=sol[r];
+    if(state.cells[r][c].type==='panda')continue;
+    all.push([r,c]);
+    if(state.cells[r][c].type==='empty')open.push([r,c]);
+  }
+  if(!all.length){renderHUD();toast('熊猫已经全部归位啦');demoDone('panda');return}
+  const pool=open.length?open:all;
+  const [r,c]=pool[Math.floor(Math.random()*pool.length)];
+  placePanda(r,c);
+  toast(free?'演示：胖达帮你落了一只熊猫（不消耗道具）':'胖达帮你落了一只熊猫');
+  demoDone('panda');
+}
+
+/* 道具 2：灯泡 —— 一次推理提示
+   只用「当前局面」推理（已落熊猫 + 玩家标的 ✕），不偷看隐藏解；
+   每条提示都给出理由，并可一键「应用」。
+
+   本游戏的乐趣核心就是「用排除法确定熊猫位置」，所以提示以「排除」为主线：
+   规则 0  标错纠错（保证后续推理可靠）
+   规则 1  某行 / 列 / 色块已有熊猫 → 排除其余格
+   规则 2  熊猫不能相邻 → 排除已落熊猫周围的格
+   规则 3  集合规则（N 元推广）：k 个色块 ↔ k 行 / 列 互相占满 → 排除另一方
+           3A/3B  k 个色块的候选只出现在 k 行（列）→ 排除这 k 行（列）里其他颜色
+           3C/3D  k 行（列）的候选只属于 k 个色块 → 排除这些色块在别处的候选
+           k=1 即「指向 / 占据」，k=2 即「两种颜色只出现在 2 行 → 排除这 2 行其他颜色」，一路推广到 k=n
+   规则 5  假设挤空：若在此放熊猫，某色块 / 行 / 列将无处可放 → 排除该格
+   规则 6  相邻互斥：若在此放熊猫，会出现「两个单位的候选格两两相邻」→ 必然有两只熊猫相邻 → 排除该格
+   规则 7  排除法的终点：某单位只剩 1 个候选格 → 这里必须是熊猫
+   规则 8  深层反证：放熊猫后剩余局面无解 → 排除该格（完备性兜底，理由由 diagnose() 还原成人话）
+
+   推理全程同时受三种约束：行、列、色块各只能有 1 只，且任意两只熊猫不能相邻（含对角）。 */
+
+/* 候选格：空格，且不与已落熊猫冲突（行 / 列 / 色块 / 相邻）。
+   玩家标的 ✕ 视为已排除，不参与推理。 */
+function computeCand(cells){
+  const n=state.n;
+  const rowP=new Array(n).fill(false),colP=new Array(n).fill(false),regP=new Set(),pandas=[];
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(cells[r][c].type==='panda'){
+      rowP[r]=true;colP[c]=true;regP.add(cells[r][c].region);pandas.push([r,c]);
+    }
+  }
+  const cand=Array.from({length:n},()=>new Array(n).fill(false));
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(cells[r][c].type!=='empty')continue;
+    if(rowP[r]||colP[c]||regP.has(cells[r][c].region))continue;
+    let adj=false;
+    for(const [pr,pc] of pandas){if(Math.abs(pr-r)<=1&&Math.abs(pc-c)<=1){adj=true;break}}
+    if(adj)continue;
+    cand[r][c]=true;
+  }
+  return {cand,rowP,colP,regP,pandas};
+}
+/* 提示卡里的色块名：用该色块的深色版本，保证在白底上可读 */
+function shade(hex,k){
+  const v=parseInt(hex.slice(1),16);
+  return 'rgb('+Math.round((v>>16&255)*k)+','+Math.round((v>>8&255)*k)+','+Math.round((v&255)*k)+')';
+}
+/* 颜色名随主题切换（提示理由里要说「桃粉」「海蓝」而不是默认色板的名字） */
+let CNAMES=COLOR_NAMES;
+function cn(id){
+  const k=state.regionColor[id];
+  return '<span class="cn" style="color:'+shade(PALETTE[k],0.68)+'">'+CNAMES[k]+'</span>';
+}
+/* ---- 提示文本小工具 ---- */
+const HNUM=i=>'<span class="num">'+(i+1)+'</span>';
+const HEX='<span class="ex">排除</span>';
+const bits=m=>{const a=[];for(let i=0;m>>i;i++)if(m>>i&1)a.push(i);return a};
+const popcount=m=>{let k=0;while(m){m&=m-1;k++}return k};
+const lineLabel=(a,u)=>'第'+a.map(HNUM).join('、')+u;
+const colorLabel=a=>a.map(cn).join('、');
+/* 枚举 arr 的全部 k 元子集 */
+function forSubsets(arr,k,fn){
+  if(k<1||k>arr.length)return;
+  const idx=new Array(k);
+  const rec=(start,d)=>{
+    if(d===k){fn(idx.slice());return}
+    for(let i=start;i<=arr.length-(k-d);i++){idx[d]=arr[i];rec(i+1,d+1)}
+  };
+  rec(0,0);
+}
+/* 收集「未完成单位」及其候选格：行 / 列 / 色块 */
+function collectUnits(cand,region,n,rowP,colP,regP){
+  const units=[];
+  const push=(kind,id,cs)=>{
+    if(!cs.length)return;
+    let r0=99,r1=-1,c0=99,c1=-1;
+    for(const [r,c] of cs){if(r<r0)r0=r;if(r>r1)r1=r;if(c<c0)c0=c;if(c>c1)c1=c}
+    units.push({kind,id,cs,r0,r1,c0,c1});
+  };
+  for(let r=0;r<n;r++){
+    if(rowP[r])continue;
+    const cs=[];for(let c=0;c<n;c++)if(cand[r][c])cs.push([r,c]);
+    push('row',r,cs);
+  }
+  for(let c=0;c<n;c++){
+    if(colP[c])continue;
+    const cs=[];for(let r=0;r<n;r++)if(cand[r][c])cs.push([r,c]);
+    push('col',c,cs);
+  }
+  for(let id=0;id<n;id++){
+    if(regP.has(id))continue;
+    const cs=[];
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(region[r][c]===id&&cand[r][c])cs.push([r,c]);
+    push('reg',id,cs);
+  }
+  return units;
+}
+function unitName(u){
+  return u.kind==='row'?'第'+HNUM(u.id)+'行':u.kind==='col'?'第'+HNUM(u.id)+'列':cn(u.id);
+}
+/* 相邻互斥：两个单位的候选格两两相邻（且两单位不相交）
+   → 每个单位都必须住 1 只熊猫，而任意一种组合都会让两只熊猫相邻 → 矛盾。
+   这是「周围不能有两只熊猫」的直接推论，行/行、列/列、色块/色块、行/列/色块之间都成立。 */
+function adjConflict(cand,region,n,rowP,colP,regP){
+  const U=collectUnits(cand,region,n,rowP,colP,regP);
+  for(let i=0;i<U.length;i++){
+    const A=U[i];
+    for(let j=i+1;j<U.length;j++){
+      const B=U[j];
+      if(A.r1<B.r0-1||B.r1<A.r0-1||A.c1<B.c0-1||B.c1<A.c0-1)continue;  /* 包围盒太远，不可能两两相邻 */
+      let inter=false,all=true;
+      for(const [r,c] of A.cs){
+        for(const [x,y] of B.cs){
+          if(r===x&&c===y){inter=true;break}
+          if(Math.abs(r-x)>1||Math.abs(c-y)>1){all=false;break}
+        }
+        if(inter||!all)break;
+      }
+      if(inter||!all)continue;
+      return {A,B};
+    }
+  }
+  return null;
+}
+/* 假设落子后「为什么走不通」的人话解释（用于深层反证，让理由可读） */
+function diagnose(s2,region,n){
+  for(let r=0;r<n;r++){
+    if(s2.rowP[r])continue;
+    let any=false;for(let c=0;c<n;c++)if(s2.cand[r][c]){any=true;break}
+    if(!any)return '第'+HNUM(r)+'行将无处可放';
+  }
+  for(let c=0;c<n;c++){
+    if(s2.colP[c])continue;
+    let any=false;for(let r=0;r<n;r++)if(s2.cand[r][c]){any=true;break}
+    if(!any)return '第'+HNUM(c)+'列将无处可放';
+  }
+  for(let id=0;id<n;id++){
+    if(s2.regP.has(id))continue;
+    let any=false;
+    for(let r=0;r<n&&!any;r++)for(let c=0;c<n;c++)
+      if(s2.cand[r][c]&&region[r][c]===id){any=true;break}
+    if(!any)return cn(id)+'将无处可放';
+  }
+  const ac=adjConflict(s2.cand,region,n,s2.rowP,s2.colP,s2.regP);
+  if(ac)return unitName(ac.A)+'与'+unitName(ac.B)+'的候选格两两相邻，必然出现相邻的两只熊猫';
+  return '后续将无解';
+}
+/* 保险阀开关：仅供验证脚本关闭 safe()，用来检验推理本身是否可靠（而不是靠保险阀兜住） */
+let HINT_UNSAFE=false;
+function setHintUnsafe(v){HINT_UNSAFE=!!v}
+function mk(type,targets,focus,html){
+  const key=a=>new Set(a.map(([r,c])=>r+','+c));
+  return {type,targets:key(targets),focus:key(focus||[]),tList:targets,html};
+}
+
+/* 从当前局面出发数解（cap=1 时只需判断「是否还有解」）
+   已落熊猫固定，玩家标的 ✕ 视为已排除 */
+function countFromState(cells,cap){
+  const n=state.n,region=state.level.region;
+  const rowHas=new Array(n).fill(false),colUsed=new Array(n).fill(false);
+  const regUsed=new Set(),placed=[];
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(cells[r][c].type==='panda'){
+      rowHas[r]=true;colUsed[c]=true;regUsed.add(region[r][c]);placed.push([r,c]);
+    }
+  }
+  let cnt=0;
+  const bt=r=>{
+    if(cnt>=cap)return;
+    if(r===n){cnt++;return}
+    if(rowHas[r]){bt(r+1);return}
+    for(let c=0;c<n;c++){
+      if(colUsed[c]||regUsed.has(region[r][c]))continue;
+      if(cells[r][c].type!=='empty')continue;
+      let adj=false;
+      for(const [pr,pc] of placed)if(Math.abs(pr-r)<=1&&Math.abs(pc-c)<=1){adj=true;break}
+      if(adj)continue;
+      colUsed[c]=true;regUsed.add(region[r][c]);placed.push([r,c]);
+      bt(r+1);
+      placed.pop();regUsed.delete(region[r][c]);colUsed[c]=false;
+      if(cnt>=cap)return;
+    }
+  };
+  bt(0);
+  return cnt;
+}
+
+function findHint(){
+  const n=state.n,cells=state.cells,region=state.level.region,sol=state.level.sol;
+  const {cand,rowP,colP,regP,pandas}=computeCand(cells);
+  const isEmpty=(r,c)=>cells[r][c].type==='empty';
+  const safe=list=>list.length>0&&(HINT_UNSAFE||list.every(([r,c])=>sol[r]!==c));  /* 绝不排除真解格 */
+  const EX=HEX,NUM=HNUM;
+  const clone=()=>cells.map(row=>row.map(x=>Object.assign({},x)));
+
+  /* 规则 0：玩家标的 ✕ 里有错的（先用它保证后续推理可靠） */
+  const wrong=[];
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)
+    if(cells[r][c].type==='mark'&&sol[r]===c)wrong.push([r,c]);
+  if(wrong.length)
+    return mk('unmark',wrong,[],'有 <span class="num">'+wrong.length+'</span> 个排除标错了 — 先擦掉它们');
+
+  /* 规则 1：某行 / 列 / 色块已有熊猫 → 其余空格可排除 */
+  for(let r=0;r<n;r++){
+    if(!rowP[r])continue;
+    const t=[];for(let c=0;c<n;c++)if(isEmpty(r,c))t.push([r,c]);
+    if(safe(t))return mk('exclude',t,[],'第'+NUM(r)+'行已有熊猫 — 可'+EX+'该行其他格');
+  }
+  for(let c=0;c<n;c++){
+    if(!colP[c])continue;
+    const t=[];for(let r=0;r<n;r++)if(isEmpty(r,c))t.push([r,c]);
+    if(safe(t))return mk('exclude',t,[],'第'+NUM(c)+'列已有熊猫 — 可'+EX+'该列其他格');
+  }
+  for(let id=0;id<n;id++){
+    if(!regP.has(id))continue;
+    const t=[];
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++)
+      if(region[r][c]===id&&isEmpty(r,c))t.push([r,c]);
+    if(safe(t))return mk('exclude',t,[],cn(id)+'已有熊猫 — 可'+EX+'该颜色其他格');
+  }
+
+  /* 规则 2：熊猫不能相邻 → 熊猫周围的空格可排除 */
+  for(const [pr,pc] of pandas){
+    const t=[];
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+      if(!dr&&!dc)continue;
+      const r=pr+dr,c=pc+dc;
+      if(r<0||r>=n||c<0||c>=n)continue;
+      if(isEmpty(r,c))t.push([r,c]);
+    }
+    if(safe(t))return mk('exclude',t,[[pr,pc]],'熊猫不能相邻 — 可'+EX+'它周围的格');
+  }
+
+  /* 规则 3（集合规则 · N 元推广）：排除法的核心
+     3A  k 个色块的候选格只出现在 k 行 → 这 k 行各要住 1 只熊猫，已被这 k 个色块占满
+         → 可排除这 k 行里其他色块的候选格
+     3B  同上，列
+     3C  k 行的候选格只属于 k 个色块 → 这 k 个色块只能住在这 k 行
+         → 可排除它们在其他行的候选格
+     3D  同上，列
+     k=1 就是经典的「指向 / 占据」；k=2 即「两种颜色只出现在 2 行 → 排除这 2 行其他颜色」；
+     k 一直推广到 n。k 越小越优先，保证提示由浅入深。 */
+  const regRowMask=new Array(n).fill(0),regColMask=new Array(n).fill(0);
+  const rowRegMask=new Array(n).fill(0),colRegMask=new Array(n).fill(0);
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(!cand[r][c])continue;
+    const id=region[r][c];
+    regRowMask[id]|=1<<r;regColMask[id]|=1<<c;
+    rowRegMask[r]|=1<<id;colRegMask[c]|=1<<id;
+  }
+  const actRegs=[],actRows=[],actCols=[];
+  for(let i=0;i<n;i++){
+    if(!regP.has(i)&&regRowMask[i])actRegs.push(i);
+    if(!rowP[i]&&rowRegMask[i])actRows.push(i);
+    if(!colP[i]&&colRegMask[i])actCols.push(i);
+  }
+  /* 3A：k 个色块 → k 行 */
+  for(let k=1;k<=actRegs.length;k++){
+    let hit=null;
+    forSubsets(actRegs,k,S=>{
+      if(hit)return;
+      let m=0;for(const id of S)m|=regRowMask[id];
+      if(popcount(m)!==k)return;
+      const inS=new Set(S),t=[],f=[],rows=bits(m);
+      for(const r of rows)for(let c=0;c<n;c++){
+        if(!cand[r][c])continue;
+        (inS.has(region[r][c])?f:t).push([r,c]);
+      }
+      if(!t.length)return;
+      const why=k===1
+        ?cn(S[0])+'的候选格都在第'+NUM(rows[0])+'行 — 可'+EX+'该行其他颜色'
+        :colorLabel(S)+'的候选格都在'+lineLabel(rows,'行')+' — 这'+k+'行只能住它们，可'+EX+'这'+k+'行的其他颜色';
+      if(safe(t))hit=mk('exclude',t,f,why);
+    });
+    if(hit)return hit;
+  }
+  /* 3B：k 个色块 → k 列 */
+  for(let k=1;k<=actRegs.length;k++){
+    let hit=null;
+    forSubsets(actRegs,k,S=>{
+      if(hit)return;
+      let m=0;for(const id of S)m|=regColMask[id];
+      if(popcount(m)!==k)return;
+      const inS=new Set(S),t=[],f=[],cols=bits(m);
+      for(const c of cols)for(let r=0;r<n;r++){
+        if(!cand[r][c])continue;
+        (inS.has(region[r][c])?f:t).push([r,c]);
+      }
+      if(!t.length)return;
+      const why=k===1
+        ?cn(S[0])+'的候选格都在第'+NUM(cols[0])+'列 — 可'+EX+'该列其他颜色'
+        :colorLabel(S)+'的候选格都在'+lineLabel(cols,'列')+' — 这'+k+'列只能住它们，可'+EX+'这'+k+'列的其他颜色';
+      if(safe(t))hit=mk('exclude',t,f,why);
+    });
+    if(hit)return hit;
+  }
+  /* 3C：k 行 → k 个色块 */
+  for(let k=1;k<=actRows.length;k++){
+    let hit=null;
+    forSubsets(actRows,k,S=>{
+      if(hit)return;
+      let m=0;for(const r of S)m|=rowRegMask[r];
+      if(popcount(m)!==k)return;
+      const inS=new Set(S),t=[],f=[],ids=bits(m);
+      for(const id of ids)
+        for(let r=0;r<n;r++)for(let c=0;c<n;c++)
+          if(cand[r][c]&&region[r][c]===id)(inS.has(r)?f:t).push([r,c]);
+      if(!t.length)return;
+      const why=k===1
+        ?'第'+NUM(S[0])+'行候选格均属'+cn(ids[0])+' — 可'+EX+'该颜色其他行'
+        :lineLabel(S,'行')+'的候选格都属于'+colorLabel(ids)+' — 这'+k+'种颜色只能住在这'+k+'行，可'+EX+'它们在其他行的格';
+      if(safe(t))hit=mk('exclude',t,f,why);
+    });
+    if(hit)return hit;
+  }
+  /* 3D：k 列 → k 个色块 */
+  for(let k=1;k<=actCols.length;k++){
+    let hit=null;
+    forSubsets(actCols,k,S=>{
+      if(hit)return;
+      let m=0;for(const c of S)m|=colRegMask[c];
+      if(popcount(m)!==k)return;
+      const inS=new Set(S),t=[],f=[],ids=bits(m);
+      for(const id of ids)
+        for(let r=0;r<n;r++)for(let c=0;c<n;c++)
+          if(cand[r][c]&&region[r][c]===id)(inS.has(c)?f:t).push([r,c]);
+      if(!t.length)return;
+      const why=k===1
+        ?'第'+NUM(S[0])+'列候选格均属'+cn(ids[0])+' — 可'+EX+'该颜色其他列'
+        :lineLabel(S,'列')+'的候选格都属于'+colorLabel(ids)+' — 这'+k+'种颜色只能住在这'+k+'列，可'+EX+'它们在其他列的格';
+      if(safe(t))hit=mk('exclude',t,f,why);
+    });
+    if(hit)return hit;
+  }
+
+  /* 规则 5（假设挤空）+ 规则 6（相邻互斥）：都在「假设放一只熊猫」的模拟局面上判断
+     注意三种约束同时生效：行、列、色块各只能有 1 只，且两只熊猫不能相邻。 */
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(!cand[r][c]||sol[r]===c)continue;
+    const sim=clone();
+    sim[r][c].type='panda';
+    const s2=computeCand(sim);
+    const at='第'+NUM(r)+'行第'+NUM(c)+'列';
+    for(let id=0;id<n;id++){
+      if(s2.regP.has(id))continue;
+      const before=[];
+      for(let x=0;x<n;x++)for(let y=0;y<n;y++)
+        if(region[x][y]===id&&cand[x][y])before.push([x,y]);
+      if(!before.length)continue;
+      if(before.some(([x,y])=>s2.cand[x][y]))continue;
+      return mk('exclude',[[r,c]],before,
+        '若在'+at+'放熊猫，'+cn(id)+'将无处可放 — 可'+EX+'该格');
+    }
+    for(let i=0;i<n;i++){
+      if(!s2.rowP[i]){
+        const before=[];for(let j=0;j<n;j++)if(cand[i][j])before.push([i,j]);
+        if(before.length&&!before.some(([x,y])=>s2.cand[x][y]))
+          return mk('exclude',[[r,c]],before,'若在'+at+'放熊猫，第'+NUM(i)+'行将无处可放 — 可'+EX+'该格');
+      }
+      if(!s2.colP[i]){
+        const before=[];for(let j=0;j<n;j++)if(cand[j][i])before.push([j,i]);
+        if(before.length&&!before.some(([x,y])=>s2.cand[x][y]))
+          return mk('exclude',[[r,c]],before,'若在'+at+'放熊猫，第'+NUM(i)+'列将无处可放 — 可'+EX+'该格');
+      }
+    }
+    /* 规则 6：落子后出现「两个单位的候选格两两相邻」→ 必然有两只熊猫相邻 */
+    const ac=adjConflict(s2.cand,region,n,s2.rowP,s2.colP,s2.regP);
+    if(ac)
+      return mk('exclude',[[r,c]],ac.A.cs.concat(ac.B.cs),
+        '若在'+at+'放熊猫，'+unitName(ac.A)+'与'+unitName(ac.B)+'的候选格两两相邻 — 必然出现相邻的两只熊猫，可'+EX+'该格');
+  }
+
+  /* 规则 7（排除法的终点）：某个单位只剩 1 个候选格 → 其余都被排除，这里必须是熊猫 */
+  for(let r=0;r<n;r++){
+    if(rowP[r])continue;
+    const cs=[];for(let c=0;c<n;c++)if(cand[r][c])cs.push([r,c]);
+    if(cs.length===1&&sol[cs[0][0]]===cs[0][1])
+      return mk('place',cs,[],'第'+NUM(r)+'行只剩 1 个候选格（其余都已排除）— 这里必须是熊猫');
+  }
+  for(let c=0;c<n;c++){
+    if(colP[c])continue;
+    const cs=[];for(let r=0;r<n;r++)if(cand[r][c])cs.push([r,c]);
+    if(cs.length===1&&sol[cs[0][0]]===cs[0][1])
+      return mk('place',cs,[],'第'+NUM(c)+'列只剩 1 个候选格（其余都已排除）— 这里必须是熊猫');
+  }
+  for(let id=0;id<n;id++){
+    if(regP.has(id))continue;
+    const cs=[];
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++)
+      if(region[r][c]===id&&cand[r][c])cs.push([r,c]);
+    if(cs.length===1&&sol[cs[0][0]]===cs[0][1])
+      return mk('place',cs,[],cn(id)+'只剩 1 个候选格（其余都已排除）— 这里必须是熊猫');
+  }
+
+  /* 规则 8（深层反证）：把熊猫放到某候选格后，剩余局面无解 → 该格可排除
+     保证「只要还有可推的格子，灯泡一定能给出提示」，不会卡住。
+     理由用 diagnose() 还原成可读的话（哪一行/列/色块被挤空，或哪两个单位必然相邻）。 */
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(!cand[r][c]||sol[r]===c)continue;
+    const sim=clone();
+    sim[r][c].type='panda';
+    if(countFromState(sim,1)===0){
+      const why=diagnose(computeCand(sim),region,n);
+      return mk('exclude',[[r,c]],[],
+        '假设推理：若在第'+NUM(r)+'行第'+NUM(c)+'列放熊猫，'+why+' — 可'+EX+'该格');
+    }
+  }
+  return null;
+}
+
+function clearHint(){
+  state.hint=null;
+  $('hintmask').classList.remove('show');
+  document.querySelector('.app').classList.remove('hinting');
+  demoDone('hint');                  /* 提示演示：玩家真的走完「看理由 → 应用」才算演示完成 */
+}
+/* 提示浮层只能通过「应用提示」结束（没有取消/点遮罩关闭）：
+   停留是为了让玩家看清这一步的推理理由。 */
+/* 提示卡放在棋盘上方，「应用」按钮放在棋盘下方（空间不够时再往棋盘内收） */
+function layoutHint(){
+  const card=$('hintcard'),acts=document.querySelector('.hintacts');
+  if(!card||!acts)return;
+  const r=$board.getBoundingClientRect();
+  const vh=window.innerHeight,ch=card.offsetHeight,ah=acts.offsetHeight;
+  let cardTop=Math.max(10,r.top-ch-16);
+  let actTop=r.bottom+20;
+  if(actTop+ah>vh-8)actTop=Math.max(cardTop+ch+14,vh-ah-8);
+  card.style.top=cardTop+'px';
+  acts.style.top=actTop+'px';
+}
+window.addEventListener('resize',()=>{if(state.hint)layoutHint();if(coachSteps){layoutCoach();positionCoachRing()}});
+function useHint(){
+  if(state.over||state.won||!state.level||state.hint)return;
+  const free=itemFree();
+  if(!free){
+    if(state.hints<=0){toast('提示用完了，看广告可补充',true);sfxDeny();return}
+    state.hints--;state.usedItems++;                /* 点击即扣，取消或不用也不退 */
+  }
+  sfxHint();
+  /* 提示浮层期间棋盘不可操作：清掉挂起的单击判定，避免浮层消失后补触发一次排除 */
+  clearTimeout(tapTimer);tapTimer=null;lastTap=null;pointerStart=null;dragging=false;
+  const h=findHint();
+  if(!h){renderHUD();toast('这一步需要更深的推理，试试先落一只熊猫');sfxDeny();demoDone('hint');return}
+  state.hint=h;
+  $('hintcard').innerHTML=h.html+'<span class="sub">'+(free?'演示：不消耗提示':'已消耗 1 次提示')+'</span>';
+  $('hintmask').classList.add('show');
+  document.querySelector('.app').classList.add('hinting');
+  $('tipbar').classList.remove('show');
+  /* 引导演示提示时：让引导卡与圈彻底让路，不遮提示卡、不挡「应用」按钮 */
+  if(coachSteps){
+    const coach=$('coach');
+    coach.classList.remove('pass','top');
+    coach.classList.add('hint-open');
+    $('coachRing').style.display='none';
+  }
+  renderBoard();
+  layoutHint();
+  buzz(15);
+}
+function applyHint(){
+  const h=state.hint;if(!h)return;
+  if(h.type==='exclude'){
+    let cnt=0;
+    for(const [r,c] of h.tList){
+      const cell=state.cells[r][c];
+      if(cell.type==='empty'){cell.type='mark';cell.bad=false;cnt++}
+    }
+    clearHint();renderBoard();
+    toast('已排除 '+cnt+' 格');
+  }else if(h.type==='unmark'){
+    for(const [r,c] of h.tList){
+      const cell=state.cells[r][c];
+      if(cell.type==='mark'){cell.type='empty';cell.bad=false}
+    }
+    clearHint();renderBoard();
+    toast('已擦掉标错的排除');
+  }else{
+    const [r,c]=h.tList[0];
+    clearHint();
+    placePanda(r,c);
+  }
+  buzz(20);
+  sfxApply();
+}
+
+/* ================= 提示条 ================= */
+let tipTimer;
+function showTip(html){
+  const t=$('tipbar');t.innerHTML=html;
+  /* 贴在棋盘上沿之外（棋盘与关卡信息条之间的空隙），绝不盖住格子 */
+  const b=$('board');
+  if(b&&b.offsetParent){t.style.top=Math.max(0,b.offsetTop-8)+'px';}
+  t.classList.add('show');
+  clearTimeout(tipTimer);tipTimer=setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+/* ================= 计时 ================= */
+function startTimer(){
+  stopTimer();state.elapsed=0;
+  state.timer=setInterval(()=>state.elapsed++,1000);
+}
+function stopTimer(){clearInterval(state.timer);state.timer=null}
+function fmtTime(s){
+  const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');
+}
+
+/* ================= 流程 ================= */
+function showScreen(id){
+  ['scrHome','scrGame'].forEach(s=>$(s).classList.toggle('on',s===id));
+}
+/* 开一局。mode='level' 用关卡号确定性取题；mode='daily' 用当天日期取 12×12 */
+function startLevel(mode,idx){
+  clearTimeout(tapTimer);tapTimer=null;lastTap=null;pointerStart=null;
+  clearHint();
+  dismissCoach();
+  ['scrimRank','scrimEat','scrimSet','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
+  state.mode=mode;
+  if(mode==='level'){
+    state.lvIndex=Math.max(0,Math.min(LEVELS.length-1,idx));
+    state.lvNo=LEVELS[state.lvIndex].id;
+  }
+  showScreen('scrGame');
+  $('loading').classList.add('show');
+  /* 让加载态先绘制，再取题 */
+  setTimeout(()=>{
+    let lv=null;
+    if(mode==='daily'){
+      lv=dailyPuzzle();
+      if(!lv){toast('12×12 关卡库缺失，已改用 10×10',true);lv=generate(10)}
+    }else{
+      lv=levelPuzzle(state.lvIndex);
+    }
+    state.level=lv;
+    state.n=lv.n;
+    state.regionColor=colorRegions(lv.n,mode==='daily'?dayIndex(dailyInfo().key)*31+7:LEVELS[state.lvIndex].seed);
+    state.cells=buildCells(state.n,lv.region);
+    state.hearts=3;state.score=0;state.mistakes=0;state.usedItems=0;
+    state.over=false;state.won=false;
+    renderDiff();
+    renderBoard();
+    $('loading').classList.remove('show');
+    const L=mode==='level'?LEVELS[state.lvIndex]:null;
+    /* 进关百叶窗：木百叶自上而下翻开，翻完再开始计时 / 弹引导 / 提示条 */
+    playBlinds(()=>{
+      if(state.level!==lv)return;                 /* 期间已切关则作废 */
+      startTimer();
+      /* 第 1~3 关：进入关卡后先做引导（引导期间计时暂停） */
+      if(L&&L.tutorial)startCoach(L.id);
+      if(!lv.unique)toast('此尺寸解不唯一，仍按隐藏解校验');
+      if(mode==='level'){
+        /* 教学关的奖励是道具，规则由引导讲；第 4 关起才是竹子 */
+        if(L.tutorial)setTimeout(()=>showTip('教学关 · 通关送 '+SVG_PANDA+SVG_BULB+' 各 1 个'),500);
+        else if(L.hard)setTimeout(()=>showTip('<em>困难关</em> · 10 只熊猫，推理更深'),500);
+        else setTimeout(()=>showTip('零失误得 <em>3 根</em>'+SVG_BAMBOO_S+' · 连续零失误还有翻倍'),500);
+      }else{
+        setTimeout(()=>showTip('每日挑战 <em>12×12</em> · 零失误得 '+SVG_PANDA+SVG_BULB+' 各 1 个'),500);
+      }
+    });
+  },40);
+}
+function newGame(){startLevel('level',state.lvIndex)}
+function resetLevel(){
+  if(!state.level)return;
+  clearHint();
+  state.cells=buildCells(state.n,state.level.region);
+  state.hearts=3;state.score=0;state.mistakes=0;state.usedItems=0;
+  state.over=false;state.won=false;
+  renderBoard();startTimer();
+}
+
+/* ================= 主题（玩的过程中随时切换） ================= */
+const THEMES=[
+  {id:'bamboo',name:'竹林',
+   bg:'#F4EFE9',card:'#FFFFFF',ink:'#4A3728',ink2:'#8A7566',ink3:'#B8A898',
+   home1:'#FFF9EE',home2:'#F6EFE4',grid:'#F1E4D3',logo:'#8B4A2B',chip:'#EADFD3',
+   pal:['#2FA14E','#E05297','#8AD467','#22B4CC','#F6E07E','#8E6BD8','#8B5E3C','#F5A04A','#B8A618','#3E7BD9','#D9534F','#12A08A'],
+   names:['翠绿','玫粉','嫩绿','湖青','鹅黄','藤紫','栗棕','蜜橙','橄榄','晴蓝','朱红','青碧']},
+  {id:'sakura',name:'樱花',
+   bg:'#FDF1F4',card:'#FFFFFF',ink:'#5B2E3A',ink2:'#9A6473',ink3:'#C99AA8',
+   home1:'#FFF5F8',home2:'#FBE4EC',grid:'#F7D3DE',logo:'#C2456B',chip:'#F9DDE6',
+   pal:['#F2789F','#F6A6C1','#E0524E','#F7B267','#B25EA8','#7FB7BE','#F2D0A9','#E56B6F','#9D8189','#5FA8D3','#84A59D','#F28482'],
+   names:['桃粉','浅粉','朱红','杏橙','紫藤','青瓷','米杏','珊瑚','灰粉','晴蓝','豆绿','绯红']},
+  {id:'snow',name:'雪山',
+   bg:'#EEF4FA',card:'#FFFFFF',ink:'#22384F',ink2:'#5B7691',ink3:'#9FB4C8',
+   home1:'#F7FBFF',home2:'#E3EEF8',grid:'#D2E2F1',logo:'#2B5B8B',chip:'#DCE8F5',
+   pal:['#4A90D9','#7FC8F8','#2E6FA8','#9AD1D4','#5C6BC0','#B0BEC5','#81D4FA','#455A64','#A5D6A7','#7986CB','#F06292','#4DB6AC'],
+   names:['海蓝','天蓝','深蓝','冰青','靛蓝','银灰','浅蓝','石板','薄荷','淡紫','樱粉','青碧']},
+  {id:'night',name:'星夜',
+   bg:'#1B2030',card:'#2A3145',ink:'#F2F5FA',ink2:'#B5C0D4',ink3:'#7C89A3',
+   home1:'#262D42',home2:'#171B29',grid:'#2E3650',logo:'#FFD36B',chip:'#39415C',
+   pal:['#FF6B6B','#4ECDC4','#FFD93D','#6C8CFF','#FF9F45','#B388FF','#4ADE80','#F472B6','#38BDF8','#FACC15','#FB7185','#2DD4BF'],
+   names:['霓红','青绿','明黄','星蓝','橙光','紫电','荧光绿','粉霞','天青','金黄','玫红','碧色']},
+  {id:'candy',name:'糖果',
+   bg:'#FFF8E7',card:'#FFFFFF',ink:'#4A3040',ink2:'#8A6A78',ink3:'#C2A4B0',
+   home1:'#FFFBF0',home2:'#FFEFD0',grid:'#FFE2B0',logo:'#E2622B',chip:'#FFE9C4',
+   pal:['#FF8FAB','#FFC857','#7BDFF2','#B8F2E6','#C792EA','#FF6F91','#95D5B2','#F9A826','#6C63FF','#F25C54','#4EA8DE','#A8E6CF'],
+   names:['草莓','芒果','苏打','薄荷','香芋','西瓜','抹茶','蜜橘','蓝莓','樱桃','海盐','奶绿']}
+];
+let PALETTE=THEMES[0].pal;
+function applyTheme(id,silent){
+  const t=THEMES.find(x=>x.id===id)||THEMES[0];
+  const r=document.documentElement.style;
+  r.setProperty('--bg',t.bg);r.setProperty('--card',t.card);
+  r.setProperty('--ink',t.ink);r.setProperty('--ink-2',t.ink2);r.setProperty('--ink-3',t.ink3);
+  r.setProperty('--home-1',t.home1);r.setProperty('--home-2',t.home2);
+  r.setProperty('--home-grid',t.grid);r.setProperty('--logo',t.logo);r.setProperty('--chip',t.chip);
+  PALETTE=t.pal;CNAMES=t.names||COLOR_NAMES;
+  save.theme=t.id;
+  if(state.level&&state.cells&&state.cells.length&&state.regionColor)renderBoard();
+  renderThemeChips();
+  if(!silent)toast('主题：'+t.name);
+}
+function renderThemeChips(){
+  const html=THEMES.map(t=>
+    `<button class="theme-chip ${save.theme===t.id?'on':''}" data-id="${t.id}">
+       <span class="tsw" style="background:${t.pal[0]}"></span><span class="tsw" style="background:${t.pal[3]}"></span>${t.name}
+     </button>`).join('');
+  ['setThemes'].forEach(id=>{
+    const el=$(id);if(!el)return;
+    el.innerHTML=html;
+    el.querySelectorAll('.theme-chip').forEach(b=>b.onclick=()=>applyTheme(b.dataset.id));
+  });
+}
+
+/* ================= 竹子 / 连胜倍率 ================= */
+/* 竹子：细长的竹竿 + 三道竹节 + 节上斜出的两片尖叶。
+   刻意不画表情 —— 它是货币，不是角色。叶片要窄、要斜上，才不像豆芽。 */
+/* 竹子：熊猫爱吃的一串竹子 —— 三根竹竿用麻绳捆成一捆，顶上带叶。
+   一根孤零零的竹竿在 20px 下读不出「竹子」，一捆才有辨识度。 */
+function bambooStalk(w,hgt,nodes){
+  const x=-w/2,r=w*.3;
+  let s=`<rect x="${x}" y="${-hgt}" width="${w}" height="${hgt}" rx="${r}" fill="#7AD55D"/>`;
+  s+=`<rect x="${w*.08}" y="${-hgt}" width="${w*.42}" height="${hgt}" rx="${w*.2}" fill="#58B03E" opacity=".5"/>`;
+  s+=`<rect x="${-w*.3}" y="${-hgt*.92}" width="${w*.22}" height="${hgt*.84}" rx="${w*.11}" fill="#fff" opacity=".5"/>`;
+  for(let i=1;i<=nodes;i++){
+    const y=-hgt+hgt*i/(nodes+1);
+    s+=`<rect x="${x-1.5}" y="${y-1.4}" width="${w+3}" height="2.8" rx="1.4" fill="#2F8A28"/>`;
+    s+=`<rect x="${x-1.5}" y="${y-2.3}" width="${w+3}" height="1.1" rx=".55" fill="#D6FABF"/>`;
+  }
+  return s;
+}
+const SVG_BAMBOO=`<svg viewBox="0 0 64 64">
+  <ellipse cx="32" cy="60.6" rx="21" ry="3" fill="rgba(0,0,0,.13)"/>
+  <g transform="translate(32 59) rotate(-6)">
+    <g transform="translate(-11.5 0)">${bambooStalk(11,41,2)}</g>
+    <g transform="translate(11.5 0)">${bambooStalk(11,45,2)}</g>
+    <g transform="translate(0 0)">${bambooStalk(12.5,50,3)}</g>
+    <path d="M-2-48C-9-55-18-58-27-56c4 7 12 11 25 10z" fill="#46AE40"/>
+    <path d="M-5-49.6C-11-53.6-17.6-55.4-23.6-55.2" stroke="#A6EE92" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <path d="M3-49C9-58 19-62 28-60c-4 8-12 12-25 12z" fill="#5FC450"/>
+    <path d="M5.6-50.6C11-55.6 18-58.2 24.4-58.4" stroke="#C2F5AC" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <rect x="-18.5" y="-27" width="37" height="7" rx="3.5" fill="#B5713A"/>
+    <rect x="-18.5" y="-27" width="37" height="2.4" rx="1.2" fill="#E3A868"/>
+    <rect x="-18.5" y="-22.1" width="37" height="2.1" rx="1" fill="#8E5527" opacity=".55"/>
+    <circle cx="0" cy="-23.5" r="4.6" fill="#C9783A"/>
+    <circle cx="-1.2" cy="-24.7" r="1.5" fill="#F0BE8C"/>
+  </g>
+</svg>`;
+/* 小尺寸版（16~22px）：三根并排、高低错落的竹竿 + 一道麻绳 + 两片叶 */
+const SVG_BAMBOO_S=`<svg viewBox="0 0 24 24">
+  <g transform="translate(12 22.8) rotate(-6)">
+    <rect x="-7.6" y="-15.4" width="4.3" height="15.4" rx="1.4" fill="#5FC450"/>
+    <rect x="3.3" y="-17" width="4.3" height="17" rx="1.4" fill="#5FC450"/>
+    <rect x="-2.5" y="-19.6" width="5" height="19.6" rx="1.6" fill="#7AD55D"/>
+    <rect x="-3.4" y="-15.2" width="6.8" height="1.2" rx=".6" fill="#2F8A28"/>
+    <rect x="-3.4" y="-7.6" width="6.8" height="1.2" rx=".6" fill="#2F8A28"/>
+    <rect x="-8.6" y="-11.2" width="17.2" height="2.6" rx="1.3" fill="#B5713A"/>
+    <path d="M-1-18.8C-3.4-21.8-7-22.8-10.2-22c1.8 3 4.8 4.6 9 4.4z" fill="#46AE40"/>
+    <path d="M1.2-19.2C4-22.6 7.6-23.6 10.8-22.8c-1.8 3.2-5 5-9.4 4.8z" fill="#5FC450"/>
+  </g>
+</svg>`;
+/* 排行榜头像：4 种动物 × 8 种底色 × 4 种配件 = 128 种组合，60 个对手不撞脸 */
+const AVA_BG=['#FFF6E5','#EAF4FF','#EAF8EE','#FFF0F5','#F3EEFF','#FFF8D6','#E8F6F8','#FFEFE0'];
+const AVA_FACE=[
+  `<circle cx="27" cy="27" r="15" fill="#232323"/><circle cx="73" cy="27" r="15" fill="#232323"/><ellipse cx="50" cy="56" rx="35" ry="31" fill="#fff" stroke="#232323" stroke-width="3"/><ellipse cx="35" cy="52" rx="10" ry="13" fill="#232323"/><ellipse cx="65" cy="52" rx="10" ry="13" fill="#232323"/><circle cx="36" cy="52" r="4.2" fill="#fff"/><circle cx="66" cy="52" r="4.2" fill="#fff"/><ellipse cx="50" cy="65" rx="5" ry="3.4" fill="#232323"/>`,
+  `<path d="M18 44L22 14l22 14z" fill="#F2A65A" stroke="#B76A1E" stroke-width="3" stroke-linejoin="round"/><path d="M82 44L78 14L56 28z" fill="#F2A65A" stroke="#B76A1E" stroke-width="3" stroke-linejoin="round"/><ellipse cx="50" cy="57" rx="35" ry="30" fill="#F7B56B" stroke="#B76A1E" stroke-width="3"/><path d="M44 31v8M50 30v9M56 31v8" stroke="#C97A2B" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="35" cy="53" rx="5" ry="7" fill="#3A2A1A"/><ellipse cx="65" cy="53" rx="5" ry="7" fill="#3A2A1A"/><circle cx="36.5" cy="51" r="2" fill="#fff"/><circle cx="66.5" cy="51" r="2" fill="#fff"/><path d="M46 64q4 3 8 0" stroke="#3A2A1A" stroke-width="2.6" fill="none" stroke-linecap="round"/>`,
+  `<ellipse cx="32" cy="22" rx="9" ry="20" fill="#fff" stroke="#232323" stroke-width="3"/><ellipse cx="68" cy="22" rx="9" ry="20" fill="#fff" stroke="#232323" stroke-width="3"/><ellipse cx="32" cy="24" rx="4" ry="12" fill="#FFB7C8"/><ellipse cx="68" cy="24" rx="4" ry="12" fill="#FFB7C8"/><ellipse cx="50" cy="60" rx="33" ry="28" fill="#fff" stroke="#232323" stroke-width="3"/><circle cx="36" cy="56" r="4.6" fill="#232323"/><circle cx="64" cy="56" r="4.6" fill="#232323"/><circle cx="37.4" cy="54.6" r="1.6" fill="#fff"/><circle cx="65.4" cy="54.6" r="1.6" fill="#fff"/><path d="M46 66q4 3 8 0" stroke="#232323" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+  `<path d="M18 42L24 15l20 14z" fill="#E8A84C" stroke="#8A5A1E" stroke-width="3" stroke-linejoin="round"/><path d="M82 42L76 15L56 29z" fill="#E8A84C" stroke="#8A5A1E" stroke-width="3" stroke-linejoin="round"/><ellipse cx="50" cy="57" rx="35" ry="30" fill="#F0B85C" stroke="#8A5A1E" stroke-width="3"/><ellipse cx="50" cy="68" rx="22" ry="16" fill="#fff"/><circle cx="35" cy="52" r="4.6" fill="#2B1E10"/><circle cx="65" cy="52" r="4.6" fill="#2B1E10"/><circle cx="36.4" cy="50.6" r="1.6" fill="#fff"/><circle cx="66.4" cy="50.6" r="1.6" fill="#fff"/><ellipse cx="50" cy="63" rx="5" ry="3.6" fill="#2B1E10"/><path d="M45 70q5 4 10 0" stroke="#2B1E10" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
+];
+const AVA_ACC=[
+  ``,
+  `<path d="M70 84L90 74" stroke="#5FAF63" stroke-width="7" stroke-linecap="round"/><path d="M70 84L90 74" stroke="#A8E0A8" stroke-width="2.4" stroke-linecap="round"/>`,
+  `<path d="M50 27l-10-8v15zM50 27l10-8v15z" fill="#FF7A9A"/><circle cx="50" cy="28" r="3.6" fill="#E0524E"/>`,
+  `<circle cx="35" cy="54" r="11" fill="none" stroke="#3A6EA5" stroke-width="3"/><circle cx="65" cy="54" r="11" fill="none" stroke="#3A6EA5" stroke-width="3"/><path d="M46 54h8" stroke="#3A6EA5" stroke-width="3"/>`
+];
+function petAva(i){
+  const kind=i%4,bg=AVA_BG[(i>>2)%AVA_BG.length],acc=AVA_ACC[(i>>5)%AVA_ACC.length];
+  return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${bg}"/>${AVA_FACE[kind]}${acc}</svg>`;
+}
+const AVA_ME=AVA[0];
+/* 玩家可选头像：4 只不同表情的胖达 + 4 只排行榜里的小动物 */
+const ME_AVATARS=[...AVA,petAva(1),petAva(2),petAva(3),petAva(34)];
+function meAva(){const i=save.ava|0;return ME_AVATARS[i]||ME_AVATARS[0]}
+function meName(){const n=(save.name||'').trim();return n||'你'}
+const BAMBOO_TIERS=[1,2,4,8,10];
+/* 无错 3 根、错 1 次 2 根、错 2 次 1 根 */
+function bambooBase(m){return m<=0?3:(m===1?2:(m===2?1:0))}
+/* 连续零失误：1 关 x1、2 关 x2、3 关 x4、4 关 x8、5 关及以上 x10 */
+function streakMult(s){return s<=1?1:(s===2?2:(s===3?4:(s===4?8:10)))}
+function chainHTML(cur){
+  return BAMBOO_TIERS.map(t=>`<span class="tier ${t===cur?'on':''}">${t===cur?SVG_PANDA:''}x${t}</span>`).join('');
+}
+
+/* ================= 今日榜（每天 0 点开榜，24 点清零） =================
+   设计意图：让「再来一局」有明确理由 —— 榜上永远有一个只差几根就能超过的人。
+   数值 rationale（全部可调，标注在常量旁）：
+   · DAILY_CAP=200：一个 bot 全天满产时的竹子数。玩家上限 = 3 根 × 倍率链（x1+x2+x4+x8+x10×N），
+     完美连胜 10 局 ≈ 225，所以榜首 bot（约 170~210）追得上、但必须靠真连胜 —— 追不上就没有冲榜动机。
+   · skill 分布：核心 60 个 bot 用 0.95 → 0.02 的幂律（指数 1.3，头部陡、尾部长）；
+     末尾再放 6 个「挂机 bot」（skill 0.004~0.012，全天 0~2 根）—— 保证新手第一局（3 根）就能超过几个人，
+     不会开局垫底。冲榜感来自「每局都有名次变化」，不是来自登顶。
+   · act 曲线：0.2 + 0.8×高斯(peak)。bot 分数随当天时间推进上涨，早间榜低、晚间榜高，
+     符合「大家都在玩」的直觉，也避免 0 点刚开榜就满榜。
+   · live 增量（表演型实时）：只在玩家打开排行榜时增长，离开页面不涨。
+     理由：真按时间涨会让离线玩家掉榜 —— 那是惩罚，不是动机。实时感只需要「你在看的时候有人在动」。
+     增长优先落在玩家上方 40 根以内（看得见的竞争区间）；上方不足 3 人时才补下方紧邻的 6 根以内，
+     偶尔让玩家被追近 1 名 —— 有紧张感，但不会无故掉一大截。 */
+const DAILY_CAP=200;
+const BOT_NAMES=[
+  'Wolf','Niamh','Demi','Vance','Justine','Эдуард','Rowa','Flint','Tucker','Stellan',
+  'Alina','Vesna','Yunse','Davis','Zhang','Momo','Kiki','Leo','Nana','Pipi',
+  'warmglow','8TKHGK','tt','Mochi','Kumo','Sora','Haru','Rin','Yuki','Taro',
+  'Mika','Bella','Chloe','Emma','Milo','Oliver','Sophia','Liam','Noah','Ava',
+  'Mia','Lucas','Zoe','胖达本达','阿竹','小满','团子','芝麻','奶盖','可乐',
+  '布丁','麻薯','豆包','年糕','汤圆','栗子','花生','核桃','松果','小七',
+  '挂机的阿福','潜水员','路过','打盹中','观战中','摸鱼中'                    /* 挂机 bot：全天 0~2 根 */
+];
+const BOT_CORE=BOT_NAMES.length-6;
+const BOTS=BOT_NAMES.map((n,i)=>{
+  const skill=i<BOT_CORE
+    ? +(0.95-0.93*Math.pow(i/(BOT_CORE-1),1.3)).toFixed(3)   /* 全天产能（占 DAILY_CAP 的比例） */
+    : +(0.004+0.0016*(i-BOT_CORE)).toFixed(4);                /* 挂机 bot */
+  return {n,skill,peak:+((((i*37+11)%100)/100)).toFixed(2)};  /* 活跃高峰时刻（0=0 点，1=24 点） */
+});
+function dayProgress(){
+  const d=new Date();
+  return (d.getHours()*3600+d.getMinutes()*60+d.getSeconds())/86400;
+}
+function hash01(a,b){
+  let x=Math.imul(a|0,73856093)^Math.imul(b|0,19349663);
+  x=Math.imul(x^(x>>>13),1274126177);
+  return ((x^(x>>>16))>>>0)/4294967296;
+}
+function rankState(){
+  const key=dayKey(new Date());
+  if(!save.rank||save.rank.key!==key)save.rank={key,bamboo:0,live:{},prev:{}};
+  if(!save.rank.live||typeof save.rank.live!=='object')save.rank.live={};
+  if(!save.rank.prev||typeof save.rank.prev!=='object')save.rank.prev={};
+  return save.rank;
+}
+function botScore(i,progress,di,live){
+  const b=BOTS[i];
+  const act=0.2+0.8*Math.exp(-Math.pow((progress-b.peak)/0.22,2));
+  const jitter=0.88+0.24*hash01(di,i);          /* 同一天同一 bot 分数固定，可复现 */
+  return Math.max(0,Math.round(DAILY_CAP*b.skill*act*jitter)+(live[i]||0));
+}
+function rankRows(meBamboo){
+  const rs=rankState();
+  const di=dayIndex(rs.key),p=dayProgress();
+  const me=meBamboo===undefined?rs.bamboo:meBamboo;
+  const rows=BOTS.map((b,i)=>({id:'b'+i,n:b.n,ava:i,b:botScore(i,p,di,rs.live)}));
+  rows.push({id:'me',n:meName(),ava:-1,b:me,me:true});
+  rows.sort((a,b)=>(b.b-a.b)||(a.id<b.id?-1:1));   /* 同分时 bot 在前 —— 想上榜必须真超过 */
+  return rows;
+}
+function toMidnightSec(){
+  const d=new Date(),e=new Date(d);
+  e.setHours(24,0,0,0);
+  return Math.max(0,Math.floor((e-d)/1000));
+}
+const pad2=v=>String(v).padStart(2,'0');
+function fmtHMS(s){return pad2(Math.floor(s/3600))+':'+pad2(Math.floor(s%3600/60))+':'+pad2(s%60)}
+function rankRowHTML(d,rank,delta){
+  const arrow=delta?`<span class="rk2-delta ${delta>0?'up':'down'}">${delta>0?'▲':'▼'}${Math.abs(delta)}</span>`:'';
+  return `<div class="rk2-row ${rank<=3?'r'+rank:''} ${d.me?'me':''}" data-n="${d.id}">
+    <div class="rk2-rk ${rank<=3?'b'+rank:''}">${rank}</div>
+    <div class="rk2-av">${d.me?meAva():petAva(d.ava)}</div>
+    <div class="rk2-nm">${d.n}${arrow}</div>
+    <div class="rk2-coin">${SVG_BAMBOO_S}<span class="rk2-count">${d.b}</span></div>
+  </div>`;
+}
+/* 目标条：永远告诉玩家「再得几根就能超过谁」—— 这是「再来一局」的直接理由 */
+function renderGoal(rows){
+  const el=$('rkGoal');
+  if(!el)return;
+  if(el._flashUntil&&Date.now()<el._flashUntil)return;   /* 领奖提示显示期间，实时刷新不覆盖 */
+  const i=rows.findIndex(r=>r.me);
+  if(i<=0){
+    el.classList.add('top');
+    el.innerHTML='<b>已登顶</b> · 保持到 24 点就是今日第一';
+    return;
+  }
+  el.classList.remove('top');
+  const up=rows[i-1],me=rows[i];
+  const gap=Math.max(1,up.b-me.b+1);
+  el.innerHTML=`再得 <b>${gap}</b> 根 ${SVG_BAMBOO_S} 超过 <b>${up.n}</b>`;
+}
+/* 表演型实时：让几个对手涨分，优先落在玩家附近的竞争区间 */
+function worldTick(count){
+  const rs=rankState();
+  const me=rs.bamboo;
+  const rows=rankRows(me);
+  const above=rows.filter(r=>!r.me&&r.b>=me&&r.b<=me+40).map(r=>+r.id.slice(1));
+  const below=rows.filter(r=>!r.me&&r.b<me&&r.b>=me-6).map(r=>+r.id.slice(1));
+  const pool=above.length>=3?above:(above.concat(below).length?above.concat(below):BOTS.map((_,i)=>i));
+  for(let k=0;k<count;k++){
+    const id=pool[Math.floor(Math.random()*pool.length)];
+    rs.live[id]=(rs.live[id]||0)+1+Math.floor(Math.random()*3);
+  }
+  persist();
+}
+/* 「你」该停在哪个 scrollTop：自己就在前三时直接看榜首（领奖台已经把人露出来了） */
+function meScrollTarget(list){
+  const me=list.querySelector('.rk2-row.me');
+  if(!me)return 0;
+  const rows=[...list.querySelectorAll('.rk2-row')];
+  const idx=rows.indexOf(me);
+  if(idx<3)return 0;
+  return Math.max(0,me.offsetTop-(list.clientHeight-me.offsetHeight)/2);
+}
+let rankTick=null;
+function renderRank(meScore,keepScroll){
+  const rs=rankState();
+  const rows=rankRows(meScore);
+  const list=$('rkList');
+  const yOf=el=>el.getBoundingClientRect().top+list.scrollTop;   /* 内容坐标，不受滚动影响 */
+  const old=new Map();
+  list.querySelectorAll('.rk2-row').forEach(el=>old.set(el.dataset.n,yOf(el)));
+  const keepTop=list.scrollTop;
+
+  $('rkTitle').innerHTML='今日'+SVG_BAMBOO_S+'榜';
+  $('rkTime').textContent=fmtHMS(toMidnightSec());
+  $('rkChain').innerHTML=chainHTML(streakMult(save.streak||0));
+
+  /* 前三名领奖台：2 / 1 / 3 排布，永久占据榜单顶部 —— 无论列表滚到哪都能看到前三 */
+  const pod=$('rkPodium');
+  const top=rows.slice(0,3);
+  const order=[[top[1],2],[top[0],1],[top[2],3]];
+  const sig=order.map(([d,r])=>d?d.id+r:'').join(',');
+  pod.innerHTML=order.map(([d,rank])=>d?`<div class="pd pd${rank} ${d.me?'me':''}">
+      <div class="pd-ava">${d.me?meAva():petAva(d.ava)}</div>
+      <div class="pd-body">
+        <div class="pd-rank">${rank}</div>
+        <div class="pd-name">${d.n}</div>
+        <div class="pd-coin">${SVG_BAMBOO_S}<span>${d.b}</span></div>
+      </div>
+    </div>`:'').join('');
+  if(pod._sig&&pod._sig!==sig){
+    pod.classList.remove('swap');void pod.offsetWidth;pod.classList.add('swap');
+    sfxPodium();
+  }
+  pod._sig=sig;
+
+  const prev=rs.prev||{};
+  list.innerHTML=rows.map((d,i)=>rankRowHTML(d,i+1,prev[d.id]?(prev[d.id]-(i+1)):0)).join('');
+  /* 先按纯 layout 位置算出「你」该在哪（此刻还没有 transform），再放 FLIP */
+  const meEl=list.querySelector('.rk2-row.me');
+  const centerTop=(meEl&&!keepScroll)?meScrollTarget(list):null;
+  /* FLIP：名次变化时平滑移动，而不是整表闪一下 */
+  list.querySelectorAll('.rk2-row').forEach(el=>{
+    const p=old.get(el.dataset.n);
+    if(p===undefined)return;
+    const d=p-yOf(el);
+    if(Math.abs(d)<1)return;
+    el.style.transition='none';
+    el.style.transform=`translateY(${d}px)`;
+    requestAnimationFrame(()=>{el.style.transition='';el.style.transform=''});
+  });
+  const np={};
+  rows.forEach((d,i)=>np[d.id]=i+1);
+  rs.prev=np;
+  renderGoal(rows);
+  if(centerTop!==null)list.scrollTop=Math.max(0,centerTop);
+  else list.scrollTop=keepTop;
+  return rows;
+}
+/* 数字滚动：从 a 滚到 b（参考视频里「你」的数值是一路涨上去的） */
+function tweenCount(el,a,b,ms,tick){
+  const t0=performance.now();let last=0;
+  const step=now=>{
+    const k=Math.min(1,(now-t0)/ms);
+    el.textContent=Math.round(a+(b-a)*(1-Math.pow(1-k,3)));
+    if(tick&&k-last>=.1){last=k;tick(k)}      /* 数字滚动时每 10% 响一声音高递增的滴答 */
+    if(k<1)requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+let claimBusy=false;
+/* 领奖动画：竹子从倍率链飞进「你」那一行 → 数值滚动上涨 → 名次变化 → 列表按实际升降滑动，
+   最终停在「你」自己的位置；前三名由顶部的领奖台全程展示（换人时整组弹一下）。 */
+function animateClaim(gain,from,to){
+  const list=$('rkList');
+  const meEl=list.querySelector('.rk2-row.me');
+  if(!meEl||gain<=0)return;
+  claimBusy=true;
+  const rankBefore=rankRows(from).findIndex(r=>r.me)+1;
+  const rankAfter=rankRows(to).findIndex(r=>r.me)+1;
+  const target=meEl.querySelector('.rk2-coin').getBoundingClientRect();
+  const src=$('rkChain').getBoundingClientRect();
+  const sx=src.left+src.width/2-13,sy=src.top+src.height/2-13;
+  const tx=target.left+target.width/2-13,ty=target.top+target.height/2-13;
+  const n=Math.min(8,Math.max(3,gain));
+  sfxWhoosh();
+  for(let i=0;i<n;i++)setTimeout(()=>sfxCoin(i),600+i*70);   /* 每根竹子落位一声，音高逐根升高 */
+  const gainEl=$('rkGain');
+  gainEl.innerHTML=SVG_BAMBOO+'+'+gain;
+  const flyers=[];
+  for(let i=0;i<n;i++){
+    const f=document.createElement('div');
+    f.className='fly';f.innerHTML=SVG_BAMBOO;
+    f.style.left=sx+'px';f.style.top=sy+'px';
+    document.body.appendChild(f);flyers.push(f);
+    setTimeout(()=>{f.style.transform=`translate(${tx-sx}px,${ty-sy}px) scale(.8)`;f.style.opacity='.15'},60+i*70);
+  }
+  setTimeout(()=>{
+    flyers.forEach(f=>f.remove());
+    gainEl.classList.add('show');
+    renderRank(to,true);                 /* 保持当前视口，行位移交给 FLIP */
+    const me2=list.querySelector('.rk2-row.me');
+    if(me2){
+      const c=me2.querySelector('.rk2-count');
+      if(c)tweenCount(c,from,to,700,sfxTick);
+      me2.classList.add('rise');
+      sfxRankUp(rankBefore-rankAfter);
+      /* 按实际名次变化滑动：升了就往上滚（露出更高名次），没升就不动 */
+      const y=meScrollTarget(list);
+      if(Math.abs(y-list.scrollTop)>2)list.scrollTo({top:y,behavior:'smooth'});
+    }
+    setTimeout(()=>{claimBusy=false},900);
+  },60+n*70+680);
+}
+let rankCtx='level';
+let rankRes=false;
+let lastClaim=null;
+let resultRw=[];                       /* 本局奖励 [kind, n]，kind: bamboo | panda | hint */
+function rewardIcon(k){return k==='bamboo'?SVG_BAMBOO:(k==='panda'?SVG_PANDA:SVG_BULB)}
+function rwHTML(list,cls){
+  return list.map(([k,n])=>`<div class="${cls}">${rewardIcon(k)}<b>+${n}</b></div>`).join('');
+}
+
+function showRank(ctx,claim,asResult){
+  if(ctx)rankCtx=ctx;
+  rankRes=!!asResult;
+  const sc=$('scrimRank');
+  $('toast').classList.remove('show');
+  $('scrimEat').classList.remove('show');
+  $('scrimLevels').classList.remove('show');
+  sc.classList.toggle('res',rankRes);
+  $('rkGain').classList.remove('show');
+  /* 必须先显示再渲染：榜单隐藏时所有 offsetHeight/offsetTop 都是 0，
+     「先把自己定位到当前名次」会算成 0，列表停在榜首而不是自己的位置 */
+  sc.classList.add('show');
+  /* 领奖台只在「名次真的变了」时弹一下：进榜时先清掉签名，避免刚打开就响 */
+  const pod=$('rkPodium');if(pod)pod._sig=null;
+  /* 每日挑战与教学关不产竹子 → 结果页只有奖励图标，没有榜 */
+  const noRank=rankRes&&(state.mode==='daily'||isTutorialLevel());
+  sc.classList.toggle('daily',noRank);
+  if(noRank){
+    $('rkTitle').textContent=state.mode==='daily'?'每日挑战':'教学关';
+    $('rkDaily').innerHTML=
+      `<div class="rk2-mascot">${SVG_EAT.replace('class="eat-svg"','class="eat-svg static"')}</div>`+
+      (resultRw.length?`<div class="big-rw">${rwHTML(resultRw,'')}</div>`:'<div class="none">今日奖励已领过</div>');
+    $('rkCta').textContent='继续';
+  }else{
+    if(claim&&claim.gain>0){
+      /* 第一步：先把自己定位到当前名次，再开始发奖 —— 玩家得先看到「我在这儿」 */
+      renderRank(claim.from);
+      setTimeout(()=>{
+        if(!sc.classList.contains('show'))return;
+        animateClaim(claim.gain,claim.from,claim.to);
+      },450);
+    }
+    else{worldTick(3+Math.floor(Math.random()*3));renderRank();}
+    $('rkCta').textContent=rankRes?'继续':'继续闯关';
+  }
+  clearInterval(rankTick);
+  /* 榜单只在两个时刻刷新：一局结束拿到名次变化时、玩家点进排行榜时。
+     停留在页面上不刷新 —— 对手的名次在眼皮底下乱跳只会让人分心，只有倒计时在走。 */
+  rankTick=setInterval(()=>{
+    if(!sc.classList.contains('show'))return;
+    $('rkTime').textContent=fmtHMS(toMidnightSec());
+  },1000);
+}
+
+/* ================= 通关结算 =================
+   结果页不写任何战绩文字 —— 用时、失误、连胜这些信息在游戏里已经讲过，
+   规则也早已内置在开局提示里。结果页只做一件事：把名次变化演给你看。 */
+function isTutorialLevel(){
+  return state.mode==='level'&&!!LEVELS[state.lvIndex]&&!!LEVELS[state.lvIndex].tutorial;
+}
+const EAT_MS=2600;
+const BITE_MS=[340,740,1140,1540];     /* 与 CSS eatSlide / e-seg 关键帧对齐：每咬一口的起点 */
+let eatTm=null,eatRwTm=null,eatSnd=[];
+function playEat(done){
+  const sc=$('scrimEat');
+  $('eatStage').innerHTML=SVG_EAT;
+  $('eatRw').innerHTML='';
+  sc.classList.add('show');
+  let fired=false;
+  const finish=()=>{
+    if(fired)return;fired=true;
+    clearTimeout(eatTm);clearTimeout(eatRwTm);
+    eatSnd.forEach(clearTimeout);eatSnd=[];
+    sc.classList.remove('show');
+    done&&done();
+  };
+  eatSnd=BITE_MS.map(ms=>setTimeout(sfxCrunch,ms));
+  eatSnd.push(setTimeout(sfxYum,1760));
+  eatRwTm=setTimeout(()=>{$('eatRw').innerHTML=rwHTML(resultRw,'')},1300);
+  setTimeout(()=>{const s=$('eatStage').querySelector('.eat-svg');if(s)s.classList.add('done')},1620);
+  eatTm=setTimeout(finish,EAT_MS);
+  /* 刻意不提供跳过：这一口一口的嘎吱声就是通关的奖励本身 */
+}
+function showWin(){
+  dismissCoach();
+  /* 开局提示立即消失（不留淡出尾巴，否则会从结算层后面透出来） */
+  const tb=$('tipbar');
+  tb.style.transition='none';tb.classList.remove('show');
+  requestAnimationFrame(()=>{tb.style.transition=''});
+  $('toast').classList.remove('show');
+  const daily=state.mode==='daily';
+  const m=state.mistakes,zero=m===0;
+  const rw=[];
+  let claim=null;
+
+  if(daily){
+    /* 每日挑战：不计竹子、不进今日榜、不影响连胜 —— 只发道具，每天一次
+       零失误 → 熊猫 +1、提示 +1；有任何失误 → 只给提示 +1 */
+    const {key}=dailyInfo();
+    const first=!save.daily[key];
+    if(first){
+      if(zero)rw.push(['panda',1]);
+      rw.push(['hint',1]);
+      rw.forEach(([k])=>{if(k==='panda')state.panda++;else state.hints++});
+    }
+    const prev=save.daily[key];
+    if(!prev||state.elapsed<prev.t)save.daily[key]={t:state.elapsed,perfect:zero&&state.usedItems===0,m,used:state.usedItems};
+  }else if(isTutorialLevel()){
+    /* 教学关（第 1~3 关）：不发竹子、不进榜，每关送 1 熊猫 + 1 提示 */
+    rw.push(['panda',1],['hint',1]);
+    state.panda++;state.hints++;
+    save.done[LEVELS[state.lvIndex].id]={s:3,t:state.elapsed};
+  }else{
+    /* 第 4 关起：竹子 + 连胜倍率 + 今日榜。连胜只有零失误才累加，有错就清零重算 */
+    save.streak=zero?((save.streak||0)+1):0;
+    const mult=zero?streakMult(save.streak):1;
+    const base=bambooBase(m);
+    const gain=base*mult;
+    const rs=rankState();
+    const from=rs.bamboo;
+    rs.bamboo=from+gain;
+    claim={from,to:rs.bamboo,gain};
+    rw.push(['bamboo',gain]);
+    const L=LEVELS[state.lvIndex];
+    const prev=save.done[L.id];
+    if(!prev||base>prev.s||(base===prev.s&&state.elapsed<prev.t))save.done[L.id]={s:base,t:state.elapsed};
+    if(zero&&state.usedItems===0)save.medals=(save.medals||0)+1;
+  }
+  lastClaim=claim;
+  resultRw=rw;
+  persist();
+  renderHUD();
+  playEat(()=>showRank(state.mode,claim,true));
+}
+function showLose(){
+  save.streak=0;                       /* 失败 → 连胜清零，下一轮从 x1 开始 */
+  persist();
+  sfxLose();
+  toast('心用完了 · 连胜已清零',true);
+  setTimeout(()=>{$('scrimSet').classList.add('show')},900);
+}
+
+/* ================= 新手引导（第 1~3 关） =================
+   第 1 关：规则 + 可操作教学 —— 真的去点格排除 / 再点擦掉 / 拖动排除一排 / 双击落一只熊猫
+   第 2 关：提示道具演示 —— 点灯泡看推理卡，再点「应用」看效果（不扣数量）
+   第 3 关：熊猫道具演示 —— 点一下直接落一只熊猫（不扣数量）
+   教学关不发竹子、不进今日榜，每关送 1 熊猫 + 1 提示。 */
+const TUTORIAL={
+ 1:[
+  {t:'规则 · 每行每列每色块一只',p:'每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。',sel:'#rules'},
+  {t:'操作 · 单击排除',p:'点一下<b>闪光的那格</b>，给它打上 ✕，表示这里不可能有熊猫。',act:'tap'},
+  {t:'操作 · 再点擦掉',p:'再点一下<b>同一格</b>，就能把 ✕ 擦掉。',act:'untap'},
+  {t:'操作 · 按住拖动',p:'按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。',act:'drag'},
+  {t:'操作 · 双击放熊猫',p:'看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。',act:'panda'},
+  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>，每关送你 '+SVG_PANDA+SVG_BULB+' 各 1 个。',sel:'.hud2'}
+ ],
+ 2:[
+  {t:'道具演示 · 提示',p:'卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。',sel:'#toolHint',demo:'hint'}
+ ],
+ 3:[
+  {t:'道具演示 · 熊猫',p:'现在<b>点一下下面的熊猫道具</b>：它会直接帮你落一只熊猫。<b>演示不消耗道具</b>，放心点。',sel:'#toolPanda',demo:'panda'}
+ ]
+};
+let coachSteps=null,coachIdx=0,coachTarget=null,coachAdvTimer=null;
+
+/* 当前操作步骤要高亮的格子 / 行 */
+function coachTargetFor(s){
+  if(!s||!s.act||!state.level)return null;
+  const n=state.n,sol=state.level.sol;
+  if(s.act==='tap'||s.act==='untap')return {r:0,c:(sol[0]+1)%n};   /* 第 0 行里不是熊猫的那格 */
+  if(s.act==='drag')return {row:0};                                 /* 第 0 行整行 */
+  if(s.act==='panda'){
+    /* 优先挑「独占一种颜色」的单格色块：一眼可推，最适合教学 */
+    const sz=new Array(n).fill(0),reg=state.level.region;
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++)sz[reg[r][c]]++;
+    for(let r=0;r<n;r++){
+      const c=sol[r];
+      if(sz[reg[r][c]]===1&&state.cells[r][c]&&state.cells[r][c].type!=='mark')return {r,c};
+    }
+    /* 否则挑一格还没被标 ✕ 的真解格，双击必定成功 */
+    for(let r=0;r<n;r++){
+      const c=sol[r];
+      if(state.cells[r][c]&&state.cells[r][c].type!=='mark')return {r,c};
+    }
+    return {r:0,c:sol[0]};
+  }
+  return null;
+}
+function coachRect(t){
+  if(!t)return null;
+  if(t.row!=null){
+    const a=cellEl(t.row,0),b=cellEl(t.row,state.n-1);
+    if(!a||!b)return null;
+    const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+    return {left:ra.left,top:ra.top,right:rb.right,bottom:ra.bottom,width:rb.right-ra.left,height:rb.bottom-ra.top};
+  }
+  const el=cellEl(t.r,t.c);
+  return el?el.getBoundingClientRect():null;
+}
+function applyCoachTargets(){
+  $board.querySelectorAll('.cell.coach-hit').forEach(el=>el.classList.remove('coach-hit'));
+  if(!coachSteps||!coachTarget)return;
+  if(coachTarget.row!=null){
+    for(let c=0;c<state.n;c++){const el=cellEl(coachTarget.row,c);if(el)el.classList.add('coach-hit')}
+  }else{
+    const el=cellEl(coachTarget.r,coachTarget.c);if(el)el.classList.add('coach-hit');
+  }
+}
+function positionCoachRing(){
+  const ring=$('coachRing');
+  if(!coachSteps||!coachTarget&&!coachSteps[coachIdx].sel){ring.style.display='none';return}
+  let r=null;
+  if(coachTarget)r=coachRect(coachTarget);
+  else{const el=document.querySelector(coachSteps[coachIdx].sel);if(el)r=el.getBoundingClientRect()}
+  if(!r){ring.style.display='none';return}
+  ring.style.display='block';
+  ring.style.left=(r.left-6)+'px';ring.style.top=(r.top-6)+'px';
+  ring.style.width=(r.width+12)+'px';ring.style.height=(r.height+12)+'px';
+}
+/* 卡片定位：底边永远停在道具栏上方；若仍压住目标，就翻到屏幕顶部 */
+function layoutCoach(){
+  const coach=$('coach'),card=coach.querySelector('.coach-card');
+  if(!coachSteps||!coach.classList.contains('show')||coach.classList.contains('hint-open'))return;
+  coach.classList.remove('top');
+  const tw=document.querySelector('.tools-wrap');
+  const tr=tw?tw.getBoundingClientRect():null;
+  const pad=tr?Math.max(12,window.innerHeight-tr.top+10):128;
+  coach.style.paddingBottom=pad+'px';
+  const cr=card.getBoundingClientRect();
+  let hit=coachTarget?coachRect(coachTarget):null;
+  if(!hit&&coachSteps[coachIdx].sel){
+    const el=document.querySelector(coachSteps[coachIdx].sel);
+    if(el)hit=el.getBoundingClientRect();
+  }
+  if(hit&&cr.left<hit.right&&cr.right>hit.left&&cr.top<hit.bottom&&cr.bottom>hit.top){
+    coach.classList.add('top');
+  }
+  positionCoachRing();
+}
+function renderCoach(){
+  const s=coachSteps[coachIdx];
+  const coach=$('coach');
+  $('coachTitle').textContent=s.t;
+  $('coachText').innerHTML=s.p;
+  $('coachDots').innerHTML=coachSteps.map((_,i)=>`<i class="${i===coachIdx?'on':''}"></i>`).join('');
+  $('coachNext').textContent=coachIdx===coachSteps.length-1?'开始游戏':'下一步';
+  const needsAct=!!s.act;
+  /* 演示步骤 & 操作步骤：遮罩不拦点击，玩家必须真的去点道具 / 点格子；点完自动进下一步 */
+  const pass=!!s.demo||needsAct;
+  coach.classList.remove('hint-open');
+  coach.classList.toggle('pass',pass);
+  coach.style.pointerEvents=pass?'none':'';
+  coach.querySelector('.coach-card').style.pointerEvents='auto';
+  $('coachNext').style.display=(s.demo||needsAct)?'none':'';
+  $('coachSkip').style.display=s.demo?'none':'';
+  coachTarget=coachTargetFor(s);
+  applyCoachTargets();
+  positionCoachRing();
+  requestAnimationFrame(()=>{layoutCoach();positionCoachRing()});
+}
+/* 玩家在棋盘上真的做出了对应操作 → 自动进入下一步 */
+function coachAction(type,a,b){
+  if(!coachSteps||state.hint||state.over||state.won)return;
+  const s=coachSteps[coachIdx];if(!s||!s.act||!coachTarget)return;
+  let ok=false;
+  if(s.act==='tap')ok=(type==='mark'&&a===coachTarget.r&&b===coachTarget.c);
+  else if(s.act==='untap')ok=(type==='unmark'&&a===coachTarget.r&&b===coachTarget.c);
+  else if(s.act==='drag')ok=(type==='drag'&&a>=3);
+  else if(s.act==='panda')ok=(type==='panda'&&a===coachTarget.r&&b===coachTarget.c);
+  if(!ok)return;
+  clearTimeout(coachAdvTimer);
+  const from=coachIdx;
+  coachAdvTimer=setTimeout(()=>{
+    if(coachSteps&&coachIdx===from)coachNext();
+  },360);
+}
+function demoDone(kind){
+  if(!coachSteps)return;
+  const s=coachSteps[coachIdx];
+  if(!s||s.demo!==kind)return;
+  setTimeout(()=>{if(coachSteps&&coachSteps[coachIdx]===s)coachNext()},900);
+}
+function startCoach(lvId){
+  const steps=TUTORIAL[lvId];
+  if(!steps||(save.tut&&save.tut[lvId]))return false;
+  coachSteps=steps;coachIdx=0;coachTarget=null;
+  stopTimer();
+  $('tipbar').classList.remove('show');
+  const coach=$('coach');
+  coach.classList.remove('hint-open','pass','top');
+  coach.style.paddingBottom='';
+  coach.classList.add('show');
+  renderCoach();
+  return true;
+}
+function endCoach(){
+  clearTimeout(coachAdvTimer);coachAdvTimer=null;
+  const coach=$('coach');
+  coach.classList.remove('show','hint-open','pass','top');
+  coach.style.paddingBottom='';
+  coach.style.pointerEvents='';
+  $('coachRing').style.display='none';
+  if(coachSteps){
+    save.tut=save.tut||{};save.tut[state.lvNo]=1;
+    coachSteps=null;coachTarget=null;
+    applyCoachTargets();
+    persist();
+  }
+  if(!state.over&&!state.won&&state.level)startTimer();
+}
+function coachNext(){
+  if(!coachSteps)return;
+  if(coachIdx<coachSteps.length-1){coachIdx++;renderCoach()}
+  else endCoach();
+}
+/* 过关 / 换关时强制收起引导（玩家可能没点「开始游戏」就直接通关了） */
+function dismissCoach(){
+  clearTimeout(coachAdvTimer);coachAdvTimer=null;
+  const coach=$('coach');
+  coach.classList.remove('show','hint-open','pass','top');
+  coach.style.paddingBottom='';
+  coach.style.pointerEvents='';
+  $('coachRing').style.display='none';
+  if(!coachSteps){coachTarget=null;return}
+  save.tut=save.tut||{};save.tut[state.lvNo]=1;
+  coachSteps=null;coachTarget=null;
+  applyCoachTargets();
+  persist();
+}
+
+/* ================= 首页 / 关卡列表 ================= */
+const DAILY_UNLOCK=10;
+function dailyUnlocked(){return Object.keys(save.done).length>=DAILY_UNLOCK}
+function unlockedUpTo(){
+  let i=0;
+  while(i<LEVELS.length-1&&save.done[LEVELS[i].id])i++;
+  return i;
+}
+function renderHome(){
+  $('hAva').innerHTML=meAva();
+  $('hMedalIco').innerHTML=SVG_BAMBOO;
+  $('hMedal').textContent=rankState().bamboo;
+  $('hRankIco').innerHTML=SVG_CLOCK;
+  const capIco=$('hRankCapIco');if(capIco)capIco.innerHTML=SVG_BAMBOO_S;
+  $('hRankTm').textContent=fmtHMS(toMidnightSec());
+  const L=LEVELS[save.lv]||LEVELS[0];
+  $('hTab').textContent=L.hard?('困难关 · 找 '+L.n+' 只熊猫'):(L.n+'×'+L.n+' 找 '+L.n+' 只熊猫');
+  $('hTab').classList.toggle('hard',!!L.hard);
+  $('hPlay').classList.toggle('hard',!!L.hard);
+  $('hPlay').textContent='第 '+L.id+' 关';
+  const {key}=dailyInfo();
+  const d=save.daily[key];
+  const unlocked=dailyUnlocked();
+  /* 没达成条件：按钮置灰 + 一把锁，不写任何「还差几关」的小字；点了才提醒 */
+  $('hDaily').classList.toggle('locked',!unlocked);
+  $('hDailyLockIco').innerHTML=unlocked?'':SVG_LOCK;
+  $('hRibbon').style.display=unlocked?'':'none';
+  $('hRibbon').textContent=d?'已完成':'今日可领';
+  renderThemeChips();
+}
+function renderLevels(){
+  const up=unlockedUpTo();
+  $('lvBody').innerHTML='<div class="lv-grid">'+LEVELS.map((L,i)=>{
+    const d=save.done[L.id];
+    const lock=i>up;
+    const cls=(lock?'lock':'')+(i===save.lv?' cur':'')+(d?' done':'')+(L.hard?' hard':'');
+    const stars=d?'★'.repeat(d.s)+'☆'.repeat(3-d.s):'';
+    return `<button class="lv-cell ${cls}" data-i="${i}">
+      <span>${L.id}</span><span class="sz">${L.n}×${L.n}${L.hard?' 困难':''}</span><span class="st">${stars}</span>
+    </button>`;
+  }).join('')+'</div>';
+  $('lvBody').querySelectorAll('.lv-cell').forEach(b=>{
+    b.onclick=()=>{
+      const i=+b.dataset.i;
+      if(b.classList.contains('lock')){toast('先通关前面的关卡',true);return}
+      $('scrimLevels').classList.remove('show');
+      startLevel('level',i);
+    };
+  });
+}
+function goHome(){
+  stopTimer();clearHint();clearInterval(rankTick);
+  ['scrimRank','scrimEat','scrimSet','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
+  renderHome();showScreen('scrHome');
+}
+function startDaily(){
+  if(!dailyUnlocked()){
+    toast('通关 '+DAILY_UNLOCK+' 关后开启每日挑战',true);
+    return;
+  }
+  if(save.daily[dailyInfo().key])toast('今日已完成，再玩一次不重复发奖');
+  startLevel('daily');
+}
+
+/* ================= 我的档案：改头像、改名字 ================= */
+let mePick=0;
+function renderMe(){
+  $('meGrid').innerHTML=ME_AVATARS.map((svg,i)=>
+    `<button class="me-cell ${i===mePick?'on':''}" data-i="${i}" aria-label="头像 ${i+1}">${svg}</button>`).join('');
+  $('meGrid').querySelectorAll('.me-cell').forEach(b=>{
+    b.onclick=()=>{mePick=+b.dataset.i;renderMe();sfxMark()};
+  });
+  $('mePrevAva').innerHTML=ME_AVATARS[mePick];
+  $('mePrevName').textContent=($('meName').value||'').trim()||'你';
+}
+function openMe(){
+  mePick=save.ava|0;
+  $('meName').value=save.name||'';
+  renderMe();
+  $('scrimMe').classList.add('show');
+}
+function saveMe(){
+  save.ava=mePick;
+  save.name=($('meName').value||'').trim().slice(0,8);
+  persist();
+  closeMe();
+  renderHome();
+  /* 榜单开着就立刻换脸换名 */
+  if($('scrimRank').classList.contains('show'))renderRank(undefined,true);
+  toast('档案已保存');
+  sfxPanda();
+}
+/* 从游戏内设置进来的，关掉档案后要把计时器接回去 */
+function closeMe(){
+  $('scrimMe').classList.remove('show');
+  if(state.level&&!state.over&&!state.won&&$('scrGame').classList.contains('on'))startTimer();
+}
+
+/* ================= 事件 ================= */
+$('progIco').innerHTML=SVG_PANDA;
+$('ldPanda').innerHTML=SVG_PANDA;
+$('icoPanda').innerHTML=SVG_PANDA;
+$('icoHint').innerHTML=SVG_BULB;
+$('rkTimeIco').innerHTML=SVG_CLOCK;
+$('toolPanda').onclick=usePanda;
+$('toolHint').onclick=useHint;
+$('hintApply').onclick=applyHint;
+$('btnSet').onclick=()=>{stopTimer();$('scrimSet').classList.add('show')};
+$('btnBack').onclick=()=>{stopTimer();$('scrimSet').classList.add('show')};
+$('actClose').onclick=()=>{$('scrimSet').classList.remove('show');if(state.level&&!state.over&&!state.won)startTimer()};
+$('actReset').onclick=()=>{$('scrimSet').classList.remove('show');resetLevel()};
+$('actNew').onclick=goHome;
+/* 「选择关卡」暂时从设置里撤下（入口和关卡列表都保留在代码里，随时可恢复）：
+   绑定写成可选中，避免元素不在时报错 */
+if($('actLevels'))$('actLevels').onclick=()=>{
+  $('scrimSet').classList.remove('show');
+  renderLevels();$('scrimLevels').classList.add('show');
+};
+
+/* 引导 */
+$('coachNext').onclick=coachNext;
+$('coachSkip').onclick=endCoach;
+$('coach').addEventListener('click',e=>{if(e.target===$('coach'))coachNext()});
+
+/* 首页 */
+$('hPlay').onclick=()=>startLevel('level',save.lv);
+$('hDaily').onclick=startDaily;
+$('hRank').onclick=()=>showRank('level');
+$('hSet').onclick=()=>$('scrimSet').classList.add('show');
+$('hAva').onclick=openMe;
+$('actMe').onclick=()=>{$('scrimSet').classList.remove('show');openMe()};
+$('meName').oninput=()=>{$('mePrevName').textContent=($('meName').value||'').trim()||'你'};
+$('meCancel').onclick=closeMe;
+$('meSave').onclick=saveMe;
+$('lvClose').onclick=()=>{
+  $('scrimLevels').classList.remove('show');
+  /* 从游戏内设置进来的：关掉列表后要把计时器接回去 */
+  if(state.level&&!state.over&&!state.won&&$('scrGame').classList.contains('on'))startTimer();
+};
+
+/* 排行榜 / 结算 */
+$('rkBack').onclick=()=>{
+  clearInterval(rankTick);
+  $('scrimRank').classList.remove('show');
+  if(!$('scrGame').classList.contains('on'))renderHome();
+};
+$('rkInfo').onclick=()=>toast('按今日获得的 '+SVG_BAMBOO_S+' 数量排名 · 每天 0 点重新开榜');
+$('rkCta').onclick=()=>{
+  clearInterval(rankTick);
+  $('scrimRank').classList.remove('show');
+  if(!rankRes){ if(rankCtx==='daily'&&dailyUnlocked())startDaily();else goHome(); return }
+  /* 结算页的「继续」：每日挑战回首页，关卡直接进下一关 */
+  if(state.mode==='daily'){goHome();return}
+  if(state.lvIndex+1<LEVELS.length)startLevel('level',state.lvIndex+1);
+  else{toast('全部通关啦，去挑战每日挑战吧');goHome()}
+};
+
+[['swSound','sound'],['swVib','vib'],['swHint','hintOn']].forEach(([id,key])=>{
+  $(id).onclick=()=>{
+    state[key]=!state[key];$(id).classList.toggle('on',state[key]);
+  };
+});
+
+/* ================= 启动 ================= */
+loadSave();
+applyTheme(save.theme||'bamboo',true);
+renderRules();
+renderHome();
+showScreen('scrHome');
+</script>
+</body>
+</html>
