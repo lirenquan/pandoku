@@ -552,10 +552,11 @@
   .pd2 .pd-rank{background:#7C8BD9}
   .pd3 .pd-rank{background:#E0704A}
   .pd-name{
-    font-size:14px;font-weight:900;color:#fff;padding:0 4px;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:12px;font-weight:900;color:#fff;padding:0;
+    display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;
     text-shadow:0 1px 2px rgba(0,0,0,.18);
   }
+  .pd-name-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pd-coin{
     display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.78);
     border-radius:99px;padding:2px 10px;margin-top:4px;font-size:13px;font-weight:900;color:#7A4A05;
@@ -590,9 +591,17 @@
   }
   .rk2-av svg{width:38px;height:38px}
   .rk2-nm{
-    flex:1;min-width:0;font-size:16px;font-weight:900;color:#C2452F;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    flex:1;min-width:0;font-size:15px;font-weight:900;color:#C2452F;
+    display:flex;align-items:center;gap:2px;
   }
+  .rk2-nm-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 榜单里「自己」的身份标记：中文（你）/ 英文 (You) */
+  .me-tag{
+    flex-shrink:0;display:inline-block;font-size:10px;font-weight:900;line-height:1.5;
+    color:#1B6630;background:rgba(255,255,255,.78);border-radius:99px;padding:0 3px;
+    letter-spacing:0;text-shadow:none;
+  }
+  .pd-name .me-tag{font-size:9px;background:rgba(255,255,255,.9);padding:0 2px}
   .rk2-row:not(.r1):not(.r2):not(.r3) .rk2-nm{color:var(--ink)}
   .rk2-coin{display:flex;align-items:center;gap:5px;font-size:16px;font-weight:900;color:var(--ink);flex-shrink:0}
   .rk2-coin svg{width:20px;height:20px}
@@ -744,7 +753,17 @@
 
   /* ---- 今日榜：名次变化、目标条、图标化标题 ---- */
   .rk2-ribbon svg{width:24px;height:24px;vertical-align:-5px;margin:0 1px}
-  .rk2-delta{display:inline-block;font-size:11px;font-weight:900;margin-left:6px;padding:1px 6px;border-radius:99px;vertical-align:2px}
+  .rk2-delta{display:inline-block;font-size:10px;font-weight:900;margin-left:0;padding:1px 3px;border-radius:99px;vertical-align:2px;flex-shrink:0}
+  /* 窄屏（≤380px）收紧榜单列宽，保证默认 9 位昵称 +（你）/(You) 标记不被截断 */
+  @media (max-width:380px){
+    .rk2{padding-left:10px;padding-right:10px}
+    .rk2-row{gap:6px;padding:8px 8px}
+    .rk2-rk{width:26px}
+    .rk2-rk.b1,.rk2-rk.b2,.rk2-rk.b3{width:30px;height:30px}
+    .rk2-av{width:40px;height:40px}
+    .rk2-av svg{width:33px;height:33px}
+    .pd-body{padding:18px 0 8px}
+  }
   .rk2-delta.up{background:#E3F7E8;color:#1F8A3D}
   .rk2-delta.down{background:#FDE8E8;color:#C93A3A}
   .rk-goal{
@@ -1148,7 +1167,7 @@
     </div>
     <div class="opt" style="display:block">
       <span style="display:block;margin-bottom:8px">名字</span>
-      <input class="me-input" id="meName" maxlength="8" placeholder="Panda" autocomplete="off">
+      <input class="me-input" id="meName" maxlength="9" placeholder="Panda" autocomplete="off">
     </div>
     <div class="acts">
       <button class="btn line" id="meCancel">取消</button>
@@ -1538,19 +1557,46 @@ function dailyPuzzle(){
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
 const save={lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ver:3};
-/* 新用户默认档案：英文名 Panda + 3 位随机字母数字（如 Panda7K3），头像默认 0 号胖达 */
+/* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
+   生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function genGuestName(){
-  let tail='';
+const GUEST_USED_KEY='pandoku_used_names_v1';
+function guestUsedNames(){
   try{
-    const buf=new Uint32Array(3);
-    if(globalThis.crypto&&typeof crypto.getRandomValues==='function')crypto.getRandomValues(buf);
-    else for(let i=0;i<3;i++)buf[i]=Math.floor(Math.random()*4294967296);
-    for(let i=0;i<3;i++)tail+=GUEST_CHARS[buf[i]%GUEST_CHARS.length];
-  }catch(e){
-    for(let i=0;i<3;i++)tail+=GUEST_CHARS[Math.floor(Math.random()*GUEST_CHARS.length)];
+    const a=JSON.parse(localStorage.getItem(GUEST_USED_KEY)||'[]');
+    return Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
+  }catch(e){return []}
+}
+function rememberGuestName(name){
+  if(!name)return;
+  try{
+    let a=guestUsedNames().filter(x=>x!==name);
+    a.push(name);
+    if(a.length>300)a=a.slice(-300);
+    localStorage.setItem(GUEST_USED_KEY,JSON.stringify(a));
+  }catch(e){}
+}
+function genGuestName(){
+  const taken=new Set();
+  try{if(typeof BOT_NAMES!=='undefined')for(const n of BOT_NAMES)taken.add(n)}catch(e){}
+  for(const n of guestUsedNames())taken.add(n);
+  if(typeof save==='object'&&save&&typeof save.name==='string'&&save.name.trim())taken.add(save.name.trim());
+  let cand='';
+  for(let attempt=0;attempt<30;attempt++){
+    let tail='';
+    try{
+      const buf=new Uint32Array(4);
+      if(globalThis.crypto&&typeof crypto.getRandomValues==='function')crypto.getRandomValues(buf);
+      else for(let i=0;i<4;i++)buf[i]=Math.floor(Math.random()*4294967296);
+      for(let i=0;i<4;i++)tail+=GUEST_CHARS[buf[i]%GUEST_CHARS.length];
+    }catch(e){
+      for(let i=0;i<4;i++)tail+=GUEST_CHARS[Math.floor(Math.random()*GUEST_CHARS.length)];
+    }
+    cand='Panda'+tail;
+    if(!taken.has(cand))break;
   }
-  return 'Panda'+tail;
+  rememberGuestName(cand);
+  return cand;
 }
 /* 云托管环境优先用 OpenDesignGameSDK.storage；本地预览仍走同步 localStorage。 */
 function sdkStorage(){try{return globalThis.OpenDesignGameSDK?.storage||null}catch(e){return null}}
@@ -3410,7 +3456,9 @@ const AVA_ME=AVA[0];
 /* 玩家可选头像：4 只不同表情的胖达 + 4 只排行榜里的小动物 */
 const ME_AVATARS=[...AVA,petAva(1),petAva(2),petAva(3),petAva(34)];
 function meAva(){const i=save.ava|0;return ME_AVATARS[i]||ME_AVATARS[0]}
-function meName(){const n=(save.name||'').trim();return n||genGuestName()}
+function meName(){const n=(save.name||'').trim();if(n)return n;save.name=genGuestName();return save.name}
+/* 榜单里自己那一行永远带身份标记：中文名显示（你），英文名显示 (You)，与昵称内容无关 */
+function selfTag(name){return /[\u3400-\u9fff]/.test(name||'')?'（你）':'(You)'}
 const BAMBOO_TIERS=[1,2,4,8,10];
 /* 无错 3 根、错 1 次 2 根、错 2 次 1 根 */
 function bambooBase(m){return m<=0?3:(m===1?2:(m===2?1:0))}
@@ -3494,7 +3542,7 @@ function rankRowHTML(d,rank,delta){
   return `<div class="rk2-row ${rank<=3?'r'+rank:''} ${d.me?'me':''}" data-n="${d.id}">
     <div class="rk2-rk ${rank<=3?'b'+rank:''}">${rank}</div>
     <div class="rk2-av">${d.me?meAva():petAva(d.ava)}</div>
-    <div class="rk2-nm">${d.n}${arrow}</div>
+    <div class="rk2-nm"><span class="rk2-nm-t">${d.n}</span>${d.me?`<span class="me-tag">${selfTag(d.n)}</span>`:''}${arrow}</div>
     <div class="rk2-coin">${SVG_BAMBOO_S}<span class="rk2-count">${d.b}</span></div>
   </div>`;
 }
@@ -3560,7 +3608,7 @@ function renderRank(meScore,keepScroll){
       <div class="pd-ava">${d.me?meAva():petAva(d.ava)}</div>
       <div class="pd-body">
         <div class="pd-rank">${rank}</div>
-        <div class="pd-name">${d.n}</div>
+        <div class="pd-name"><span class="pd-name-t">${d.n}</span>${d.me?`<span class="me-tag">${selfTag(d.n)}</span>`:''}</div>
         <div class="pd-coin">${SVG_BAMBOO_S}<span>${d.b}</span></div>
       </div>
     </div>`:'').join('');
@@ -4065,8 +4113,9 @@ function openMe(){
 }
 function saveMe(){
   save.ava=mePick;
-  const nm=($('meName').value||'').trim().slice(0,8);
+  const nm=($('meName').value||'').trim().slice(0,9);
   save.name=nm||genGuestName();          /* 留空则重新分配一个默认英文名，不会变成无名氏 */
+  if(nm)rememberGuestName(nm);
   persist();
   closeMe();
   renderHome();
