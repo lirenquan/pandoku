@@ -343,6 +343,10 @@
   .sheet .acts .btn{flex:1;padding:11px;font-size:14px;box-shadow:none}
   .btn.dark{background:var(--ink);color:#fff}
   .btn.line{background:#EFE6DB;color:var(--ink)}
+  .cloud-sub{display:block;font-size:11px;font-weight:600;color:var(--ink-2);margin-top:3px;max-width:190px;line-height:1.35}
+  .cloud-acts{display:flex;gap:6px;align-items:center;flex-shrink:0}
+  .cloud-acts .btn{padding:7px 12px;font-size:13px;box-shadow:none;white-space:nowrap}
+  .cloud-acts .btn:disabled{opacity:.55}
 
   /* ================= 我的档案 ================= */
   #scrimMe .sheet{max-width:380px}
@@ -1111,6 +1115,13 @@
     <div class="opt"><span>音效</span><button class="sw on" id="swSound"></button></div>
     <div class="opt"><span>震动</span><button class="sw on" id="swVib"></button></div>
     <div class="opt"><span>高亮提示</span><button class="sw on" id="swHint"></button></div>
+    <div class="opt" id="cloudRow">
+      <span>云同步<small class="cloud-sub" id="cloudSub">仅保存在本机</small></span>
+      <span class="cloud-acts">
+        <button class="btn line" id="actCloud">登录同步</button>
+        <button class="btn line" id="actCloudOut" style="display:none">退出</button>
+      </span>
+    </div>
     <div class="opt"><span>隐私与条款</span><button class="btn line" id="actPriv" style="padding:7px 18px;font-size:14px;box-shadow:none">查看</button></div>
     <div class="opt"><span>档案</span><button class="btn line" id="actMe" style="padding:7px 18px;font-size:14px;box-shadow:none">头像与名字</button></div>
     <div class="acts">
@@ -1152,14 +1163,15 @@
     <h3>隐私与条款</h3>
     <div class="priv">
       <p>《胖达趣味数独》是一款单机休闲游戏。我们尽量少收集数据，说明如下：</p>
-      <h4>本机保存的内容</h4>
-      <p>关卡进度、道具数量、昵称与头像选择、广告频次记录只保存在你当前设备的浏览器本地存储（localStorage）中，不会上传到我们的服务器；清除浏览器数据或更换设备后会丢失。</p>
+      <h4>本机保存与云同步</h4>
+      <p>未登录时，关卡进度、道具数量、昵称与头像选择、广告频次记录只保存在你当前设备的浏览器本地存储（localStorage）中，不会上传到我们的服务器；清除浏览器数据或更换设备后会丢失。</p>
+      <p>当你主动点击「登录同步」并使用 WorkBuddy 账号登录后，上述游戏存档会保存到 WorkBuddy 云服务数据库，按账号隔离、仅你本人可读写，用于在不同设备间恢复进度。退出登录后云端副本保留，本机进度也继续保留；你可以随时在设置中退出云同步。云同步仅在 WorkBuddy 发布的主链接域名下可用。</p>
       <h4>广告服务</h4>
       <p>接入平台广告（微信/抖音小游戏流量主或海外 H5 广告平台）后，广告服务方会按其隐私政策收集设备信息、广告展示与点击数据，用于广告投放、频控与反作弊。当前 H5 独立版尚未接入广告 SDK，不加载任何第三方广告，也不收集数据（道具用尽时仅显示置灰的广告标识）。</p>
       <h4>权限与未成年人</h4>
       <p>游戏不申请通讯录、位置、相册等权限；未成年人请在监护人指导下使用。</p>
       <h4>English</h4>
-      <p class="en">Pandoku is an offline single-player puzzle. Progress, items and profile stay in your browser's localStorage and are never uploaded. When platform ads are enabled, the ad provider may collect device and ad-interaction data under its own privacy policy. The demo ad in this standalone build loads no third-party content and collects no data. This standalone build has no ad SDK integrated yet; with no props left it only shows a greyed-out ad mark.</p>
+      <p class="en">Without signing in, progress, items and profile stay in your browser's localStorage and are never uploaded. If you choose "Sign in to sync" with your WorkBuddy account, the same save data is stored in WorkBuddy Cloud (isolated per account, readable only by you) so you can resume on another device. Signing out keeps both the cloud copy and the local copy. Cloud sync is available only on the WorkBuddy-hosted link. When platform ads are enabled, the ad provider may collect device and ad-interaction data under its own privacy policy. This standalone build has no ad SDK integrated yet; with no props left it only shows a greyed-out ad mark.</p>
     </div>
     <div class="acts"><button class="btn gold" id="privClose" style="flex:1">我知道了</button></div>
   </div>
@@ -1594,15 +1606,279 @@ function loadSave(){
   state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
   if(dirty)persist();
 }
-function persist(){
+function persist(skipCloud){
   /* save.lv = 「最远可玩关卡」= 第一个还没通关的关卡；
      不能用 state.lvIndex 覆盖，否则重玩旧关会把首页入口拉回去 */
   save.panda=state.panda;save.hints=state.hints;
   save.lv=unlockedUpTo();
+  if(!skipCloud)save.updatedAt=Date.now();
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}
   const st=sdkStorage();
   if(st&&typeof st.setJson==='function'){try{st.setJson(SAVE_KEY,save)}catch(e){}}
+  if(!skipCloud)scheduleCloudPush();
 }
+
+/* ================= 云同步（WorkBuddy Cloud Service） =================
+   - 登录方式：WorkBuddy 账号网页 OAuth，回调回到站点根路径并保留 sharecode 等业务参数。
+   - 数据表：public.pandoku_saves，每人一行（owner_id 主键 + 默认 auth.uid()，RLS 仅本人可读写）。
+   - 未登录或镜像域名（GitHub Pages）：照常用本机 localStorage；登录后比较云端与本机进度，
+     更靠前的一份胜出，之后每次存档变更自动防抖上传。 */
+const CLOUD_PUBLIC_CONFIG = Object.freeze({
+  endpoint: 'https://pandoku.app.workbuddy.host',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+  publishableKey: 'wbpk_K12awYhdDtWjarPxtdVube_65Cx78myl5iCrsbJOe5595mbh0YEDUQ7'
+});
+const CLOUD_TABLE = 'pandoku_saves';
+const CLOUD_SDK_URL = 'https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js';
+let cloudClient = null;
+let cloudSdkPromise = null;
+let cloudSession = null;
+let cloudBusy = false;
+let cloudPushTimer = 0;
+let cloudDirty = false;
+let cloudSyncedAt = 0;
+let cloudLastError = '';
+function cloudOrigin(){
+  try{return new URL(CLOUD_PUBLIC_CONFIG.endpoint).origin}catch(e){return ''}
+}
+function cloudSupported(){
+  return location.origin === cloudOrigin();
+}
+function loadCloudSdk(){
+  if(cloudSdkPromise)return cloudSdkPromise;
+  cloudSdkPromise = new Promise((resolve, reject) => {
+    if(globalThis.WorkBuddyCloud && typeof globalThis.WorkBuddyCloud.createWorkBuddyCloud === 'function'){
+      resolve(globalThis.WorkBuddyCloud); return;
+    }
+    const s = document.createElement('script');
+    s.src = CLOUD_SDK_URL;
+    s.async = true;
+    s.onload = () => {
+      if(globalThis.WorkBuddyCloud && typeof globalThis.WorkBuddyCloud.createWorkBuddyCloud === 'function')resolve(globalThis.WorkBuddyCloud);
+      else reject(new Error('云服务组件未正确加载'));
+    };
+    s.onerror = () => reject(new Error('云服务组件加载失败，请检查网络'));
+    document.head.appendChild(s);
+  }).catch(e => { cloudSdkPromise = null; throw e; });
+  return cloudSdkPromise;
+}
+async function getCloud(){
+  if(cloudClient)return cloudClient;
+  if(!cloudSupported())throw new Error('云同步仅支持 WorkBuddy 发布链接');
+  const W = await loadCloudSdk();
+  cloudClient = W.createWorkBuddyCloud({
+    endpoint: CLOUD_PUBLIC_CONFIG.endpoint,
+    oauthRelayBaseUrl: CLOUD_PUBLIC_CONFIG.oauthRelayBaseUrl,
+    publishableKey: CLOUD_PUBLIC_CONFIG.publishableKey
+  });
+  return cloudClient;
+}
+/* 合并规则：先比关卡进度，再比通关数/奖牌，再比最近更新时间，最后比道具总数 */
+function saveProgressScore(s){
+  if(!s || typeof s !== 'object')return [-1,-1,-1,-1,-1];
+  const done = s.done && typeof s.done === 'object' ? Object.keys(s.done).length : 0;
+  return [
+    Number(s.lv)||0,
+    done,
+    Number(s.medals)||0,
+    Number(s.updatedAt)||0,
+    (Number(s.panda)||0) + (Number(s.hints)||0)
+  ];
+}
+function remoteSaveWins(remote, local){
+  const a = saveProgressScore(remote), b = saveProgressScore(local);
+  for(let i=0;i<a.length;i++){ if(a[i]!==b[i])return a[i] > b[i]; }
+  return false;
+}
+function adoptCloudSave(remote){
+  const fresh = {lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ava:0,name:'',ver:3,updatedAt:0};
+  for(const k of Object.keys(save))delete save[k];
+  Object.assign(save, fresh, remote);
+  adoptSave(save);
+  if(typeof save.lv!=='number'||save.lv<0)save.lv=0;
+  if(save.lv>=LEVELS.length)save.lv=LEVELS.length-1;
+  if(!save.done||typeof save.done!=='object')save.done={};
+  if(!save.daily||typeof save.daily!=='object')save.daily={};
+  if(!save.tut||typeof save.tut!=='object')save.tut={};
+  if(typeof save.medals!=='number'||save.medals<0)save.medals=0;
+  if(typeof save.streak!=='number'||save.streak<0)save.streak=0;
+  if(!save.rank||typeof save.rank!=='object')save.rank=null;
+  if(typeof save.ava!=='number'||save.ava<0||save.ava>=8)save.ava=0;
+  if(typeof save.name!=='string'||!save.name.trim())save.name=genGuestName();
+  state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
+  try{applyTheme(save.theme||'bamboo',true)}catch(e){}
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}
+  try{renderHome()}catch(e){}
+  try{renderHUD()}catch(e){}
+}
+async function pushCloudSave(cloud, session){
+  const row = {
+    owner_name: (session && session.user && session.user.name) || null,
+    save: save,
+    client_updated_at: Date.now(),
+    updated_at: new Date().toISOString()
+  };
+  const { data, error } = await cloud.database.from(CLOUD_TABLE).upsert(row, { onConflict: 'owner_id' }).select('owner_id, updated_at');
+  if(error)throw error;
+  if(!Array.isArray(data) || !data.length)throw new Error('云端未确认写入，请重新登录');
+}
+async function syncSaveWithCloud(){
+  if(!cloudSession)return;
+  cloudBusy = true; cloudDirty = false; updateCloudUI('syncing');
+  try{
+    const cloud = await getCloud();
+    const { data, error } = await cloud.database.from(CLOUD_TABLE).select('save, client_updated_at, updated_at').maybeSingle();
+    if(error)throw error;
+    let msg = '';
+    if(data && data.save && typeof data.save === 'object'){
+      if(remoteSaveWins(data.save, save)){
+        adoptCloudSave(data.save);
+        msg = '已从云端恢复进度';
+      }else{
+        await pushCloudSave(cloud, cloudSession);
+        msg = '本机进度已同步到云端';
+      }
+    }else{
+      await pushCloudSave(cloud, cloudSession);
+      msg = '进度已备份到云端';
+    }
+    cloudSyncedAt = Date.now(); cloudLastError = '';
+    if(msg)toast(msg);
+  }catch(e){
+    cloudLastError = (e && e.message) ? e.message : '同步失败';
+    toast('云同步失败：' + cloudLastError, true);
+  }finally{
+    cloudBusy = false; updateCloudUI();
+    if(cloudDirty && cloudSession){ cloudDirty = false; scheduleCloudPush(1200); }
+  }
+}
+async function cloudPushNow(){
+  if(!cloudSession)return false;
+  if(cloudBusy){ cloudDirty = true; return false; }
+  cloudBusy = true; cloudDirty = false; updateCloudUI('syncing');
+  try{
+    const cloud = await getCloud();
+    await pushCloudSave(cloud, cloudSession);
+    cloudSyncedAt = Date.now(); cloudLastError = '';
+    return true;
+  }catch(e){
+    cloudLastError = (e && e.message) ? e.message : '同步失败';
+    return false;
+  }finally{
+    cloudBusy = false; updateCloudUI();
+    if(cloudDirty && cloudSession){ cloudDirty = false; scheduleCloudPush(1200); }
+  }
+}
+function scheduleCloudPush(delay){
+  if(!cloudSession)return;
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(()=>{ cloudPushTimer = 0; cloudPushNow(); }, delay || 900);
+}
+function fmtCloudTime(ts){
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function updateCloudUI(mode){
+  const sub = $('cloudSub'), btn = $('actCloud'), out = $('actCloudOut');
+  if(!sub || !btn)return;
+  if(!cloudSupported()){
+    sub.textContent = '仅支持主链接域名';
+    btn.textContent = '当前不可用'; btn.disabled = true;
+    if(out)out.style.display = 'none';
+    return;
+  }
+  btn.disabled = !!cloudBusy;
+  if(cloudSession){
+    const u = cloudSession.user || {};
+    const who = (typeof u.name === 'string' && u.name.trim()) ? u.name.trim() : 'WorkBuddy 用户';
+    if(cloudBusy || mode === 'syncing')sub.textContent = '正在与云端同步…';
+    else if(cloudLastError)sub.textContent = '同步失败：' + String(cloudLastError).slice(0,22);
+    else if(cloudSyncedAt)sub.textContent = '已登录 ' + who + ' · 已同步 ' + fmtCloudTime(cloudSyncedAt);
+    else sub.textContent = '已登录 ' + who + ' · 自动同步';
+    btn.textContent = cloudBusy ? '同步中…' : (cloudLastError ? '重试同步' : '立即同步');
+    if(out)out.style.display = '';
+  }else{
+    sub.textContent = cloudLastError ? ('登录失败：' + String(cloudLastError).slice(0,22)) : '仅保存在本机 · 登录后可跨设备同步';
+    btn.textContent = cloudBusy ? '处理中…' : (cloudLastError ? '重新登录' : '登录同步');
+    if(out)out.style.display = 'none';
+  }
+}
+async function startCloudLogin(){
+  if(cloudBusy)return;
+  if(!cloudSupported()){toast('请使用 WorkBuddy 发布链接打开游戏后再登录同步',true);return}
+  cloudBusy = true; cloudLastError = ''; updateCloudUI('syncing');
+  try{
+    const cloud = await getCloud();
+    const back = new URL(location.href);
+    back.pathname = '/';
+    for(const k of ['code','state','provider'])back.searchParams.delete(k);
+    const { data, error } = await cloud.auth.signInWithOAuth({ provider: 'workbuddy', redirectTo: back.toString() });
+    if(error)throw error;
+    if(!data || !data.url)throw new Error('未获取到登录地址');
+    location.assign(data.url);
+  }catch(e){
+    cloudBusy = false;
+    cloudLastError = (e && e.message) ? e.message : '登录发起失败';
+    updateCloudUI('error');
+    toast('云同步登录失败：' + cloudLastError, true);
+  }
+}
+async function cloudSignOut(){
+  if(cloudBusy)return;
+  cloudBusy = true; updateCloudUI('syncing');
+  try{ const cloud = await getCloud(); await cloud.auth.signOut(); }catch(e){}
+  cloudSession = null; cloudSyncedAt = 0; cloudLastError = ''; cloudBusy = false;
+  clearTimeout(cloudPushTimer); cloudPushTimer = 0;
+  updateCloudUI();
+  toast('已退出云同步，本机进度保留');
+}
+async function initCloud(){
+  updateCloudUI();
+  if(!cloudSupported())return;
+  try{
+    const cloud = await getCloud();
+    if(typeof cloud.auth.onAuthStateChange === 'function'){
+      cloud.auth.onAuthStateChange((event, session) => {
+        if(event === 'SIGNED_OUT'){ cloudSession = null; updateCloudUI(); }
+      });
+    }
+    const url = new URL(location.href);
+    const hasCallback = url.searchParams.has('code') || url.searchParams.has('error');
+    if(hasCallback){
+      const provider = url.searchParams.get('provider');
+      if(provider !== 'workbuddy')throw new Error('登录回调缺少有效登录方式，请重新登录');
+      if(typeof cloud.auth.handleWorkBuddyCallback !== 'function')throw new Error('当前云服务组件不支持该登录方式');
+      const { data: session, error } = await cloud.auth.handleWorkBuddyCallback();
+      if(error)throw error;
+      if(session){
+        for(const k of ['code','state','provider'])url.searchParams.delete(k);
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        cloudSession = session;
+        toast('登录成功，正在同步进度…');
+      }
+    }
+    if(!cloudSession){
+      const { data: session, error } = await cloud.auth.getSession();
+      if(error)throw error;
+      if(session)cloudSession = session;
+    }
+    if(cloudSession)await syncSaveWithCloud();
+  }catch(e){
+    cloudLastError = (e && e.message) ? e.message : '云服务连接失败';
+    cloudSession = null;
+    try{
+      const u = new URL(location.href);
+      if(u.searchParams.has('code') || u.searchParams.has('state') || u.searchParams.has('provider')){
+        for(const k of ['code','state','provider'])u.searchParams.delete(k);
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    }catch(_){}
+    updateCloudUI('error');
+  }
+}
+window.addEventListener('pagehide',()=>{
+  if(cloudPushTimer){ clearTimeout(cloudPushTimer); cloudPushTimer = 0; cloudPushNow(); }
+});
 
 /* ================= 区域配色：每块领地独占一色 =================
    色板 12 色；n ≤ 12 时每块领地都拿到不同颜色（相邻必然不同色）。
@@ -3248,7 +3524,7 @@ function worldTick(count){
     const id=pool[Math.floor(Math.random()*pool.length)];
     rs.live[id]=(rs.live[id]||0)+1+Math.floor(Math.random()*3);
   }
-  persist();
+  persist(true);   /* 榜单表演数据只存本机，不触发云同步 */
 }
 /* 「你」该停在哪个 scrollTop：自己就在前三时直接看榜首（领奖台已经把人露出来了） */
 function meScrollTarget(list){
@@ -3812,8 +4088,8 @@ $('rkTimeIco').innerHTML=SVG_CLOCK;
 $('toolPanda').onclick=usePanda;
 $('toolHint').onclick=useHint;
 $('hintApply').onclick=applyHint;
-$('btnSet').onclick=()=>{stopTimer();$('scrimSet').classList.add('show')};
-$('btnBack').onclick=()=>{stopTimer();$('scrimSet').classList.add('show')};
+$('btnSet').onclick=()=>{stopTimer();updateCloudUI();$('scrimSet').classList.add('show')};
+$('btnBack').onclick=()=>{stopTimer();updateCloudUI();$('scrimSet').classList.add('show')};
 $('actClose').onclick=()=>{$('scrimSet').classList.remove('show');if(state.level&&!state.over&&!state.won)startTimer()};
 $('actReset').onclick=()=>{$('scrimSet').classList.remove('show');resetLevel()};
 $('actNew').onclick=goHome;
@@ -3833,9 +4109,15 @@ $('coach').addEventListener('click',e=>{if(e.target===$('coach'))coachNext()});
 $('hPlay').onclick=()=>startLevel('level',save.lv);
 $('hDaily').onclick=startDaily;
 $('hRank').onclick=()=>showRank('level');
-$('hSet').onclick=()=>$('scrimSet').classList.add('show');
+$('hSet').onclick=()=>{$('scrimSet').classList.add('show');updateCloudUI()};
 $('hAva').onclick=openMe;
 $('actMe').onclick=()=>{$('scrimSet').classList.remove('show');openMe()};
+$('actCloud').onclick=()=>{
+  if(cloudBusy)return;
+  if(cloudSession){ clearTimeout(cloudPushTimer); cloudPushTimer=0; syncSaveWithCloud(); }
+  else startCloudLogin();
+};
+if($('actCloudOut'))$('actCloudOut').onclick=cloudSignOut;
 $('meName').oninput=()=>{$('mePrevName').textContent=($('meName').value||'').trim()||'Panda'};
 $('meCancel').onclick=closeMe;
 $('meSave').onclick=saveMe;
@@ -3888,6 +4170,7 @@ applyTheme(save.theme||'bamboo',true);
 renderRules();
 renderHome();
 showScreen('scrHome');
+initCloud();
 </script>
 </body>
 </html>
