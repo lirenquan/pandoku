@@ -176,8 +176,18 @@
     border-radius:9px;background:var(--red);color:#fff;font-size:10px;font-weight:800;
     display:grid;place-items:center;box-shadow:0 2px 6px rgba(229,72,77,.4);
   }
-  .tool.empty .badge{background:#B8A898}
-  .tool.empty{opacity:.72}
+  /* 道具为 0：右上角数字换成广告标识；未接入广告前为置灰态（不可领） */
+  .tool.empty{opacity:1}
+  .tool.empty>span:first-child{opacity:.55}
+  .tool .badge.ad{
+    display:inline-flex;align-items:center;gap:2px;
+    min-width:0;width:auto;height:17px;padding:0 5px 0 3px;border-radius:9px;
+    top:-5px;right:-8px;background:#B9AD9F;color:#fff;
+    font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1;
+    box-shadow:0 2px 5px rgba(120,110,100,.3);
+  }
+  .tool .badge.ad svg{width:10px;height:10px;display:block}
+  .tool .badge.ad.on{background:#F5A623;box-shadow:0 2px 6px rgba(245,166,35,.42)}
 
   /* ================= 提示（推理）浮层 ================= */
   /* 暗化交给 .app.hinting 逐元素处理，这样目标格可以单独「亮起来」 */
@@ -816,7 +826,7 @@
   .eat-svg.done{animation:eatDone .5s cubic-bezier(.34,1.56,.64,1)}
   @keyframes eatDone{0%{transform:scale(1)}40%{transform:scale(1.09) translateY(-8px)}100%{transform:scale(1)}}
   .eat-rw{
-    display:flex;gap:12px;min-height:48px;margin-bottom:6px;pointer-events:none;
+    display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:48px;margin-bottom:6px;pointer-events:none;
   }
   .eat-rw>div{
     display:flex;align-items:center;gap:5px;background:#fff;border-radius:99px;padding:7px 16px;
@@ -824,8 +834,14 @@
     animation:eatRw .5s cubic-bezier(.34,1.56,.64,1) backwards;
   }
   .eat-rw>div:nth-child(2){animation-delay:.12s}
+  .eat-rw>div:nth-child(3){animation-delay:.24s}
   .eat-rw svg{width:30px;height:30px}
   .eat-rw b{font-size:20px;font-weight:900;color:#E08A00}
+  /* 通关用时：和奖励一起弹出（钟表图标 + 「用时」+ mm:ss） */
+  .eat-rw>div.eat-time{animation-delay:.2s;box-shadow:0 4px 12px rgba(60,110,50,.2)}
+  .eat-rw .eat-time span{font-size:12px;font-weight:800;color:#6E8A66;letter-spacing:.5px}
+  .eat-rw .eat-time b{color:#2E8A3C;font-size:19px;letter-spacing:.4px}
+  .eat-rw .eat-time svg{width:27px;height:27px}
   @keyframes eatRw{from{transform:translateY(16px) scale(.4);opacity:0}to{transform:none;opacity:1}}
 
   /* ================= 结算页 = 今日榜（参考 Meowdoku：只有名次，没有战绩小作文） ================= */
@@ -1113,7 +1129,7 @@
     <h3>我的档案</h3>
     <div class="me-prev">
       <div class="ava" id="mePrevAva"></div>
-      <div class="nm" id="mePrevName">你</div>
+      <div class="nm" id="mePrevName">Panda</div>
     </div>
     <div class="opt" style="display:block">
       <span style="display:block;margin-bottom:8px">头像</span>
@@ -1121,7 +1137,7 @@
     </div>
     <div class="opt" style="display:block">
       <span style="display:block;margin-bottom:8px">名字</span>
-      <input class="me-input" id="meName" maxlength="8" placeholder="你" autocomplete="off">
+      <input class="me-input" id="meName" maxlength="8" placeholder="Panda" autocomplete="off">
     </div>
     <div class="acts">
       <button class="btn line" id="meCancel">取消</button>
@@ -1139,17 +1155,18 @@
       <h4>本机保存的内容</h4>
       <p>关卡进度、道具数量、昵称与头像选择、广告频次记录只保存在你当前设备的浏览器本地存储（localStorage）中，不会上传到我们的服务器；清除浏览器数据或更换设备后会丢失。</p>
       <h4>广告服务</h4>
-      <p>接入平台广告（微信/抖音小游戏流量主或海外 H5 广告平台）后，广告服务方会按其隐私政策收集设备信息、广告展示与点击数据，用于广告投放、频控与反作弊。当前 H5 独立版中的「演示广告」不加载任何第三方广告，也不收集数据。</p>
+      <p>接入平台广告（微信/抖音小游戏流量主或海外 H5 广告平台）后，广告服务方会按其隐私政策收集设备信息、广告展示与点击数据，用于广告投放、频控与反作弊。当前 H5 独立版尚未接入广告 SDK，不加载任何第三方广告，也不收集数据（道具用尽时仅显示置灰的广告标识）。</p>
       <h4>权限与未成年人</h4>
       <p>游戏不申请通讯录、位置、相册等权限；未成年人请在监护人指导下使用。</p>
       <h4>English</h4>
-      <p class="en">Pandoku is an offline single-player puzzle. Progress, items and profile stay in your browser's localStorage and are never uploaded. When platform ads are enabled, the ad provider may collect device and ad-interaction data under its own privacy policy. The demo ad in this standalone build loads no third-party content and collects no data.</p>
+      <p class="en">Pandoku is an offline single-player puzzle. Progress, items and profile stay in your browser's localStorage and are never uploaded. When platform ads are enabled, the ad provider may collect device and ad-interaction data under its own privacy policy. The demo ad in this standalone build loads no third-party content and collects no data. This standalone build has no ad SDK integrated yet; with no props left it only shows a greyed-out ad mark.</p>
     </div>
     <div class="acts"><button class="btn gold" id="privClose" style="flex:1">我知道了</button></div>
   </div>
 </div>
 
-<!-- 演示广告（Web 独立版；接入平台 SDK 后由真实激励视频替换） -->
+<!-- 激励视频弹层（演示广告）：当前 H5 未接入广告时不会触发（道具为 0 只显示置灰广告角标）；
+     接入平台 SDK / 门户 SDK 后可复用此层做演示，或由真实激励视频替换 -->
 <div class="admask" id="adMask">
   <div class="adbox">
     <div class="adhead">
@@ -1368,10 +1385,13 @@ function generate(n){
    所以「下一关」一定是另一道题，且刷新/重进都能复现。
    对称变换保持唯一解、区域连通与区域大小（等距变换），不会降低谜题质量。
 
-   难度曲线（按用户要求）：
+   难度曲线（按用户要求，第 4~9 关降难，第 10 关起保持原曲线）：
      · 第 1~3 关：新手关 4×4 / 5×5 / 6×6，并在关卡内完成玩法指引
-     · 第 4 关起：直接要找 8~10 只熊猫（8×8 / 9×9 / 10×10 轮转）
-     · 每逢 10 的倍数关：困难关 —— 必须 10 只熊猫，且从难度分最高的一批 10×10 题里取 */
+     · 第 4~5 关：6×6（延续手感和简单推理）
+     · 第 6~7 关：7×7
+     · 第 8 关：8×8；第 9 关：9×9
+     · 第 10 关起：与原设计一致 —— 每逢 10 的倍数关为困难关（10×10，从难度分最高的一批题里取），
+       其余关卡按 8×8 / 9×9 / 10×10 轮转 */
 const LEVEL_COUNT=60;
 const LEVELS=(()=>{
   const out=[];
@@ -1379,8 +1399,12 @@ const LEVELS=(()=>{
     const id=i+1;
     let n,hard=false,tutorial=0;
     if(id<=3){n=3+id;tutorial=id}                 /* 4 / 5 / 6 */
+    else if(id===4||id===5){n=6}                  /* 降难：6×6 */
+    else if(id===6||id===7){n=7}                  /* 降难：7×7 */
+    else if(id===8){n=8}                          /* 降难：8×8 */
+    else if(id===9){n=9}                          /* 降难：9×9 */
     else if(id%10===0){n=10;hard=true}            /* 困难关：10 只熊猫 */
-    else n=[8,9,10][(id-4)%3];                    /* 8 / 9 / 10 轮转 */
+    else n=[8,9,10][(id-4)%3];                    /* 第 10 关起保持原难度：8 / 9 / 10 轮转 */
     out.push({id,i,n,hard,tutorial,seed:i*7919+13});
   }
   return out;
@@ -1501,7 +1525,21 @@ function dailyPuzzle(){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ver:2};
+const save={lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ver:3};
+/* 新用户默认档案：英文名 Panda + 3 位随机字母数字（如 Panda7K3），头像默认 0 号胖达 */
+const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function genGuestName(){
+  let tail='';
+  try{
+    const buf=new Uint32Array(3);
+    if(globalThis.crypto&&typeof crypto.getRandomValues==='function')crypto.getRandomValues(buf);
+    else for(let i=0;i<3;i++)buf[i]=Math.floor(Math.random()*4294967296);
+    for(let i=0;i<3;i++)tail+=GUEST_CHARS[buf[i]%GUEST_CHARS.length];
+  }catch(e){
+    for(let i=0;i<3;i++)tail+=GUEST_CHARS[Math.floor(Math.random()*GUEST_CHARS.length)];
+  }
+  return 'Panda'+tail;
+}
 /* 云托管环境优先用 OpenDesignGameSDK.storage；本地预览仍走同步 localStorage。 */
 function sdkStorage(){try{return globalThis.OpenDesignGameSDK?.storage||null}catch(e){return null}}
 /* 旧存档（没有 ver 标记）曾默认送 48 熊猫 / 5 提示，数量虚高：
@@ -1516,7 +1554,7 @@ function adoptSave(s){
     save.panda=Math.max(0,Math.min(save.panda|0,tutDone));
     save.hints=Math.max(0,Math.min(save.hints|0,tutDone));
   }
-  save.ver=2;
+  save.ver=3;
   if(typeof save.panda!=='number'||save.panda<0||isNaN(save.panda))save.panda=0;
   if(typeof save.hints!=='number'||save.hints<0||isNaN(save.hints))save.hints=0;
 }
@@ -1548,9 +1586,13 @@ function loadSave(){
   if(!save.tut||typeof save.tut!=='object')save.tut={};
   if(!save.rank||typeof save.rank!=='object')save.rank=null;
   if(typeof save.theme!=='string')save.theme='bamboo';
-  if(typeof save.ava!=='number'||save.ava<0||save.ava>=8)save.ava=0;
+  if(typeof save.ava!=='number'||save.ava<0||save.ava>=8)save.ava=0;   /* 默认 0 号 = 胖达头像 */
   if(typeof save.name!=='string')save.name='';
+  /* 每个用户都有一份默认英文昵称：没有名字（新用户 / 老存档）就分配并立刻落盘，刷新后不换人 */
+  let dirty=false;
+  if(!save.name.trim()){save.name=genGuestName();dirty=true}
   state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
+  if(dirty)persist();
 }
 function persist(){
   /* save.lv = 「最远可玩关卡」= 第一个还没通关的关卡；
@@ -2014,10 +2056,25 @@ function renderHUD(){
     if(i>=state.hearts)svg.classList.add('gone');
     h.append(svg);
   }
-  $('bdPanda').textContent=state.panda;
-  $('bdHint').textContent=state.hints;
-  $('toolPanda').classList.toggle('empty',state.panda<=0);
-  $('toolHint').classList.toggle('empty',state.hints<=0);
+  /* 道具计数角标：>0 显示数字；=0 时换成广告标识（可看广告时亮色，尚未接入 / 无广告位时置灰） */
+  setToolBadge('toolPanda','bdPanda',state.panda,'panda');
+  setToolBadge('toolHint','bdHint',state.hints,'hint');
+}
+const SVG_ADTAG=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="14" rx="4" fill="currentColor"/><path d="M10 8.8l5.4 3.2-5.4 3.2z" fill="#fff"/></svg>`;
+function setToolBadge(toolId,badgeId,count,kind){
+  const tool=$(toolId),badge=$(badgeId);if(!tool||!badge)return;
+  const empty=count<=0;
+  tool.classList.toggle('empty',empty);
+  if(!empty){
+    badge.className='badge';
+    badge.textContent=count>99?'99+':String(count);
+    badge.setAttribute('aria-label','剩余 '+count);
+    return;
+  }
+  const can=AdBridge.canReward(kind);
+  badge.className='badge ad'+(can?' on':'');
+  badge.innerHTML=SVG_ADTAG+'<span>AD</span>';
+  badge.setAttribute('aria-label',can?'看广告得 1 个':'广告暂未接入');
 }
 function renderRules(){
   const defs=[
@@ -2191,7 +2248,7 @@ $board.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ================= 广告适配层（AdBridge） =================
    - 微信/抖音小游戏：官方流量主 SDK，把 AD_UNITS 里的广告位 ID 填上即生效；
-   - Web 独立版：用「演示广告」跑通完整的激励闭环（不加载任何第三方广告）；
+   - 当前 H5 独立版尚未接入任何广告 SDK：道具为 0 时徽标置灰，点道具只提示暂未接入；
    - 海外 H5 门户（CrazyGames / Poki / GameDistribution…）：把门户 SDK 的
      rewarded / commercialBreak / banner 调用接到同一组方法里，游戏逻辑不用改。 */
 const AD_UNITS={
@@ -2213,6 +2270,11 @@ const AdBridge=(function(){
   let rvResolve=null,bannerAd=null,interAd=null,demoTimer=null;
 
   function noUnit(){toast('广告位配置中，稍后再来试试',true)}
+
+  /* 当前环境是否真的能看激励视频拿道具（平台 SDK + 已配置对应广告位 ID） */
+  function canReward(placement){
+    return !!(api&&units&&units.rewarded&&units.rewarded[placement]);
+  }
 
   /* ---- 激励视频：必须完整看完（isEnded）才返回 true ---- */
   function rewarded(placement){
@@ -2303,7 +2365,7 @@ const AdBridge=(function(){
   function bannerHide(){if(bannerAd){try{bannerAd.hide()}catch(e){}}}
   function closeBanner(){meta.bannerClosed=true;saveMeta();const el=$('adBanner');if(el)el.style.display='none'}
 
-  return {env,rewarded,countWin,maybeInterstitial,bannerShow,bannerHide,closeBanner};
+  return {env,canReward,rewarded,countWin,maybeInterstitial,bannerShow,bannerHide,closeBanner};
 })();
 
 /* ================= 道具 ================= */
@@ -2315,9 +2377,15 @@ const AdBridge=(function(){
 function itemFree(){
   return state.mode==='level'&&!!LEVELS[state.lvIndex]&&LEVELS[state.lvIndex].tutorial>=2;
 }
-/* 道具用尽 → 看激励视频补 1 个，完整看完才发放，补到后自动接着用 */
+/* 道具用尽 → 点击道具或灰色广告角标：
+   已接入广告（配置了广告位 ID）→ 看激励视频补 1 个，完整看完才发放，补到后自动接着用；
+   尚未接入广告 → 角标保持置灰，只提示「暂未接入」，不发道具也不弹演示广告。 */
 function adRefillProp(kind){
   sfxDeny();
+  if(!AdBridge.canReward(kind)){
+    toast('广告暂未接入 · 接入后可看视频领 1 个'+(kind==='panda'?'熊猫':'提示'),true);
+    return;
+  }
   AdBridge.rewarded(kind).then(ok=>{
     if(!ok)return;
     if(kind==='panda'){
@@ -2977,50 +3045,84 @@ function renderThemeChips(){
 }
 
 /* ================= 竹子 / 连胜倍率 ================= */
-/* 竹子：细长的竹竿 + 三道竹节 + 节上斜出的两片尖叶。
-   刻意不画表情 —— 它是货币，不是角色。叶片要窄、要斜上，才不像豆芽。 */
-/* 竹子：熊猫爱吃的一串竹子 —— 三根竹竿用麻绳捆成一捆，顶上带叶。
-   一根孤零零的竹竿在 20px 下读不出「竹子」，一捆才有辨识度。 */
-function bambooStalk(w,hgt,nodes){
-  const x=-w/2,r=w*.3;
-  let s=`<rect x="${x}" y="${-hgt}" width="${w}" height="${hgt}" rx="${r}" fill="#7AD55D"/>`;
-  s+=`<rect x="${w*.08}" y="${-hgt}" width="${w*.42}" height="${hgt}" rx="${w*.2}" fill="#58B03E" opacity=".5"/>`;
-  s+=`<rect x="${-w*.3}" y="${-hgt*.92}" width="${w*.22}" height="${hgt*.84}" rx="${w*.11}" fill="#fff" opacity=".5"/>`;
-  for(let i=1;i<=nodes;i++){
-    const y=-hgt+hgt*i/(nodes+1);
-    s+=`<rect x="${x-1.5}" y="${y-1.4}" width="${w+3}" height="2.8" rx="1.4" fill="#2F8A28"/>`;
-    s+=`<rect x="${x-1.5}" y="${y-2.3}" width="${w+3}" height="1.1" rx=".55" fill="#D6FABF"/>`;
-  }
-  return s;
-}
-const SVG_BAMBOO=`<svg viewBox="0 0 64 64">
-  <ellipse cx="32" cy="60.6" rx="21" ry="3" fill="rgba(0,0,0,.13)"/>
-  <g transform="translate(32 59) rotate(-6)">
-    <g transform="translate(-11.5 0)">${bambooStalk(11,41,2)}</g>
-    <g transform="translate(11.5 0)">${bambooStalk(11,45,2)}</g>
-    <g transform="translate(0 0)">${bambooStalk(12.5,50,3)}</g>
-    <path d="M-2-48C-9-55-18-58-27-56c4 7 12 11 25 10z" fill="#46AE40"/>
-    <path d="M-5-49.6C-11-53.6-17.6-55.4-23.6-55.2" stroke="#A6EE92" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-    <path d="M3-49C9-58 19-62 28-60c-4 8-12 12-25 12z" fill="#5FC450"/>
-    <path d="M5.6-50.6C11-55.6 18-58.2 24.4-58.4" stroke="#C2F5AC" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-    <rect x="-18.5" y="-27" width="37" height="7" rx="3.5" fill="#B5713A"/>
-    <rect x="-18.5" y="-27" width="37" height="2.4" rx="1.2" fill="#E3A868"/>
-    <rect x="-18.5" y="-22.1" width="37" height="2.1" rx="1" fill="#8E5527" opacity=".55"/>
-    <circle cx="0" cy="-23.5" r="4.6" fill="#C9783A"/>
-    <circle cx="-1.2" cy="-24.7" r="1.5" fill="#F0BE8C"/>
+/* 竹子图标（货币）：一捆圆滚滚的三根竹子，带小脸、麻绳蝴蝶结、嫩叶和闪光。
+   用「底色 + 侧影 + 高光条 + 顶部光斑 + 竹节暗带/亮线 + 描边」叠出立体质感，
+   不用 <defs> 渐变 id —— 图标会在页面上重复插入多份，避免 id 冲突。 */
+const SVG_BAMBOO=`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="32" cy="60.6" rx="18.5" ry="3" fill="rgba(46,80,30,.18)"/>
+  <g transform="translate(32 58.6) rotate(-5)">
+    <!-- 左后竹竿 -->
+    <g transform="translate(-11.2 0)">
+      <rect x="-5.6" y="-39" width="11.2" height="39" rx="5.6" fill="#4FB845" stroke="#2C7E32" stroke-width="1.1"/>
+      <rect x="1.2" y="-37.4" width="4.4" height="37.4" rx="2.2" fill="#379A36" opacity=".5"/>
+      <rect x="-4.4" y="-35" width="2.7" height="23" rx="1.35" fill="#BFF5A8" opacity=".72"/>
+      <rect x="-7" y="-26.2" width="14" height="3.1" rx="1.55" fill="#2C7E32"/>
+      <rect x="-7" y="-27" width="14" height="1.2" rx=".6" fill="#A8EC94" opacity=".9"/>
+      <rect x="-7" y="-13.6" width="14" height="3.1" rx="1.55" fill="#2C7E32"/>
+      <rect x="-7" y="-14.4" width="14" height="1.2" rx=".6" fill="#A8EC94" opacity=".9"/>
+    </g>
+    <!-- 右后竹竿 -->
+    <g transform="translate(11.2 0)">
+      <rect x="-5.6" y="-44" width="11.2" height="44" rx="5.6" fill="#4FB845" stroke="#2C7E32" stroke-width="1.1"/>
+      <rect x="1.2" y="-42.4" width="4.4" height="42.4" rx="2.2" fill="#379A36" opacity=".5"/>
+      <rect x="-4.4" y="-40" width="2.7" height="27" rx="1.35" fill="#BFF5A8" opacity=".72"/>
+      <rect x="-7" y="-31" width="14" height="3.1" rx="1.55" fill="#2C7E32"/>
+      <rect x="-7" y="-31.8" width="14" height="1.2" rx=".6" fill="#A8EC94" opacity=".9"/>
+      <rect x="-7" y="-18" width="14" height="3.1" rx="1.55" fill="#2C7E32"/>
+      <rect x="-7" y="-18.8" width="14" height="1.2" rx=".6" fill="#A8EC94" opacity=".9"/>
+    </g>
+    <!-- 中间主竹竿（带表情） -->
+    <g>
+      <rect x="-6.9" y="-50" width="13.8" height="50" rx="6.9" fill="#80E368" stroke="#2C7E32" stroke-width="1.25"/>
+      <rect x="1.3" y="-48.2" width="5.6" height="48.2" rx="2.8" fill="#48B446" opacity=".5"/>
+      <rect x="-5.2" y="-45.5" width="3.4" height="31" rx="1.7" fill="#DBFFCB" opacity=".82"/>
+      <ellipse cx="-2.4" cy="-45.4" rx="1.5" ry="2.3" fill="#fff" opacity=".9"/>
+      <rect x="-8.4" y="-30.8" width="16.8" height="3.4" rx="1.7" fill="#2C7E32"/>
+      <rect x="-8.4" y="-31.7" width="16.8" height="1.25" rx=".62" fill="#C8F9B2" opacity=".95"/>
+      <rect x="-8.4" y="-9.4" width="16.8" height="3.4" rx="1.7" fill="#2C7E32"/>
+      <rect x="-8.4" y="-10.3" width="16.8" height="1.25" rx=".62" fill="#C8F9B2" opacity=".95"/>
+      <ellipse cx="-4.7" cy="-15.4" rx="1.55" ry="1" fill="#FF9DB6" opacity=".9"/>
+      <ellipse cx="4.7" cy="-15.4" rx="1.55" ry="1" fill="#FF9DB6" opacity=".9"/>
+      <circle cx="-3.15" cy="-17.6" r="1.75" fill="#1E3A1B"/>
+      <circle cx="3.15" cy="-17.6" r="1.75" fill="#1E3A1B"/>
+      <circle cx="-2.55" cy="-18.2" r=".55" fill="#fff"/>
+      <circle cx="3.75" cy="-18.2" r=".55" fill="#fff"/>
+      <path d="M-1.8 -14.4 Q0 -12.5 1.8 -14.4" fill="none" stroke="#1E3A1B" stroke-width="1.15" stroke-linecap="round"/>
+    </g>
+    <!-- 顶部嫩叶 -->
+    <path d="M-3.5 -46 C-9 -53 -17.4 -56.8 -25.8 -56 C-22.2 -48.6 -14.4 -44.6 -4.8 -45 Z" fill="#4BB344" stroke="#2C7E32" stroke-width="1.05" stroke-linejoin="round"/>
+    <path d="M-4.8 -46 C-10.6 -50.4 -17 -53.8 -23.6 -55.4 C-18.4 -52.2 -11.8 -48.8 -5 -46 Z" fill="#A9EE93" opacity=".85"/>
+    <path d="M3.2 -46.8 C9 -54 18.6 -57.6 28.2 -56.4 C24.6 -48.8 16 -44.6 5.6 -45.2 Z" fill="#66D055" stroke="#2C7E32" stroke-width="1.05" stroke-linejoin="round"/>
+    <path d="M5.2 -46.8 C11.2 -51.6 18.4 -55.2 25.2 -56.6 C19.4 -53.6 12.4 -50 5.4 -46.8 Z" fill="#D8FFCB" opacity=".9"/>
+    <path d="M0.4 -48.6 C1.6 -53.2 4 -56.2 7.4 -57.6 C7.2 -53.8 4.8 -50 1.8 -47.4 Z" fill="#8CE874" stroke="#2C7E32" stroke-width=".9" stroke-linejoin="round"/>
+    <!-- 麻绳与蝴蝶结 -->
+    <path d="M-2.4 -22.6 C-4.6 -20.8 -7 -19.8 -9.6 -19.2" fill="none" stroke="#B5713A" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M2.4 -22.6 C4.6 -20.8 7 -19.8 9.6 -19.2" fill="none" stroke="#B5713A" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="-18.8" y="-29.4" width="37.6" height="7.2" rx="3.6" fill="#B5713A" stroke="#7E4A1E" stroke-width="1"/>
+    <rect x="-17.6" y="-28.5" width="35.2" height="2.5" rx="1.25" fill="#EDB77C"/>
+    <rect x="-17.6" y="-23.9" width="35.2" height="2" rx="1" fill="#8A5428" opacity=".6"/>
+    <circle cx="0" cy="-25.8" r="4.4" fill="#CC7F40" stroke="#7E4A1E" stroke-width="1"/>
+    <circle cx="-1.3" cy="-27" r="1.4" fill="#F8CB9C"/>
   </g>
+  <path d="M7 18.5 Q7.5 21.4 10.4 22 Q7.5 22.6 7 25.5 Q6.5 22.6 3.6 22 Q6.5 21.4 7 18.5 Z" fill="#FFF3A6" opacity=".95"/>
+  <path d="M57 21 Q57.4 23.2 59.6 23.6 Q57.4 24 57 26.2 Q56.6 24 54.4 23.6 Q56.6 23.2 57 21 Z" fill="#FFF3A6" opacity=".9"/>
 </svg>`;
-/* 小尺寸版（16~22px）：三根并排、高低错落的竹竿 + 一道麻绳 + 两片叶 */
+/* 小尺寸版（15~22px）：保留三根圆竹 + 侧影高光 + 麻绳 + 两片嫩叶，细节从简 */
 const SVG_BAMBOO_S=`<svg viewBox="0 0 24 24">
-  <g transform="translate(12 22.8) rotate(-6)">
-    <rect x="-7.6" y="-15.4" width="4.3" height="15.4" rx="1.4" fill="#5FC450"/>
-    <rect x="3.3" y="-17" width="4.3" height="17" rx="1.4" fill="#5FC450"/>
-    <rect x="-2.5" y="-19.6" width="5" height="19.6" rx="1.6" fill="#7AD55D"/>
-    <rect x="-3.4" y="-15.2" width="6.8" height="1.2" rx=".6" fill="#2F8A28"/>
-    <rect x="-3.4" y="-7.6" width="6.8" height="1.2" rx=".6" fill="#2F8A28"/>
-    <rect x="-8.6" y="-11.2" width="17.2" height="2.6" rx="1.3" fill="#B5713A"/>
-    <path d="M-1-18.8C-3.4-21.8-7-22.8-10.2-22c1.8 3 4.8 4.6 9 4.4z" fill="#46AE40"/>
-    <path d="M1.2-19.2C4-22.6 7.6-23.6 10.8-22.8c-1.8 3.2-5 5-9.4 4.8z" fill="#5FC450"/>
+  <ellipse cx="12" cy="22.5" rx="8.2" ry="1.3" fill="rgba(40,80,30,.16)"/>
+  <g transform="translate(12 22.2) rotate(-4)">
+    <rect x="-7.7" y="-15.4" width="4.2" height="15.4" rx="2.1" fill="#4FB845" stroke="#2A7430" stroke-width=".7"/>
+    <rect x="3.5" y="-17.6" width="4.2" height="17.6" rx="2.1" fill="#4FB845" stroke="#2A7430" stroke-width=".7"/>
+    <rect x="-3.1" y="-19.8" width="6.2" height="19.8" rx="3.1" fill="#80E368" stroke="#2A7430" stroke-width=".8"/>
+    <rect x=".6" y="-18.9" width="2.4" height="18.9" rx="1.2" fill="#48B446" opacity=".5"/>
+    <rect x="-2.3" y="-18" width="1.5" height="10.4" rx=".75" fill="#DBFFCB" opacity=".85"/>
+    <rect x="-3.9" y="-9.2" width="7.8" height="1.5" rx=".75" fill="#2C7E32"/>
+    <rect x="-3.9" y="-2.4" width="7.8" height="1.5" rx=".75" fill="#2C7E32"/>
+    <path d="M-1.4 -17.8 C-3.4 -20.2 -6.2 -21.4 -9.2 -21 C-7.8 -18.6 -5.2 -16.9 -1.2 -17 Z" fill="#4BB344" stroke="#2A7430" stroke-width=".6" stroke-linejoin="round"/>
+    <path d="M1.4 -18 C3.6 -20.6 6.8 -21.8 9.8 -21.4 C8.4 -18.8 5.6 -17 1.8 -17.2 Z" fill="#66D055" stroke="#2A7430" stroke-width=".6" stroke-linejoin="round"/>
+    <rect x="-8.9" y="-14.7" width="17.8" height="3.5" rx="1.75" fill="#B5713A" stroke="#7E4A1E" stroke-width=".6"/>
+    <rect x="-8.2" y="-14.1" width="16.4" height="1.2" rx=".6" fill="#EDB77C"/>
+    <circle cx="0" cy="-12.95" r="1.9" fill="#CC7F40" stroke="#7E4A1E" stroke-width=".5"/>
   </g>
 </svg>`;
 /* 排行榜头像：4 种动物 × 8 种底色 × 4 种配件 = 128 种组合，60 个对手不撞脸 */
@@ -3045,7 +3147,7 @@ const AVA_ME=AVA[0];
 /* 玩家可选头像：4 只不同表情的胖达 + 4 只排行榜里的小动物 */
 const ME_AVATARS=[...AVA,petAva(1),petAva(2),petAva(3),petAva(34)];
 function meAva(){const i=save.ava|0;return ME_AVATARS[i]||ME_AVATARS[0]}
-function meName(){const n=(save.name||'').trim();return n||'你'}
+function meName(){const n=(save.name||'').trim();return n||genGuestName()}
 const BAMBOO_TIERS=[1,2,4,8,10];
 /* 无错 3 根、错 1 次 2 根、错 2 次 1 根 */
 function bambooBase(m){return m<=0?3:(m===1?2:(m===2?1:0))}
@@ -3360,7 +3462,11 @@ function playEat(done){
   };
   eatSnd=BITE_MS.map(ms=>setTimeout(sfxCrunch,ms));
   eatSnd.push(setTimeout(sfxYum,1760));
-  eatRwTm=setTimeout(()=>{$('eatRw').innerHTML=rwHTML(resultRw,'')},1300);
+  eatRwTm=setTimeout(()=>{
+    /* 奖励（竹子/道具）+ 本关用时 一起弹出 */
+    $('eatRw').innerHTML=rwHTML(resultRw,'')+
+      `<div class="eat-time">${SVG_CLOCK}<span>用时</span><b>${fmtTime(state.elapsed)}</b></div>`;
+  },1300);
   setTimeout(()=>{const s=$('eatStage').querySelector('.eat-svg');if(s)s.classList.add('done')},1620);
   eatTm=setTimeout(finish,EAT_MS);
   /* 刻意不提供跳过：这一口一口的嘎吱声就是通关的奖励本身 */
@@ -3686,7 +3792,7 @@ function renderMe(){
     b.onclick=()=>{mePick=+b.dataset.i;renderMe();sfxMark()};
   });
   $('mePrevAva').innerHTML=ME_AVATARS[mePick];
-  $('mePrevName').textContent=($('meName').value||'').trim()||'你';
+  $('mePrevName').textContent=($('meName').value||'').trim()||'Panda';
 }
 function openMe(){
   mePick=save.ava|0;
@@ -3696,7 +3802,8 @@ function openMe(){
 }
 function saveMe(){
   save.ava=mePick;
-  save.name=($('meName').value||'').trim().slice(0,8);
+  const nm=($('meName').value||'').trim().slice(0,8);
+  save.name=nm||genGuestName();          /* 留空则重新分配一个默认英文名，不会变成无名氏 */
   persist();
   closeMe();
   renderHome();
@@ -3744,7 +3851,7 @@ $('hRank').onclick=()=>showRank('level');
 $('hSet').onclick=()=>$('scrimSet').classList.add('show');
 $('hAva').onclick=openMe;
 $('actMe').onclick=()=>{$('scrimSet').classList.remove('show');openMe()};
-$('meName').oninput=()=>{$('mePrevName').textContent=($('meName').value||'').trim()||'你'};
+$('meName').oninput=()=>{$('mePrevName').textContent=($('meName').value||'').trim()||'Panda'};
 $('meCancel').onclick=closeMe;
 $('meSave').onclick=saveMe;
 $('lvClose').onclick=()=>{
