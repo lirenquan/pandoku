@@ -1722,7 +1722,7 @@ async function pushCloudSave(cloud, session){
   if(error)throw error;
   if(!Array.isArray(data) || !data.length)throw new Error('云端未确认写入，请重新登录');
 }
-async function syncSaveWithCloud(){
+async function syncSaveWithCloud(quiet){
   if(!cloudSession)return;
   cloudBusy = true; cloudDirty = false; updateCloudUI('syncing');
   try{
@@ -1734,16 +1734,18 @@ async function syncSaveWithCloud(){
       if(remoteSaveWins(data.save, save)){
         adoptCloudSave(data.save);
         msg = '已从云端恢复进度';
-      }else{
+      }else if(!data.client_updated_at || (Number(save.updatedAt)||0) > Number(data.client_updated_at)){
         await pushCloudSave(cloud, cloudSession);
         msg = '本机进度已同步到云端';
+      }else{
+        msg = quiet ? '' : '云端已是最新进度';
       }
     }else{
       await pushCloudSave(cloud, cloudSession);
       msg = '进度已备份到云端';
     }
     cloudSyncedAt = Date.now(); cloudLastError = '';
-    if(msg)toast(msg);
+    if(msg && (!quiet || msg === '已从云端恢复进度'))toast(msg);
   }catch(e){
     cloudLastError = (e && e.message) ? e.message : '同步失败';
     toast('云同步失败：' + cloudLastError, true);
@@ -1862,7 +1864,7 @@ async function initCloud(){
       if(error)throw error;
       if(session)cloudSession = session;
     }
-    if(cloudSession)await syncSaveWithCloud();
+    if(cloudSession)await syncSaveWithCloud(true);
   }catch(e){
     cloudLastError = (e && e.message) ? e.message : '云服务连接失败';
     cloudSession = null;
