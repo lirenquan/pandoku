@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-18T11:20+08:00">
+<meta name="pandoku-build" content="2026-12-18T11:28+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1206,6 +1206,7 @@
     </div>
     <div class="opt"><span>隐私与条款</span><button class="btn line" id="actPriv" style="padding:7px 18px;font-size:14px;box-shadow:none">查看</button></div>
     <div class="opt"><span>档案</span><button class="btn line" id="actMe" style="padding:7px 18px;font-size:14px;box-shadow:none">头像与名字</button></div>
+    <div class="opt"><span>版本更新<small class="cloud-sub" id="verSub">检测到新版自动刷新</small></span><button class="btn line" id="actReload" style="padding:7px 18px;font-size:14px;box-shadow:none">检查更新</button></div>
     <div class="ver-line" id="verLine"></div>
   </div>
 </div>
@@ -4580,32 +4581,43 @@ window.addEventListener('pagehide',saveProgressOnLeave);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgressOnLeave()});
 initCloud();
 
-/* ================= 版本自检（防止浏览器/内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-18T11:20+08:00';
+/* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
+const BUILD='2026-12-18T11:28+08:00';
 (function(){
-  const vl=$('verLine');
+  const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
   if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
-  if(!/^https?:$/.test(location.protocol))return;
+  if(!/^https?:$/.test(location.protocol)){
+    if(btn)btn.onclick=()=>{if(vs)vs.textContent='仅线上链接可检查更新'};
+    return;
+  }
   const KEY='pd_build_reload';let busy=false,last=0;
-  async function check(){
-    if(busy||document.visibilityState==='hidden')return;
-    const now=Date.now();if(now-last<45000)return;last=now;busy=true;
+  function bust(){const u=new URL(location.href);u.searchParams.set('v',String(Date.now()));location.replace(u.toString())}
+  async function check(manual){
+    if(busy){if(manual&&vs)vs.textContent='正在检查，请稍候…';return}
+    if(!manual&&document.visibilityState==='hidden')return;
+    const now=Date.now();if(!manual&&now-last<45000)return;last=now;busy=true;
+    let res='网络不佳，稍后再试';
     try{
-      const r=await fetch(location.pathname+location.search,{cache:'no-store',headers:{'Cache-Control':'no-cache'}});
+      /* 附带随机参数并把 no-store/no-cache 放满：绕过微信 X5 与系统 WebView 对 fetch 的磁盘缓存 */
+      const base=location.pathname+location.search;
+      const r=await fetch(base+(base.includes('?')?'&':'?')+'_chk='+Date.now()+Math.floor(Math.random()*9999),{cache:'no-store',headers:{'Cache-Control':'no-cache','Pragma':'no-cache'}});
       if(r.ok){
         const t=await r.text();
         const m=t.match(/name="pandoku-build"\s+content="([^"]+)"/);
+        res='已是最新版本';
         if(m&&m[1]&&m[1]!==BUILD){
           let done=false;try{done=sessionStorage.getItem(KEY)===m[1];if(!done)sessionStorage.setItem(KEY,m[1])}catch(e){}
-          if(!done){const u=new URL(location.href);u.searchParams.set('v',String(Date.now()));location.replace(u.toString());}
+          if(manual||!done){busy=false;if(manual&&vs)vs.textContent='发现新版本，正在刷新…';bust();return}
         }
       }
     }catch(e){}
+    if(manual&&vs)vs.textContent=res;
     busy=false;
   }
-  setTimeout(check,1800);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(check,400)});
-  window.addEventListener('online',()=>setTimeout(check,400));
+  if(btn)btn.onclick=()=>{if(vs)vs.textContent='检查中…';check(true)};
+  setTimeout(()=>check(false),1800);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>check(false),400)});
+  window.addEventListener('online',()=>setTimeout(()=>check(false),400));
 })();
 </script>
 </body>
