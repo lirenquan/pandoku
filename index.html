@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-18T11:28+08:00">
+<meta name="pandoku-build" content="2026-12-18T11:47+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -115,6 +115,9 @@
     transition:transform .14s cubic-bezier(.34,1.56,.64,1),opacity .12s;
   }
   .cell.marked .x{opacity:1;transform:scale(1)}
+  /* 笔记模式的小号 ✕：比正式排除标记明显更小、更淡，一眼可分 */
+  .cell.nmarked .x{width:38%;height:38%}
+  .cell.nmarked.marked .x{opacity:.78}
   .cell .panda{width:84%;height:84%}
   .cell.bad .x{opacity:1;transform:scale(1.25)}
   .cell.bad .x path{stroke:#E5484D}
@@ -180,6 +183,8 @@
   /* 道具为 0：右上角数字换成广告标识；未接入广告前为置灰态（不可领） */
   .tool.empty{opacity:1}
   .tool.empty>span:first-child{opacity:.55}
+  /* 标记模式打开时：两个道具整体变灰、不可用（点击只提示先关掉标记） */
+  .tool.locked{opacity:.34;filter:grayscale(1)}
   .tool .badge.ad{
     display:inline-flex;align-items:center;gap:2px;
     min-width:0;width:auto;height:17px;padding:0 5px 0 3px;border-radius:9px;
@@ -203,7 +208,7 @@
   .board.noting{box-shadow:0 0 0 2px #3E7BD9,0 0 0 5px rgba(62,123,217,.18),var(--shadow)}
   /* 草稿熊猫标记：比真熊猫小一圈、半透明、虚线框，一眼能看出是笔记不是已落子 */
   .cell.pmarked{outline:1.5px dashed rgba(255,255,255,.92);outline-offset:-4px}
-  .cell.pmarked svg{width:62%;height:62%;opacity:.6;filter:saturate(.7)}
+  .cell.pmarked svg{width:46%;height:46%;opacity:.55;filter:saturate(.7)}
   .cell.pmarked .p-sway,.cell.pmarked .p-eyes,.cell.pmarked .p-pupils{animation:none}
 
   /* ================= 提示（推理）浮层 ================= */
@@ -1094,16 +1099,16 @@
     <div class="tipbar" id="tipbar"></div>
   </div>
 
-  <!-- 道具：熊猫 = 任意落一只熊猫；灯泡 = 一次推理提示；中间是「标记模式」开关（不是道具，不计数量） -->
+  <!-- 道具：最左是「标记模式」开关（不是道具，不计数量）；熊猫 = 任意落一只熊猫；灯泡 = 一次推理提示 -->
   <div class="tools-wrap">
     <div class="tools">
-      <button class="tool" id="toolPanda" title="落一只熊猫（任意位置）" aria-label="落一只熊猫">
-        <span id="icoPanda"></span>
-        <span class="badge" id="bdPanda">48</span>
-      </button>
       <button class="tool note" id="toolNote" title="标记模式：只做笔记，不判断对错（单击标排除，双击标熊猫）" aria-label="标记模式" aria-pressed="false">
         <span id="icoNote"></span>
         <span class="nflag" id="noteFlag">标记</span>
+      </button>
+      <button class="tool" id="toolPanda" title="落一只熊猫（任意位置）" aria-label="落一只熊猫">
+        <span id="icoPanda"></span>
+        <span class="badge" id="bdPanda">48</span>
       </button>
       <button class="tool" id="toolHint" title="提示：哪些格可以排除，以及为什么" aria-label="推理提示">
         <span id="icoHint"></span>
@@ -1500,15 +1505,16 @@ const LEVELS=(()=>{
   const out=[];
   for(let i=0;i<LEVEL_COUNT;i++){
     const id=i+1;
-    let n,hard=false,tutorial=0;
+    let n,hard=false,tutorial=0,coach=0;
     if(id<=3){n=3+id;tutorial=id}                 /* 4 / 5 / 6 */
-    else if(id===4||id===5){n=6}                  /* 降难：6×6 */
+    else if(id===4){n=6;coach=4}                  /* 第 4 关：6×6 + 标记开关指引（仍正常计竹子/进榜） */
+    else if(id===5){n=6}                          /* 降难：6×6 */
     else if(id===6||id===7){n=7}                  /* 降难：7×7 */
     else if(id===8){n=8}                          /* 降难：8×8 */
     else if(id===9){n=9}                          /* 降难：9×9 */
     else if(id%10===0){n=10;hard=true}            /* 困难关：10 只熊猫 */
     else n=[8,9,10][(id-4)%3];                    /* 第 10 关起保持原难度：8 / 9 / 10 轮转 */
-    out.push({id,i,n,hard,tutorial,seed:i*7919+13});
+    out.push({id,i,n,hard,tutorial,coach,seed:i*7919+13});
   }
   return out;
 })();
@@ -2426,6 +2432,10 @@ function renderBoard(){
     }else if(cell.type==='mark'){
       el.classList.add('marked');
       el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
+    }else if(cell.type==='nmark'){
+      /* 笔记模式的小号 ✕：只是草稿，不参与正式排除判定 */
+      el.classList.add('marked','nmarked');
+      el.innerHTML=SVG_X;
     }
     if(H){
       const k=r+','+c;
@@ -2480,16 +2490,29 @@ function renderNoteUI(){
   b.classList.toggle('on',!!state.note);
   b.setAttribute('aria-pressed',state.note?'true':'false');
   $board.classList.toggle('noting',!!state.note);
+  /* 标记模式打开时两个道具置灰不可用（点击只提示先关掉标记） */
+  ['toolPanda','toolHint'].forEach(id=>{
+    const t=$(id);if(!t)return;
+    t.classList.toggle('locked',!!state.note);
+    t.setAttribute('aria-disabled',state.note?'true':'false');
+  });
 }
 function toggleNote(){
-  if(state.over||state.won)return;
-  if(coachSteps){toast('教学关先按正常规则操作，过关后再用标记模式',true);return}
-  if(!state.level){return}
+  if(state.over||state.won||!state.level)return;
+  if(state.hint)return;
+  if(coachSteps){
+    const s=coachSteps[coachIdx];
+    if(!s||(s.act!=='noteOn'&&s.act!=='noteOff')){
+      toast('先跟着指引完成这一步，再切换标记模式',true);
+      return;
+    }
+  }
   state.note=!state.note;
   save.note=state.note;
   renderNoteUI();
   sfxMark();
-  toast(state.note?'标记模式已开启：只做笔记，不判断对错':'标记模式已关闭：恢复正式作答');
+  toast(state.note?'标记模式已开启：只做笔记，不判断对错（道具暂不可用）':'标记模式已关闭：恢复正式作答，道具可用');
+  coachAction(state.note?'noteOn':'noteOff');
   queueResumeSave();
 }
 const SVG_ADTAG=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="14" rx="4" fill="currentColor"/><path d="M10 8.8l5.4 3.2-5.4 3.2z" fill="#fff"/></svg>`;
@@ -2565,7 +2588,7 @@ function setMark(r,c,value,quiet){
   if(quiet)paintCellMark(r,c);
   else renderBoard();
   if(quiet)sfxDrag();
-  else if(value==='mark')sfxMark();
+  else if(value==='mark'||value==='nmark')sfxMark();
   else sfxUnmark();
   queueResumeSave();
 }
@@ -2581,6 +2604,7 @@ function togglePandaNote(r,c){
   }else{
     cell.type='pmark';cell.bad=false;
     renderBoard();sfxDrag();buzz(12);
+    coachAction('notePanda',r,c);
   }
   queueResumeSave();
 }
@@ -2588,9 +2612,13 @@ function togglePandaNote(r,c){
 function paintCellMark(r,c){
   const el=cellEl(r,c);if(!el)return;
   const cell=state.cells[r][c];
-  el.classList.toggle('marked',cell.type==='mark');
+  const mk=cell.type==='mark',nk=cell.type==='nmark';
+  el.classList.toggle('marked',mk||nk);
+  el.classList.toggle('nmarked',nk);
+  el.classList.toggle('bad',!!(mk&&cell.bad));
   el.classList.remove('pmarked');                /* 拖动改写了草稿熊猫格：桌面具与虚线框 */
-  if(cell.type==='mark')el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
+  if(mk)el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
+  else if(nk)el.innerHTML=SVG_X;
   else el.innerHTML='';
 }
 function placePanda(r,c){
@@ -2636,8 +2664,11 @@ $board.addEventListener('pointerdown',e=>{
   const t=e.target.closest('.cell');if(!t)return;
   if(state.over||state.won||!state.level||state.hint)return;
   const r=+t.dataset.r,c=+t.dataset.c;
+  const startType=state.cells[r][c].type;
   pointerStart={x:e.clientX,y:e.clientY,r,c,
-    markValue:(state.cells[r][c].type==='mark'?'empty':'mark'),lastKey:null};
+    markValue:state.note
+      ? (startType==='nmark'?'empty':'nmark')
+      : (startType==='mark'?'empty':'mark'),lastKey:null};
   dragging=false;dragCells.clear();
   /* 触屏必做：把指针捕获到棋盘本体（它不会因重绘消失），
      否则浏览器隐式捕获在按下那个格子上，格子一变就等于丢掉了后续 pointermove */
@@ -2689,9 +2720,11 @@ window.addEventListener('pointerup',()=>{
     tapTimer=setTimeout(()=>{
       tapTimer=null;lastTap=null;
       const cur=state.cells[ps.r][ps.c].type;
-      const val=(cur==='mark'||cur==='pmark')?'empty':'mark';
+      const val=state.note
+        ? ((cur==='nmark'||cur==='mark'||cur==='pmark')?'empty':'nmark')
+        : ((cur==='mark'||cur==='pmark')?'empty':'mark');
       setMark(ps.r,ps.c,val);
-      if(!state.note)coachAction(val==='mark'?'mark':'unmark',ps.r,ps.c);
+      coachAction(state.note?(val==='nmark'?'noteMark':'unmark'):(val==='mark'?'mark':'unmark'),ps.r,ps.c);
     },DOUBLE_MS);
   }
 });
@@ -2850,6 +2883,7 @@ function adRefillProp(kind){
 }
 function usePanda(){
   if(state.over||state.won||!state.level||state.hint)return;
+  if(state.note){sfxDeny();toast('笔记模式下道具不可用，先关闭左边的「标记」开关',true);return}
   const free=itemFree();
   if(!free){
     if(state.panda<=0){adRefillProp('panda');return}
@@ -2862,7 +2896,7 @@ function usePanda(){
     const c=sol[r];
     if(state.cells[r][c].type==='panda')continue;
     all.push([r,c]);
-    if(state.cells[r][c].type==='empty'||state.cells[r][c].type==='pmark')open.push([r,c]);
+    if(state.cells[r][c].type==='empty'||state.cells[r][c].type==='pmark'||state.cells[r][c].type==='nmark')open.push([r,c]);
   }
   if(!all.length){renderHUD();toast('熊猫已经全部归位啦');demoDone('panda');return}
   const pool=open.length?open:all;
@@ -3059,10 +3093,10 @@ function countFromState(cells,cap){
 
 function findHint(){
   const n=state.n;
-  /* 草稿熊猫（pmark）只是笔记：推理时按空格处理，不参与排除/占位 */
+  /* 草稿熊猫（pmark）与笔记小 ✕（nmark）只是笔记：推理时都按空格处理，不参与排除/占位 */
   const src=state.cells;
-  const cells=src.some(row=>row.some(x=>x.type==='pmark'))
-    ? src.map(row=>row.map(x=>x.type==='pmark'?Object.assign({},x,{type:'empty'}):x))
+  const cells=src.some(row=>row.some(x=>x.type==='pmark'||x.type==='nmark'))
+    ? src.map(row=>row.map(x=>(x.type==='pmark'||x.type==='nmark')?Object.assign({},x,{type:'empty'}):x))
     : src;
   const region=state.level.region,sol=state.level.sol;
   const {cand,rowP,colP,regP,pandas}=computeCand(cells);
@@ -3309,6 +3343,7 @@ function layoutHint(){
 window.addEventListener('resize',()=>{if(state.hint)layoutHint();if(coachSteps){layoutCoach();positionCoachRing()}});
 function useHint(){
   if(state.over||state.won||!state.level||state.hint)return;
+  if(state.note){sfxDeny();toast('笔记模式下道具不可用，先关闭左边的「标记」开关',true);return}
   const free=itemFree();
   if(!free){
     if(state.hints<=0){adRefillProp('hint');return}
@@ -3392,7 +3427,7 @@ function snapshotResume(){
     const k=resumeKeyFor(state.mode);if(!k)return;
     if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
     const rows=state.cells.map(row=>row.map(cell=>
-      cell.type==='panda'?'P':(cell.type==='mark'?(cell.bad?'!':'m'):(cell.type==='pmark'?'d':'.'))).join(''));
+      cell.type==='panda'?'P':(cell.type==='mark'?(cell.bad?'!':'m'):(cell.type==='pmark'?'d':(cell.type==='nmark'?'n':'.')))).join(''));
     save.resumes[k]={
       mode:state.mode,lvIndex:state.lvIndex,day:state.mode==='daily'?dailyTodayKey():'',
       n:state.n,rows,hearts:state.hearts,score:state.score,mistakes:state.mistakes,
@@ -3442,6 +3477,7 @@ function readResume(mode,lv,idx){
         else if(ch==='m')cell.type='mark';
         else if(ch==='!'){cell.type='mark';cell.bad=true}
         else if(ch==='d')cell.type='pmark';
+        else if(ch==='n')cell.type='nmark';
       }
     }
     return {cells,
@@ -3523,8 +3559,8 @@ function startLevel(mode,idx){
     state.usedItems=saved?saved.usedItems:0;
     state.elapsed=saved?saved.elapsed:0;
     state.over=false;state.won=false;
-    /* 教学关必须按真实规则走引导：强制退出标记模式 */
-    if(L&&L.tutorial&&state.note){state.note=false;save.note=false}
+    /* 教学关 / 第 4 关标记指引：进入时强制退出标记模式，保证引导从干净状态开始 */
+    if(L&&(L.tutorial||L.coach)&&state.note){state.note=false;save.note=false}
     renderNoteUI();
     if(!saved)clearResume();                       /* 无有效快照：清掉同键的过期残档 */
     renderDiff();
@@ -3534,16 +3570,14 @@ function startLevel(mode,idx){
     playBlinds(()=>{
       if(state.level!==lv)return;                 /* 期间已切关则作废 */
       startTimer();
-      /* 第 1~3 关：进入关卡后先做引导（引导期间计时暂停） */
-      if(L&&L.tutorial)startCoach(L.id);
+      /* 第 1~3 关与第 4 关（标记开关）：进入关卡后先做引导（引导期间计时暂停） */
+      if(L&&(L.tutorial||L.coach))startCoach(L.coach||L.id);
       if(!lv.unique)toast('此尺寸解不唯一，仍按隐藏解校验');
       if(saved){
         setTimeout(()=>showTip('已续上上次进度 · 接着往下推'),500);
       }else if(mode==='level'){
-        /* 教学关的奖励是道具，规则由引导讲；第 4 关起才是竹子 */
-        if(L.tutorial)setTimeout(()=>showTip('教学关 · 通关送 '+SVG_PANDA+SVG_BULB+' 各 1 个'),500);
-        else if(L.hard)setTimeout(()=>showTip('<em>困难关</em> · 10 只熊猫，推理更深'),500);
-        else setTimeout(()=>showTip('零失误得 <em>3 根</em>'+SVG_BAMBOO_S+' · 连续零失误还有翻倍'),500);
+        /* 教学关与第 4 关的说明都在引导卡里，进关不再额外弹提示；困难关才提示特殊规则 */
+        if(L.hard)setTimeout(()=>showTip('<em>困难关</em> · 10 只熊猫，推理更深'),500);
       }else{
         setTimeout(()=>showTip('每日挑战 <em>12×12</em> · 零失误得 '+SVG_PANDA+SVG_BULB+' 各 1 个'),500);
       }
@@ -4094,7 +4128,7 @@ function playEat(done){
   /* 刻意不提供跳过：这一口一口的嘎吱声就是通关的奖励本身 */
 }
 function showWin(){
-  dismissCoach();
+  dismissCoach(true);
   /* 开局提示立即消失（不留淡出尾巴，否则会从结算层后面透出来） */
   const tb=$('tipbar');
   tb.style.transition='none';tb.classList.remove('show');
@@ -4174,9 +4208,15 @@ const TUTORIAL={
  ],
  3:[
   {t:'道具演示 · 熊猫',p:'现在<b>点一下下面的熊猫道具</b>：它会直接帮你落一只熊猫。<b>演示不消耗道具</b>，放心点。',sel:'#toolPanda',demo:'panda'}
+ ],
+ 4:[
+  {t:'新工具 · 标记模式',p:'最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。',sel:'#toolNote',act:'noteOn'},
+  {t:'笔记 · 小号 ✕',p:'笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。',act:'noteMark'},
+  {t:'笔记 · 小号熊猫',p:'双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。',act:'notePanda'},
+  {t:'笔记时道具暂停 · 领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它，完成指引送你 '+SVG_PANDA+'×3、'+SVG_BULB+'×5。',sel:'#toolNote',act:'noteOff'}
  ]
 };
-let coachSteps=null,coachIdx=0,coachTarget=null,coachAdvTimer=null;
+let coachSteps=null,coachIdx=0,coachTarget=null,coachAdvTimer=null,coachLvId=0;
 
 /* 当前操作步骤要高亮的格子 / 行 */
 function coachTargetFor(s){
@@ -4198,6 +4238,28 @@ function coachTargetFor(s){
       if(state.cells[r][c]&&state.cells[r][c].type!=='mark')return {r,c};
     }
     return {r:0,c:sol[0]};
+  }
+  if(s.act==='noteMark'){
+    /* 选一个「不是解」的空格：单击只会打草稿 ✕，不会影响真实局面 */
+    const sol=state.level.sol;
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      if(sol[r]!==c&&state.cells[r][c].type==='empty')return {r,c};
+    }
+    for(let r=0;r<n;r++){const c=(sol[r]+1)%n;if(state.cells[r][c]&&state.cells[r][c].type!=='panda')return {r,c}}
+    return null;
+  }
+  if(s.act==='notePanda'){
+    /* 选一个真解格但还没落子/没标草稿熊猫的格子：双击标草稿熊猫必定合法 */
+    const sol=state.level.sol;
+    for(let r=0;r<n;r++){
+      const c=sol[r];
+      if(state.cells[r][c]&&state.cells[r][c].type==='empty')return {r,c};
+    }
+    for(let r=0;r<n;r++){
+      const c=sol[r];
+      if(state.cells[r][c]&&state.cells[r][c].type!=='panda'&&state.cells[r][c].type!=='pmark')return {r,c};
+    }
+    return null;
   }
   return null;
 }
@@ -4276,9 +4338,15 @@ function renderCoach(){
 /* 玩家在棋盘上真的做出了对应操作 → 自动进入下一步 */
 function coachAction(type,a,b){
   if(!coachSteps||state.hint||state.over||state.won)return;
-  const s=coachSteps[coachIdx];if(!s||!s.act||!coachTarget)return;
+  const s=coachSteps[coachIdx];if(!s||!s.act)return;
+  const noTarget=(s.act==='noteOn'||s.act==='noteOff');
+  if(!noTarget&&!coachTarget)return;
   let ok=false;
-  if(s.act==='tap')ok=(type==='mark'&&a===coachTarget.r&&b===coachTarget.c);
+  if(s.act==='noteOn')ok=(type==='noteOn');
+  else if(s.act==='noteOff')ok=(type==='noteOff');
+  else if(s.act==='noteMark')ok=(type==='noteMark'&&a===coachTarget.r&&b===coachTarget.c);
+  else if(s.act==='notePanda')ok=(type==='notePanda'&&a===coachTarget.r&&b===coachTarget.c);
+  else if(s.act==='tap')ok=(type==='mark'&&a===coachTarget.r&&b===coachTarget.c);
   else if(s.act==='untap')ok=(type==='unmark'&&a===coachTarget.r&&b===coachTarget.c);
   else if(s.act==='drag')ok=(type==='drag'&&a>=3);
   else if(s.act==='panda')ok=(type==='panda'&&a===coachTarget.r&&b===coachTarget.c);
@@ -4295,10 +4363,21 @@ function demoDone(kind){
   if(!s||s.demo!==kind)return;
   setTimeout(()=>{if(coachSteps&&coachSteps[coachIdx]===s)coachNext()},900);
 }
+/* 第 4 关标记指引完成礼：熊猫 ×3、提示 ×5（每台设备只发一次） */
+function grantNoteGift(){
+  if(save.noteGift)return;
+  save.noteGift=true;
+  state.panda+=3;state.hints+=5;
+  persist();renderHUD();
+  toast('标记指引完成 · 熊猫 +3、提示 +5');
+  sfxApply();buzz(20);
+}
 function startCoach(lvId){
   const steps=TUTORIAL[lvId];
   if(!steps||(save.tut&&save.tut[lvId]))return false;
-  coachSteps=steps;coachIdx=0;coachTarget=null;
+  coachSteps=steps;coachIdx=0;coachTarget=null;coachLvId=lvId;
+  /* 指引总是从「标记模式关闭」的干净状态开始 */
+  if(state.note){state.note=false;save.note=false;renderNoteUI()}
   stopTimer();
   $('tipbar').classList.remove('show');
   const coach=$('coach');
@@ -4316,9 +4395,11 @@ function endCoach(){
   coach.style.pointerEvents='';
   $('coachRing').style.display='none';
   if(coachSteps){
+    const cid=coachLvId;
     save.tut=save.tut||{};save.tut[state.lvNo]=1;
-    coachSteps=null;coachTarget=null;
+    coachSteps=null;coachTarget=null;coachLvId=0;
     applyCoachTargets();
+    if(cid===4)grantNoteGift();
     persist();
   }
   if(!state.over&&!state.won&&state.level)startTimer();
@@ -4328,8 +4409,9 @@ function coachNext(){
   if(coachIdx<coachSteps.length-1){coachIdx++;renderCoach()}
   else endCoach();
 }
-/* 过关 / 换关时强制收起引导（玩家可能没点「开始游戏」就直接通关了） */
-function dismissCoach(){
+/* 过关 / 换关时强制收起引导（玩家可能没点「开始游戏」就直接通关了）
+   completed=true 表示已经通关：记为学过并发放第 4 关礼物；中途跳出不记完成，下次进关还能重看。 */
+function dismissCoach(completed){
   clearTimeout(coachAdvTimer);coachAdvTimer=null;
   const coach=$('coach');
   coach.classList.remove('show','hint-open','pass','top');
@@ -4337,10 +4419,14 @@ function dismissCoach(){
   coach.style.pointerEvents='';
   $('coachRing').style.display='none';
   if(!coachSteps){coachTarget=null;return}
-  save.tut=save.tut||{};save.tut[state.lvNo]=1;
-  coachSteps=null;coachTarget=null;
+  const cid=coachLvId;
+  if(completed){
+    save.tut=save.tut||{};save.tut[state.lvNo]=1;
+    if(cid===4)grantNoteGift();
+    persist();
+  }
+  coachSteps=null;coachTarget=null;coachLvId=0;
   applyCoachTargets();
-  persist();
 }
 
 /* ================= 首页 / 关卡列表 ================= */
@@ -4396,6 +4482,7 @@ function renderLevels(){
 }
 function goHome(){
   stopTimer();clearHint();clearInterval(rankTick);
+  dismissCoach();                     /* 中途回首页：收起未完成的引导，下次进关还能重看 */
   flushResumeSave();                   /* 返回首页：把当前进度（含用时）落盘，下次进关续上 */
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   renderHome();showScreen('scrHome');
@@ -4582,7 +4669,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-18T11:28+08:00';
+const BUILD='2026-12-18T11:47+08:00';
 (function(){
   const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
   if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
