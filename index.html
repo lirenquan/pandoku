@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-18T11:47+08:00">
+<meta name="pandoku-build" content="2026-12-18T13:12+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -115,9 +115,10 @@
     transition:transform .14s cubic-bezier(.34,1.56,.64,1),opacity .12s;
   }
   .cell.marked .x{opacity:1;transform:scale(1)}
-  /* 笔记模式的小号 ✕：比正式排除标记明显更小、更淡，一眼可分 */
-  .cell.nmarked .x{width:38%;height:38%}
-  .cell.nmarked.marked .x{opacity:.78}
+  /* 笔记模式的小号 ✕：约为正式 ✕ 的一半大小（28% vs 56%），靠格子下沿放置，一眼可辨 */
+  .cell.nmarked{place-items:end center;padding-bottom:5%}
+  .cell.nmarked .x{width:28%;height:28%}
+  .cell.nmarked.marked .x{opacity:.8}
   .cell .panda{width:84%;height:84%}
   .cell.bad .x{opacity:1;transform:scale(1.25)}
   .cell.bad .x path{stroke:#E5484D}
@@ -167,7 +168,7 @@
 
   /* ================= 底部道具栏（较原版缩小约 30%，去掉文字标签） ================= */
   .tools-wrap{padding-bottom:12px;flex-shrink:0}
-  .tools{display:flex;justify-content:center;gap:30px;position:relative}
+  .tools{display:flex;justify-content:center;gap:22px;position:relative}
   .tool{
     width:46px;height:46px;border-radius:50%;border:none;background:var(--card);
     box-shadow:var(--shadow-2);display:grid;place-items:center;cursor:pointer;
@@ -206,9 +207,9 @@
   .tool.note.on .nflag{display:block}
   /* 标记模式下棋盘描一圈蓝边，提醒「现在只是做笔记」 */
   .board.noting{box-shadow:0 0 0 2px #3E7BD9,0 0 0 5px rgba(62,123,217,.18),var(--shadow)}
-  /* 草稿熊猫标记：比真熊猫小一圈、半透明、虚线框，一眼能看出是笔记不是已落子 */
-  .cell.pmarked{outline:1.5px dashed rgba(255,255,255,.92);outline-offset:-4px}
-  .cell.pmarked svg{width:46%;height:46%;opacity:.55;filter:saturate(.7)}
+  /* 草稿熊猫标记：约为真熊猫一半大小（42% vs 84%）、半透明、贴近格子下沿，一眼能看出是笔记 */
+  .cell.pmarked{place-items:end center;padding-bottom:4%;outline:1.5px dashed rgba(255,255,255,.9);outline-offset:-3px}
+  .cell.pmarked svg{width:42%;height:42%;opacity:.58;filter:saturate(.72)}
   .cell.pmarked .p-sway,.cell.pmarked .p-eyes,.cell.pmarked .p-pupils{animation:none}
 
   /* ================= 提示（推理）浮层 ================= */
@@ -1006,6 +1007,21 @@
   .adbox .btn{width:100%;padding:12px}
   .adbox .btn:disabled{opacity:.5;box-shadow:none;cursor:default}
   .adnote{font-size:11px;color:#B09A86;margin-top:8px;line-height:1.5}
+  /* 每日榜单结算奖励提醒（次日首次进入弹出） */
+  #scrimAward .sheet{max-width:340px;text-align:center}
+  .award-ico{
+    width:68px;height:68px;margin:2px auto 8px;border-radius:50%;
+    background:linear-gradient(180deg,#FFF3CF,#FFE2A3);
+    box-shadow:0 4px 14px rgba(245,166,35,.3);display:grid;place-items:center;
+  }
+  .award-ico svg{width:44px;height:44px;display:block}
+  .award-sub{font-size:13px;font-weight:700;color:var(--ink-2);margin:0 0 12px;line-height:1.6}
+  .award-sub svg{width:14px;height:14px;display:inline-block;vertical-align:-2px;margin:0 1px}
+  .award-sub b{color:var(--ink);font-weight:900}
+  .award-rw{display:flex;justify-content:center;gap:18px;margin:2px 0 16px}
+  .award-rw>div{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .award-rw svg{width:46px;height:46px;display:block}
+  .award-rw b{font-size:18px;font-weight:900;color:#2FA14E}
   #scrimPriv .sheet{max-width:420px;max-height:84vh;overflow:auto}
   .priv{font-size:13px;line-height:1.75;color:#5A4A3D;text-align:left}
   .priv h4{margin:12px 0 3px;font-size:13px;font-weight:900;color:var(--ink)}
@@ -1105,6 +1121,9 @@
       <button class="tool note" id="toolNote" title="标记模式：只做笔记，不判断对错（单击标排除，双击标熊猫）" aria-label="标记模式" aria-pressed="false">
         <span id="icoNote"></span>
         <span class="nflag" id="noteFlag">标记</span>
+      </button>
+      <button class="tool" id="toolClear" title="清除棋盘上的所有标记（✕ 和草稿熊猫）" aria-label="清除标记">
+        <span id="icoClear"></span>
       </button>
       <button class="tool" id="toolPanda" title="落一只熊猫（任意位置）" aria-label="落一只熊猫">
         <span id="icoPanda"></span>
@@ -1250,6 +1269,17 @@
       <button class="btn line" id="meCancel">取消</button>
       <button class="btn gold" id="meSave">保存</button>
     </div>
+  </div>
+</div>
+
+<!-- 昨日榜单结算奖励提醒：次日首次进入时弹出 -->
+<div class="scrim" id="scrimAward">
+  <div class="sheet">
+    <div class="award-ico" id="awardIco"></div>
+    <h3 id="awardTitle">昨日榜单奖励</h3>
+    <p class="award-sub" id="awardSub"></p>
+    <div class="award-rw" id="awardRw"></div>
+    <div class="acts"><button class="btn gold" id="awardOk" style="flex:1">收下奖励</button></div>
   </div>
 </div>
 
@@ -1634,7 +1664,7 @@ function dailyPuzzle(){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',note:false,resumes:{},ver:3};
+const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,tut:{},theme:'bamboo',note:false,resumes:{},ver:3};
 /* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
    生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1695,6 +1725,9 @@ function adoptSave(s){
   if(typeof save.hints!=='number'||save.hints<0||isNaN(save.hints))save.hints=0;
   if(typeof save.note!=='boolean')save.note=false;
   if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
+  if(!save.dailyPlays||typeof save.dailyPlays!=='object'||Array.isArray(save.dailyPlays))save.dailyPlays={};
+  if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
+  if(save.rankAward&&typeof save.rankAward!=='object')save.rankAward=null;
   state.note=!!save.note;
 }
 function loadSave(){
@@ -1721,7 +1754,11 @@ function loadSave(){
   if(save.lv>=LEVELS.length)save.lv=LEVELS.length-1;
   if(!save.done||typeof save.done!=='object')save.done={};
   if(!save.daily||typeof save.daily!=='object')save.daily={};
+  if(!save.dailyPlays||typeof save.dailyPlays!=='object'||Array.isArray(save.dailyPlays))save.dailyPlays={};
+  if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
+  if(save.rankAward&&typeof save.rankAward!=='object')save.rankAward=null;
   if(typeof save.streak!=='number'||save.streak<0)save.streak=0;
+  if(typeof save.streakKey!=='string')save.streakKey='';
   if(!save.tut||typeof save.tut!=='object')save.tut={};
   if(!save.rank||typeof save.rank!=='object')save.rank=null;
   if(typeof save.theme!=='string')save.theme='bamboo';
@@ -1732,8 +1769,11 @@ function loadSave(){
   if(!save.name.trim()){save.name=genGuestName();dirty=true}
   if(typeof save.note!=='boolean')save.note=false;
   if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
-  state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
+  const sPanda=save.panda,sHints=save.hints,sStreak=save.streak,sStreakKey=save.streakKey;
   state.note=!!save.note;
+  state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
+  syncStreakDay();
+  if(save.panda!==sPanda||save.hints!==sHints||save.streak!==sStreak||save.streakKey!==sStreakKey)dirty=true;
   if(dirty)persist();
 }
 function persist(skipCloud){
@@ -1821,7 +1861,7 @@ function remoteSaveWins(remote, local){
   return false;
 }
 function adoptCloudSave(remote){
-  const fresh = {lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},ver:3,updatedAt:0};
+  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},ver:3,updatedAt:0};
   for(const k of Object.keys(save))delete save[k];
   Object.assign(save, fresh, remote);
   adoptSave(save);
@@ -1829,9 +1869,13 @@ function adoptCloudSave(remote){
   if(save.lv>=LEVELS.length)save.lv=LEVELS.length-1;
   if(!save.done||typeof save.done!=='object')save.done={};
   if(!save.daily||typeof save.daily!=='object')save.daily={};
+  if(!save.dailyPlays||typeof save.dailyPlays!=='object'||Array.isArray(save.dailyPlays))save.dailyPlays={};
+  if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
+  if(save.rankAward&&typeof save.rankAward!=='object')save.rankAward=null;
   if(!save.tut||typeof save.tut!=='object')save.tut={};
   if(typeof save.medals!=='number'||save.medals<0)save.medals=0;
   if(typeof save.streak!=='number'||save.streak<0)save.streak=0;
+  if(typeof save.streakKey!=='string')save.streakKey='';
   if(!save.rank||typeof save.rank!=='object')save.rank=null;
   if(typeof save.ava!=='number'||save.ava<0||save.ava>=8)save.ava=0;
   if(typeof save.name!=='string'||!save.name.trim())save.name=genGuestName();
@@ -2497,6 +2541,24 @@ function renderNoteUI(){
     t.setAttribute('aria-disabled',state.note?'true':'false');
   });
 }
+/* 清除标记按钮（在标记开关旁边）：一次清掉棋盘上所有 ✕（正式/草稿/标错）与草稿熊猫，不影响已落定的真熊猫 */
+const SVG_CLEAR=`<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.6 15.4l6.7-9.5a1.9 1.9 0 0 1 2.7-.35l4 2.8a1.9 1.9 0 0 1 .35 2.7l-5.4 7.6a2 2 0 0 1-1.6.8H6.4a2.4 2.4 0 0 1-1.8-4.05z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.6 9.2l6 4.2M13.5 19.2h6.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+function clearAllMarks(){
+  if(state.over||state.won||!state.level||state.hint)return;
+  let cnt=0;
+  for(let r=0;r<state.n;r++)for(let c=0;c<state.n;c++){
+    const cell=state.cells[r][c];
+    if(cell.type==='mark'||cell.type==='nmark'||cell.type==='pmark'){
+      cell.type='empty';cell.bad=false;cnt++;
+    }
+  }
+  if(!cnt){sfxDeny();toast('棋盘上还没有标记可清除');return}
+  renderBoard();
+  sfxUnmark();
+  buzz(10);
+  toast('已清除 '+cnt+' 个标记');
+  queueResumeSave();
+}
 function toggleNote(){
   if(state.over||state.won||!state.level)return;
   if(state.hint)return;
@@ -2736,8 +2798,8 @@ $board.addEventListener('contextmenu',e=>e.preventDefault());
    - 海外 H5 门户（CrazyGames / Poki / GameDistribution…）：把门户 SDK 的
      rewarded / commercialBreak / banner 调用接到同一组方法里，游戏逻辑不用改。 */
 const AD_UNITS={
-  wx:{rewarded:{panda:'',hint:''},interstitial:'',banner:''},
-  tt:{rewarded:{panda:'',hint:''},interstitial:'',banner:''}
+  wx:{rewarded:{panda:'',hint:'',daily:''},interstitial:'',banner:''},
+  tt:{rewarded:{panda:'',hint:'',daily:''},interstitial:'',banner:''}
 };
 const AdBridge=(function(){
   const META_KEY='pandoku_ad_v1';
@@ -3743,7 +3805,20 @@ function selfTag(name){return /[\u3400-\u9fff]/.test(name||'')?'（你）':'(You
 const BAMBOO_TIERS=[1,2,4,8,10];
 /* 无错 3 根、错 1 次 2 根、错 2 次 1 根 */
 function bambooBase(m){return m<=0?3:(m===1?2:(m===2?1:0))}
-/* 连续零失误：1 关 x1、2 关 x2、3 关 x4、4 关 x8、5 关及以上 x10 */
+/* 连续零失误（且本局没用道具）的竹子加倍：1 局 x1、2 局 x2、3 局 x4、4 局 x8、5 局及以上 x10；
+   到第二天 0 点自动把加倍系数初始化回 x1 */
+function streakTodayKey(){return dayKey(new Date())}
+function syncStreakDay(){
+  const k=streakTodayKey();
+  if(save.streakKey!==k){
+    const hadKey=typeof save.streakKey==='string'&&save.streakKey;
+    let sameDay=false;
+    if(!hadKey&&save.updatedAt){try{sameDay=dayKey(new Date(save.updatedAt))===k}catch(e){}}
+    save.streakKey=k;
+    if(!sameDay)save.streak=0;
+  }
+  return save.streak||0;
+}
 function streakMult(s){return s<=1?1:(s===2?2:(s===3?4:(s===4?8:10)))}
 function chainHTML(cur){
   return BAMBOO_TIERS.map(t=>`<span class="tier ${t===cur?'on':''}">${t===cur?SVG_PANDA:''}x${t}</span>`).join('');
@@ -3791,7 +3866,10 @@ function hash01(a,b){
 }
 function rankState(){
   const key=dayKey(new Date());
-  if(!save.rank||save.rank.key!==key)save.rank={key,bamboo:0,live:{},prev:{}};
+  if(!save.rank||save.rank.key!==key){
+    if(save.rank&&typeof save.rank.key==='string'&&save.rank.key<key)settleDailyRank();
+    if(!save.rank||save.rank.key!==key)save.rank={key,bamboo:0,live:{},prev:{}};
+  }
   if(!save.rank.live||typeof save.rank.live!=='object')save.rank.live={};
   if(!save.rank.prev||typeof save.rank.prev!=='object')save.rank.prev={};
   return save.rank;
@@ -3810,6 +3888,62 @@ function rankRows(meBamboo){
   rows.push({id:'me',n:meName(),ava:-1,b:me,me:true});
   rows.sort((a,b)=>(b.b-a.b)||(a.id<b.id?-1:1));   /* 同分时 bot 在前 —— 想上榜必须真超过 */
   return rows;
+}
+/* ================= 每日榜单结算（次日首次进入时发奖并提醒） =================
+   昨天 24 点封榜：按昨天的最终竹子数（含昨天榜单表演增量）与当天机器人满日终分数排名。
+   奖励：第 1 名 熊猫×1 + 提示×3；第 2 名 熊猫×1 + 提示×2；第 3 名 提示×2；第 4~10 名 提示×1。
+   发奖记录写入 save.rankPaid（同一日期只结算一次），待展示的奖励存 save.rankAward，进入首页时弹窗。 */
+function rankPrize(rank){
+  if(rank===1)return [['panda',1],['hint',3]];
+  if(rank===2)return [['panda',1],['hint',2]];
+  if(rank===3)return [['hint',2]];
+  if(rank>=4&&rank<=10)return [['hint',1]];
+  return [];
+}
+function settleDailyRank(){
+  try{
+    const today=dayKey(new Date());
+    const r=save.rank;
+    if(!r||typeof r!=='object'||typeof r.key!=='string')return;
+    if(r.key>=today)return;                          /* 还是今天（或异常未来日期）：不结算 */
+    if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
+    if(save.rankPaid[r.key]){save.rank=null;return}
+    const di=dayIndex(r.key);
+    const live=(r.live&&typeof r.live==='object')?r.live:{};
+    const rows=BOTS.map((b,i)=>({id:'b'+i,b:botScore(i,1,di,live)}));
+    rows.push({id:'me',b:Math.max(0,Number(r.bamboo)||0)});
+    rows.sort((a,b)=>(b.b-a.b)||(a.id<b.id?-1:1));
+    const rank=rows.findIndex(x=>x.id==='me')+1;
+    const rw=rankPrize(rank);
+    save.rankPaid[r.key]=1;
+    const keys=Object.keys(save.rankPaid).sort();
+    while(keys.length>14)delete save.rankPaid[keys.shift()];
+    save.rank=null;
+    if(rw.length){
+      let pn=0,hn=0;
+      rw.forEach(([k,n])=>{if(k==='panda')pn+=n;else hn+=n});
+      if(pn)state.panda=(state.panda||0)+pn;
+      if(hn)state.hints=(state.hints||0)+hn;
+      save.rankAward={key:r.key,rank,rw,at:Date.now()};
+    }
+    persist();
+  }catch(e){}
+}
+function showRankAwardIfAny(){
+  try{
+    const a=save.rankAward;
+    if(!a||typeof a!=='object'||!Array.isArray(a.rw)||!a.rw.length)return false;
+    const sc=$('scrimAward');if(!sc)return false;
+    $('awardIco').innerHTML=SVG_PANDA;
+    $('awardTitle').textContent='昨日榜单奖励';
+    const m=String(a.key||'').match(/^\d{4}-(\d{2})-(\d{2})$/);
+    const label=m?((+m[1])+'月'+(+m[2])+'日'):String(a.key||'昨日');
+    $('awardSub').innerHTML='你在 '+label+' 的今日'+SVG_BAMBOO_S+'榜中获得 <b>第 '+a.rank+' 名</b>，这是你的榜单奖励：';
+    $('awardRw').innerHTML=rwHTML(a.rw,'');
+    sc.classList.add('show');
+    try{sfxPodium()}catch(e){}
+    return true;
+  }catch(e){return false}
 }
 function toMidnightSec(){
   const d=new Date(),e=new Date(d);
@@ -3878,7 +4012,7 @@ function renderRank(meScore,keepScroll){
 
   $('rkTitle').innerHTML='今日'+SVG_BAMBOO_S+'榜';
   $('rkTime').textContent=fmtHMS(toMidnightSec());
-  $('rkChain').innerHTML=chainHTML(streakMult(save.streak||0));
+  $('rkChain').innerHTML=chainHTML(streakMult(syncStreakDay()));
 
   /* 前三名领奖台：2 / 1 / 3 排布，永久占据榜单顶部 —— 无论列表滚到哪都能看到前三 */
   const pod=$('rkPodium');
@@ -4140,26 +4274,31 @@ function showWin(){
   let claim=null;
 
   if(daily){
-    /* 每日挑战：不计竹子、不进今日榜、不影响连胜 —— 只发道具，每天一次
-       零失误 → 熊猫 +1、提示 +1；有任何失误 → 只给提示 +1 */
+    /* 每日挑战：不计竹子、不进今日榜、不影响连胜 —— 只发道具，每天只能领一次
+       零失误 → 熊猫 +1、提示 +1；有任何失误 → 只给提示 +1；
+       已经领过奖励（含旧版已通关记录）后不再重复发放 */
     const {key}=dailyInfo();
-    const first=!save.daily[key];
-    if(first){
+    const prev=save.daily[key];
+    const already=!!(prev&&(prev.rewarded===undefined?true:prev.rewarded));
+    if(!already){
       if(zero)rw.push(['panda',1]);
       rw.push(['hint',1]);
       rw.forEach(([k])=>{if(k==='panda')state.panda++;else state.hints++});
     }
-    const prev=save.daily[key];
-    if(!prev||state.elapsed<prev.t)save.daily[key]={t:state.elapsed,perfect:zero&&state.usedItems===0,m,used:state.usedItems};
+    if(!prev||state.elapsed<prev.t)save.daily[key]={t:state.elapsed,perfect:zero&&state.usedItems===0,m,used:state.usedItems,rewarded:1};
+    else save.daily[key]=Object.assign({},prev,{rewarded:1});
   }else if(isTutorialLevel()){
     /* 教学关（第 1~3 关）：不发竹子、不进榜，每关送 1 熊猫 + 1 提示 */
     rw.push(['panda',1],['hint',1]);
     state.panda++;state.hints++;
     save.done[LEVELS[state.lvIndex].id]={s:3,t:state.elapsed};
   }else{
-    /* 第 4 关起：竹子 + 连胜倍率 + 今日榜。连胜只有零失误才累加，有错就清零重算 */
-    save.streak=zero?((save.streak||0)+1):0;
-    const mult=zero?streakMult(save.streak):1;
+    /* 第 4 关起：竹子 + 连胜倍率 + 今日榜。只有「零失误且本局没用道具」才累加倍率，否则清零重算 */
+    syncStreakDay();
+    const cleanRun=zero&&state.usedItems===0;
+    save.streak=cleanRun?((save.streak||0)+1):0;
+    save.streakKey=streakTodayKey();
+    const mult=cleanRun?streakMult(save.streak):1;
     const base=bambooBase(m);
     const gain=base*mult;
     const rs=rankState();
@@ -4182,6 +4321,7 @@ function showWin(){
 }
 function showLose(){
   save.streak=0;                       /* 失败 → 连胜清零，下一轮从 x1 开始 */
+  save.streakKey=streakTodayKey();
   clearResume();
   persist();
   sfxLose();
@@ -4438,6 +4578,8 @@ function unlockedUpTo(){
   return i;
 }
 function renderHome(){
+  settleDailyRank();                 /* 跨天：先结算昨天的排行榜奖励，再渲染今天的首页 */
+  {const s0=save.streak,k0=save.streakKey;syncStreakDay();if(save.streak!==s0||save.streakKey!==k0)persist(true)}
   $('hAva').innerHTML=meAva();
   $('hMedalIco').innerHTML=SVG_BAMBOO;
   $('hMedal').textContent=rankState().bamboo;
@@ -4453,11 +4595,15 @@ function renderHome(){
   const {key}=dailyInfo();
   const d=save.daily[key];
   const unlocked=dailyUnlocked();
+  const plays=dailyPlayCount(key);
+  const resumeDaily=!!(save.resumes&&save.resumes['d:'+key]);
   /* 没达成条件：按钮置灰 + 一把锁，不写任何「还差几关」的小字；点了才提醒 */
   $('hDaily').classList.toggle('locked',!unlocked);
   $('hDailyLockIco').innerHTML=unlocked?'':SVG_LOCK;
   $('hRibbon').style.display=unlocked?'':'none';
-  $('hRibbon').textContent=d?'已完成':'今日可领';
+  /* 今日状态：未玩=今日可领；玩过但未通关且可续玩=继续挑战；已通关=已完成；已玩过=今日已玩 */
+  $('hRibbon').textContent = resumeDaily ? '继续挑战'
+    : (d ? '已完成' : (plays>0 ? '今日已玩' : '今日可领'));
   renderThemeChips();
 }
 function renderLevels(){
@@ -4487,13 +4633,34 @@ function goHome(){
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   renderHome();showScreen('scrHome');
 }
+function dailyPlayCount(key){
+  const m=save.dailyPlays;
+  return (m&&typeof m==='object'&&(+m[key]||0))||0;
+}
 function startDaily(){
   if(!dailyUnlocked()){
     toast('通关 '+DAILY_UNLOCK+' 关后开启每日挑战',true);
     return;
   }
-  if(save.daily[dailyInfo().key])toast('今日已完成，再玩一次不重复发奖');
-  startLevel('daily');
+  const {key}=dailyInfo();
+  const plays=dailyPlayCount(key);
+  const resuming=!!(save.resumes&&save.resumes['d:'+key]);
+  const enter=(extra)=>{
+    if(!save.dailyPlays||typeof save.dailyPlays!=='object')save.dailyPlays={};
+    const cur=dailyPlayCount(key);
+    save.dailyPlays={};
+    save.dailyPlays[key]=extra?cur+1:Math.max(1,cur);   /* 同一天只保存当天的次数 */
+    persist();
+    startLevel('daily');
+  };
+  /* 当天第一次进入，或上次没打完直接续玩：不需要看广告 */
+  if(plays===0||resuming){enter(false);return}
+  /* 已经玩过一次：每次再进都要看激励视频；未接入广告时不允许进入并提示 */
+  if(!AdBridge.canReward('daily')){
+    toast('今日已玩过，再玩需看广告（暂未接入）',true);
+    return;
+  }
+  AdBridge.rewarded('daily').then(ok=>{if(ok)enter(true)});
 }
 
 /* ================= 我的档案：改头像、改名字 ================= */
@@ -4541,7 +4708,9 @@ $('rkTimeIco').innerHTML=SVG_CLOCK;
 $('toolPanda').onclick=usePanda;
 $('toolHint').onclick=useHint;
 $('toolNote').onclick=toggleNote;
+$('toolClear').onclick=clearAllMarks;
 $('icoNote').innerHTML=SVG_NOTE;
+$('icoClear').innerHTML=SVG_CLEAR;
 $('hintApply').onclick=applyHint;
 $('btnSet').onclick=openSet;
 $('btnBack').onclick=openExit;
@@ -4620,7 +4789,13 @@ $('rkBack').onclick=()=>{
   $('scrimRank').classList.remove('show');
   if(!$('scrGame').classList.contains('on'))renderHome();
 };
-$('rkInfo').onclick=()=>toast('按今日获得的 '+SVG_BAMBOO_S+' 数量排名 · 每天 0 点重新开榜');
+$('rkInfo').onclick=()=>toast('按今日获得的 '+SVG_BAMBOO_S+' 数量排名 · 每天 0 点开榜，次日结算发奖');
+$('awardOk').onclick=()=>{
+  $('scrimAward').classList.remove('show');
+  save.rankAward=null;
+  persist();
+  try{sfxCoin(0)}catch(e){}
+};
 $('rkCta').onclick=()=>{
   clearInterval(rankTick);
   $('scrimRank').classList.remove('show');
@@ -4657,6 +4832,7 @@ applyTheme(save.theme||'bamboo',true);
 renderRules();
 renderHome();
 showScreen('scrHome');
+setTimeout(()=>showRankAwardIfAny(),420);     /* 昨日榜单结算奖励：进入首页后弹出 */
 /* 切后台 / 关闭页面时也保存进行中的对局进度（只写本机，避免误触云同步） */
 function saveProgressOnLeave(){
   if($('scrGame').classList.contains('on')&&state.level&&!state.over&&!state.won){
@@ -4669,7 +4845,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-18T11:47+08:00';
+const BUILD='2026-12-18T13:12+08:00';
 (function(){
   const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
   if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
