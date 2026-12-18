@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-18T13:12+08:00">
+<meta name="pandoku-build" content="2026-12-18T13:47+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -641,13 +641,6 @@
     display:flex;align-items:center;gap:2px;
   }
   .rk2-nm-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  /* 榜单里「自己」的身份标记：中文（你）/ 英文 (You) */
-  .me-tag{
-    flex-shrink:0;display:inline-block;font-size:10px;font-weight:900;line-height:1.5;
-    color:#1B6630;background:rgba(255,255,255,.78);border-radius:99px;padding:0 3px;
-    letter-spacing:0;text-shadow:none;
-  }
-  .pd-name .me-tag{font-size:9px;background:rgba(255,255,255,.9);padding:0 2px}
   .rk2-row:not(.r1):not(.r2):not(.r3) .rk2-nm{color:var(--ink)}
   .rk2-coin{display:flex;align-items:center;gap:5px;font-size:16px;font-weight:900;color:var(--ink);flex-shrink:0}
   .rk2-coin svg{width:20px;height:20px}
@@ -800,7 +793,7 @@
   /* ---- 今日榜：名次变化、目标条、图标化标题 ---- */
   .rk2-ribbon svg{width:24px;height:24px;vertical-align:-5px;margin:0 1px}
   .rk2-delta{display:inline-block;font-size:10px;font-weight:900;margin-left:0;padding:1px 3px;border-radius:99px;vertical-align:2px;flex-shrink:0}
-  /* 窄屏（≤380px）收紧榜单列宽，保证默认 9 位昵称 +（你）/(You) 标记不被截断 */
+  /* 窄屏（≤380px）收紧榜单列宽，保证默认 9 位昵称不被截断 */
   @media (max-width:380px){
     .rk2{padding-left:10px;padding-right:10px}
     .rk2-row{gap:6px;padding:8px 8px}
@@ -3800,8 +3793,7 @@ const AVA_ME=AVA[0];
 const ME_AVATARS=[...AVA,petAva(1),petAva(2),petAva(3),petAva(34)];
 function meAva(){const i=save.ava|0;return ME_AVATARS[i]||ME_AVATARS[0]}
 function meName(){const n=(save.name||'').trim();if(n)return n;save.name=genGuestName();return save.name}
-/* 榜单里自己那一行永远带身份标记：中文名显示（你），英文名显示 (You)，与昵称内容无关 */
-function selfTag(name){return /[\u3400-\u9fff]/.test(name||'')?'（你）':'(You)'}
+/* 榜单里自己那一行用底色 / 名次高亮标识，不再在昵称后附加（你）/(You) 字样 */
 const BAMBOO_TIERS=[1,2,4,8,10];
 /* 无错 3 根、错 1 次 2 根、错 2 次 1 根 */
 function bambooBase(m){return m<=0?3:(m===1?2:(m===2?1:0))}
@@ -3957,7 +3949,7 @@ function rankRowHTML(d,rank,delta){
   return `<div class="rk2-row ${rank<=3?'r'+rank:''} ${d.me?'me':''}" data-n="${d.id}">
     <div class="rk2-rk ${rank<=3?'b'+rank:''}">${rank}</div>
     <div class="rk2-av">${d.me?meAva():petAva(d.ava)}</div>
-    <div class="rk2-nm"><span class="rk2-nm-t">${d.n}</span>${d.me?`<span class="me-tag">${selfTag(d.n)}</span>`:''}${arrow}</div>
+    <div class="rk2-nm"><span class="rk2-nm-t">${d.n}</span>${arrow}</div>
     <div class="rk2-coin">${SVG_BAMBOO_S}<span class="rk2-count">${d.b}</span></div>
   </div>`;
 }
@@ -4023,7 +4015,7 @@ function renderRank(meScore,keepScroll){
       <div class="pd-ava">${d.me?meAva():petAva(d.ava)}</div>
       <div class="pd-body">
         <div class="pd-rank">${rank}</div>
-        <div class="pd-name"><span class="pd-name-t">${d.n}</span>${d.me?`<span class="me-tag">${selfTag(d.n)}</span>`:''}</div>
+        <div class="pd-name"><span class="pd-name-t">${d.n}</span></div>
         <div class="pd-coin">${SVG_BAMBOO_S}<span>${d.b}</span></div>
       </div>
     </div>`:'').join('');
@@ -4577,8 +4569,48 @@ function unlockedUpTo(){
   while(i<LEVELS.length-1&&save.done[LEVELS[i].id])i++;
   return i;
 }
+/* 首页 / 其它标签页可能已写入更新的存档（微信挂起页面恢复、多标签页同时打开）：
+   进入排行榜、回到首页或重新回到前台时，先用本机最新存档刷新一次内存里的进度与连胜倍率 */
+function syncSaveFromLocal(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(!raw)return false;
+    const s=JSON.parse(raw);
+    if(!s||typeof s!=='object')return false;
+    const rt=Number(s.updatedAt)||0,lt=Number(save.updatedAt)||0;
+    if(rt>lt){
+      adoptSave(s);
+      if(typeof save.lv==='number')state.lvIndex=save.lv;
+      state.panda=save.panda;state.hints=save.hints;state.note=!!save.note;
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+/* 首页「今日榜」按钮里的倒计时：每秒刷新，跨过 0 点时重算首页状态 */
+let homeTick=null,homeTickDay='';
+function updateHomeCountdown(){
+  const el=$('hRankTm');if(!el)return;
+  const txt=fmtHMS(toMidnightSec());
+  if(el.textContent!==txt)el.textContent=txt;
+  const k=dayKey(new Date());
+  if(homeTickDay&&homeTickDay!==k){
+    homeTickDay=k;
+    try{renderHome()}catch(e){}
+    try{showRankAwardIfAny()}catch(e){}
+  }
+}
+function startHomeTick(){
+  if(homeTick)return;
+  homeTickDay=dayKey(new Date());
+  homeTick=setInterval(()=>{
+    if($('scrHome').classList.contains('on')&&document.visibilityState!=='hidden')updateHomeCountdown();
+    else homeTickDay=dayKey(new Date());
+  },1000);
+}
 function renderHome(){
   settleDailyRank();                 /* 跨天：先结算昨天的排行榜奖励，再渲染今天的首页 */
+  homeTickDay=dayKey(new Date());
   {const s0=save.streak,k0=save.streakKey;syncStreakDay();if(save.streak!==s0||save.streakKey!==k0)persist(true)}
   $('hAva').innerHTML=meAva();
   $('hMedalIco').innerHTML=SVG_BAMBOO;
@@ -4630,8 +4662,9 @@ function goHome(){
   stopTimer();clearHint();clearInterval(rankTick);
   dismissCoach();                     /* 中途回首页：收起未完成的引导，下次进关还能重看 */
   flushResumeSave();                   /* 返回首页：把当前进度（含用时）落盘，下次进关续上 */
+  syncSaveFromLocal();                 /* 其它标签页可能有更新的进度 / 连胜，回首页前同步 */
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
-  renderHome();showScreen('scrHome');
+  renderHome();showScreen('scrHome');startHomeTick();
 }
 function dailyPlayCount(key){
   const m=save.dailyPlays;
@@ -4734,7 +4767,10 @@ $('coach').addEventListener('click',e=>{if(e.target===$('coach'))coachNext()});
 /* 首页 */
 $('hPlay').onclick=()=>{const rl=latestLevelResume();startLevel('level',rl?rl.lvIndex:save.lv)};
 $('hDaily').onclick=startDaily;
-$('hRank').onclick=()=>showRank('level');
+$('hRank').onclick=()=>{
+  syncSaveFromLocal();               /* 进榜前同步本机最新存档：连胜倍率与竹子数保持最新 */
+  showRank('level');
+};
 $('hSet').onclick=openSet;
 $('hAva').onclick=openMe;
 $('actMe').onclick=()=>{$('scrimSet').classList.remove('show');openMe()};
@@ -4832,6 +4868,7 @@ applyTheme(save.theme||'bamboo',true);
 renderRules();
 renderHome();
 showScreen('scrHome');
+startHomeTick();                              /* 首页今日榜倒计时每秒走动 */
 setTimeout(()=>showRankAwardIfAny(),420);     /* 昨日榜单结算奖励：进入首页后弹出 */
 /* 切后台 / 关闭页面时也保存进行中的对局进度（只写本机，避免误触云同步） */
 function saveProgressOnLeave(){
@@ -4841,11 +4878,18 @@ function saveProgressOnLeave(){
   }
 }
 window.addEventListener('pagehide',saveProgressOnLeave);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgressOnLeave()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')saveProgressOnLeave();
+  else if($('scrHome').classList.contains('on')){
+    /* 从后台/微信挂起恢复：重新读本机存档，首页倒计时、榜单与倍率立即刷新 */
+    if(syncSaveFromLocal())renderHome();
+    updateHomeCountdown();
+  }
+});
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-18T13:12+08:00';
+const BUILD='2026-12-18T13:47+08:00';
 (function(){
   const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
   if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
