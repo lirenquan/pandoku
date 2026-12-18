@@ -185,6 +185,22 @@
   }
   .tool .badge.ad svg{width:10px;height:10px;display:block}
   .tool .badge.ad.on{background:#F5A623;box-shadow:0 2px 6px rgba(245,166,35,.42)}
+  /* 标记模式开关：不是道具，无数量；打开时变蓝并亮出「标记」小旗 */
+  .tool.note{color:var(--ink-2);transition:transform .12s,background .18s,color .18s,box-shadow .18s}
+  .tool.note svg{width:24px;height:24px;display:block}
+  .tool.note.on{background:#3E7BD9;color:#fff;box-shadow:0 0 0 3px rgba(62,123,217,.22),0 6px 14px rgba(62,123,217,.38)}
+  .tool.note .nflag{
+    display:none;position:absolute;top:-6px;right:-12px;height:17px;padding:0 6px;border-radius:9px;
+    background:#3E7BD9;color:#fff;font-size:8px;font-weight:900;line-height:17px;letter-spacing:.3px;
+    box-shadow:0 2px 6px rgba(62,123,217,.4);white-space:nowrap;
+  }
+  .tool.note.on .nflag{display:block}
+  /* 标记模式下棋盘描一圈蓝边，提醒「现在只是做笔记」 */
+  .board.noting{box-shadow:0 0 0 2px #3E7BD9,0 0 0 5px rgba(62,123,217,.18),var(--shadow)}
+  /* 草稿熊猫标记：比真熊猫小一圈、半透明、虚线框，一眼能看出是笔记不是已落子 */
+  .cell.pmarked{outline:1.5px dashed rgba(255,255,255,.92);outline-offset:-4px}
+  .cell.pmarked svg{width:62%;height:62%;opacity:.6;filter:saturate(.7)}
+  .cell.pmarked .p-sway,.cell.pmarked .p-eyes,.cell.pmarked .p-pupils{animation:none}
 
   /* ================= 提示（推理）浮层 ================= */
   /* 暗化交给 .app.hinting 逐元素处理，这样目标格可以单独「亮起来」 */
@@ -1073,12 +1089,16 @@
     <div class="tipbar" id="tipbar"></div>
   </div>
 
-  <!-- 道具：熊猫 = 任意落一只熊猫；灯泡 = 一次推理提示 -->
+  <!-- 道具：熊猫 = 任意落一只熊猫；灯泡 = 一次推理提示；中间是「标记模式」开关（不是道具，不计数量） -->
   <div class="tools-wrap">
     <div class="tools">
       <button class="tool" id="toolPanda" title="落一只熊猫（任意位置）" aria-label="落一只熊猫">
         <span id="icoPanda"></span>
         <span class="badge" id="bdPanda">48</span>
+      </button>
+      <button class="tool note" id="toolNote" title="标记模式：只做笔记，不判断对错（单击标排除，双击标熊猫）" aria-label="标记模式" aria-pressed="false">
+        <span id="icoNote"></span>
+        <span class="nflag" id="noteFlag">标记</span>
       </button>
       <button class="tool" id="toolHint" title="提示：哪些格可以排除，以及为什么" aria-label="推理提示">
         <span id="icoHint"></span>
@@ -1601,7 +1621,7 @@ function dailyPuzzle(){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ver:3};
+const save={lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',note:false,resumes:{},ver:3};
 /* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
    生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1660,6 +1680,9 @@ function adoptSave(s){
   save.ver=3;
   if(typeof save.panda!=='number'||save.panda<0||isNaN(save.panda))save.panda=0;
   if(typeof save.hints!=='number'||save.hints<0||isNaN(save.hints))save.hints=0;
+  if(typeof save.note!=='boolean')save.note=false;
+  if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
+  state.note=!!save.note;
 }
 function loadSave(){
   try{
@@ -1694,7 +1717,10 @@ function loadSave(){
   /* 每个用户都有一份默认英文昵称：没有名字（新用户 / 老存档）就分配并立刻落盘，刷新后不换人 */
   let dirty=false;
   if(!save.name.trim()){save.name=genGuestName();dirty=true}
+  if(typeof save.note!=='boolean')save.note=false;
+  if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
   state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
+  state.note=!!save.note;
   if(dirty)persist();
 }
 function persist(skipCloud){
@@ -1782,7 +1808,7 @@ function remoteSaveWins(remote, local){
   return false;
 }
 function adoptCloudSave(remote){
-  const fresh = {lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ava:0,name:'',ver:3,updatedAt:0};
+  const fresh = {lv:0,done:{},daily:{},panda:0,hints:0,medals:0,streak:0,rank:null,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},ver:3,updatedAt:0};
   for(const k of Object.keys(save))delete save[k];
   Object.assign(save, fresh, remote);
   adoptSave(save);
@@ -1801,6 +1827,7 @@ function adoptCloudSave(remote){
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}
   try{renderHome()}catch(e){}
   try{renderHUD()}catch(e){}
+  try{renderNoteUI()}catch(e){}
 }
 async function pushCloudSave(cloud, session){
   const row = {
@@ -2130,7 +2157,8 @@ const SVG_EAT=`
   lvNo:1, sound:true, vib:true, hintOn:true,
   mode:'level',            /* 'level' 关卡模式 | 'daily' 每日挑战 */
   lvIndex:0,               /* 当前关卡下标 */
-  usedItems:0              /* 本局用掉的道具数（用于每日挑战奖励判定） */
+  usedItems:0,             /* 本局用掉的道具数（用于每日挑战奖励判定） */
+  note:false               /* 标记模式开关（不是道具）：打开后单击/双击只做笔记，不判对错 */
 };
 function buildCells(n,region){
   const cs=[];
@@ -2384,6 +2412,10 @@ function renderBoard(){
     if(cell.type==='panda'){
       el.innerHTML=SVG_PANDA;
       if(cell.fresh)el.firstElementChild.classList.add('pop');
+    }else if(cell.type==='pmark'){
+      /* 草稿熊猫标记：只是笔记，不算落子 */
+      el.classList.add('pmarked');
+      el.innerHTML=SVG_PANDA;
     }else if(cell.type==='mark'){
       el.classList.add('marked');
       el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
@@ -2428,6 +2460,30 @@ function renderHUD(){
   /* 道具计数角标：>0 显示数字；=0 时换成广告标识（可看广告时亮色，尚未接入 / 无广告位时置灰） */
   setToolBadge('toolPanda','bdPanda',state.panda,'panda');
   setToolBadge('toolHint','bdHint',state.hints,'hint');
+  renderNoteUI();
+}
+
+/* ================= 标记模式（笔记开关） =================
+   不是道具、不消耗数量，随时可开关；默认关闭。
+   打开后：单击 = 草稿 ✕，双击 = 草稿熊猫（pmark），两者都只是笔记，
+   不扣心、不加分、不判对错、不算通关进度；外观也与真熊猫明显不同。 */
+const SVG_NOTE=`<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20l4.2-1 10.6-10.6a2.2 2.2 0 0 0-3.1-3.1L5 15.8 4 20z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14.4 6.6l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+function renderNoteUI(){
+  const b=$('toolNote');if(!b)return;
+  b.classList.toggle('on',!!state.note);
+  b.setAttribute('aria-pressed',state.note?'true':'false');
+  $board.classList.toggle('noting',!!state.note);
+}
+function toggleNote(){
+  if(state.over||state.won)return;
+  if(coachSteps){toast('教学关先按正常规则操作，过关后再用标记模式',true);return}
+  if(!state.level){return}
+  state.note=!state.note;
+  save.note=state.note;
+  renderNoteUI();
+  sfxMark();
+  toast(state.note?'标记模式已开启：只做笔记，不判断对错':'标记模式已关闭：恢复正式作答');
+  queueResumeSave();
 }
 const SVG_ADTAG=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="14" rx="4" fill="currentColor"/><path d="M10 8.8l5.4 3.2-5.4 3.2z" fill="#fff"/></svg>`;
 function setToolBadge(toolId,badgeId,count,kind){
@@ -2504,12 +2560,29 @@ function setMark(r,c,value,quiet){
   if(quiet)sfxDrag();
   else if(value==='mark')sfxMark();
   else sfxUnmark();
+  queueResumeSave();
+}
+/* 标记模式下的双击：放 / 取消一只草稿熊猫（pmark）。
+   草稿不参与行/列/色块/相邻校验，不扣心、不加分、不算通关。 */
+function togglePandaNote(r,c){
+  if(state.over||state.won||!state.level)return;
+  const cell=state.cells[r][c];
+  if(cell.type==='panda')return;                 /* 已落定的真熊猫不会被草稿覆盖 */
+  if(cell.type==='pmark'){
+    cell.type='empty';cell.bad=false;
+    renderBoard();sfxUnmark();buzz(10);
+  }else{
+    cell.type='pmark';cell.bad=false;
+    renderBoard();sfxDrag();buzz(12);
+  }
+  queueResumeSave();
 }
 /* 只更新一个格子的 ✕ 显示（不重建 DOM，不打断指针捕获） */
 function paintCellMark(r,c){
   const el=cellEl(r,c);if(!el)return;
   const cell=state.cells[r][c];
   el.classList.toggle('marked',cell.type==='mark');
+  el.classList.remove('pmarked');                /* 拖动改写了草稿熊猫格：桌面具与虚线框 */
   if(cell.type==='mark')el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
   else el.innerHTML='';
 }
@@ -2519,6 +2592,7 @@ function placePanda(r,c){
   if(cell.type==='panda'){
     cell.type='empty';state.score=Math.max(0,state.score-1000);renderBoard();
     sfxUnpanda();
+    queueResumeSave();
     return;
   }
   cell.type='empty';
@@ -2534,7 +2608,10 @@ function placePanda(r,c){
     renderHUD();
     sfxWrong();
     toast(v||'这格不对哦，再推一推',true);
-    if(state.hearts===0){state.over=true;stopTimer();setTimeout(showLose,700)}
+    if(state.hearts===0){
+      state.over=true;stopTimer();clearResume();queueResumeSave();
+      setTimeout(showLose,700);
+    }else queueResumeSave();
     return;
   }
   cell.type='panda';cell.fresh=true;
@@ -2543,7 +2620,8 @@ function placePanda(r,c){
   sfxPanda();
   renderBoard();
   coachAction('panda',r,c);
-  if(checkWin()){state.won=true;stopTimer();setTimeout(showWin,650)}
+  if(checkWin()){state.won=true;stopTimer();clearResume();setTimeout(showWin,650)}
+  else queueResumeSave();
 }
 
 $board.addEventListener('pointerdown',e=>{
@@ -2597,15 +2675,16 @@ window.addEventListener('pointerup',()=>{
   const now=Date.now();
   if(lastTap&&lastTap.r===ps.r&&lastTap.c===ps.c&&(now-lastTap.t)<DOUBLE_MS){
     clearTimeout(tapTimer);tapTimer=null;lastTap=null;
-    placePanda(ps.r,ps.c);
+    if(state.note)togglePandaNote(ps.r,ps.c);      /* 标记模式：双击只标一只「草稿熊猫」 */
+    else placePanda(ps.r,ps.c);
   }else{
     lastTap={r:ps.r,c:ps.c,t:now};
     tapTimer=setTimeout(()=>{
       tapTimer=null;lastTap=null;
       const cur=state.cells[ps.r][ps.c].type;
-      const val=cur==='mark'?'empty':'mark';
+      const val=(cur==='mark'||cur==='pmark')?'empty':'mark';
       setMark(ps.r,ps.c,val);
-      coachAction(val==='mark'?'mark':'unmark',ps.r,ps.c);
+      if(!state.note)coachAction(val==='mark'?'mark':'unmark',ps.r,ps.c);
     },DOUBLE_MS);
   }
 });
@@ -2768,6 +2847,7 @@ function usePanda(){
   if(!free){
     if(state.panda<=0){adRefillProp('panda');return}
     state.panda--;state.usedItems++;                /* 点击即扣 */
+    queueResumeSave();
   }
   sfxItem();
   const n=state.n,sol=state.level.sol,all=[],open=[];
@@ -2775,7 +2855,7 @@ function usePanda(){
     const c=sol[r];
     if(state.cells[r][c].type==='panda')continue;
     all.push([r,c]);
-    if(state.cells[r][c].type==='empty')open.push([r,c]);
+    if(state.cells[r][c].type==='empty'||state.cells[r][c].type==='pmark')open.push([r,c]);
   }
   if(!all.length){renderHUD();toast('熊猫已经全部归位啦');demoDone('panda');return}
   const pool=open.length?open:all;
@@ -2971,7 +3051,13 @@ function countFromState(cells,cap){
 }
 
 function findHint(){
-  const n=state.n,cells=state.cells,region=state.level.region,sol=state.level.sol;
+  const n=state.n;
+  /* 草稿熊猫（pmark）只是笔记：推理时按空格处理，不参与排除/占位 */
+  const src=state.cells;
+  const cells=src.some(row=>row.some(x=>x.type==='pmark'))
+    ? src.map(row=>row.map(x=>x.type==='pmark'?Object.assign({},x,{type:'empty'}):x))
+    : src;
+  const region=state.level.region,sol=state.level.sol;
   const {cand,rowP,colP,regP,pandas}=computeCand(cells);
   const isEmpty=(r,c)=>cells[r][c].type==='empty';
   const safe=list=>list.length>0&&(HINT_UNSAFE||list.every(([r,c])=>sol[r]!==c));  /* 绝不排除真解格 */
@@ -3220,6 +3306,7 @@ function useHint(){
   if(!free){
     if(state.hints<=0){adRefillProp('hint');return}
     state.hints--;state.usedItems++;                /* 点击即扣，取消或不用也不退 */
+    queueResumeSave();
   }
   sfxHint();
   /* 提示浮层期间棋盘不可操作：清掉挂起的单击判定，避免浮层消失后补触发一次排除 */
@@ -3266,6 +3353,7 @@ function applyHint(){
   }
   buzz(20);
   sfxApply();
+  queueResumeSave();
 }
 
 /* ================= 提示条 ================= */
@@ -3279,10 +3367,107 @@ function showTip(html){
   clearTimeout(tipTimer);tipTimer=setTimeout(()=>t.classList.remove('show'),2600);
 }
 
+/* ================= 进行中的对局快照（返回后再次进入可续玩） =================
+   - 每次落子 / 标记 / 用道具 / 每隔 5 秒用时，都把当前这一局写进 save.resumes[键]；
+   - 键：关卡 'l:关卡下标'、每日挑战 'd:日期'；保留最近 8 份，随存档一起云同步；
+   - 通关 / 失败 / 点「重新开始（重玩本关）」都会清掉对应快照；
+   - 教学关（1~3）不存快照：引导步骤需要从头完整走一遍。 */
+function dailyTodayKey(){try{return dailyInfo().key}catch(e){return ''}}
+function resumeKeyFor(mode){return mode==='daily'?('d:'+dailyTodayKey()):('l:'+state.lvIndex)}
+function snapshotResume(){
+  try{
+    if(!state.level||!state.cells||!state.cells.length)return;
+    if(state.over||state.won)return;
+    if(state.mode==='level'){
+      const L=LEVELS[state.lvIndex];
+      if(!L||L.tutorial)return;
+    }
+    const k=resumeKeyFor(state.mode);if(!k)return;
+    if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
+    const rows=state.cells.map(row=>row.map(cell=>
+      cell.type==='panda'?'P':(cell.type==='mark'?(cell.bad?'!':'m'):(cell.type==='pmark'?'d':'.'))).join(''));
+    save.resumes[k]={
+      mode:state.mode,lvIndex:state.lvIndex,day:state.mode==='daily'?dailyTodayKey():'',
+      n:state.n,rows,hearts:state.hearts,score:state.score,mistakes:state.mistakes,
+      elapsed:state.elapsed||0,usedItems:state.usedItems||0,at:Date.now()
+    };
+    const keys=Object.keys(save.resumes);
+    if(keys.length>8){
+      keys.sort((a,b)=>((save.resumes[a]&&save.resumes[a].at)||0)-((save.resumes[b]&&save.resumes[b].at)||0));
+      keys.slice(0,keys.length-8).forEach(x=>delete save.resumes[x]);
+    }
+  }catch(e){}
+}
+function clearResume(){
+  try{
+    if(save.resumes&&typeof save.resumes==='object'){
+      const k=resumeKeyFor(state.mode);
+      if(k&&save.resumes[k])delete save.resumes[k];
+    }
+  }catch(e){}
+}
+let resumeSaveTm=0;
+function queueResumeSave(){
+  if(resumeSaveTm)return;             /* 180ms 内的连续操作合并成一次落盘（拖动时读的始终是最新状态） */
+  resumeSaveTm=setTimeout(()=>{resumeSaveTm=0;snapshotResume();persist()},180);
+}
+function flushResumeSave(){
+  clearTimeout(resumeSaveTm);resumeSaveTm=0;
+  snapshotResume();
+  persist();
+}
+function readResume(mode,lv,idx){
+  try{
+    if(mode==='level'){const L=LEVELS[idx];if(!L||L.tutorial)return null}
+    const k=resumeKeyFor(mode);
+    const rs=save.resumes&&save.resumes[k];
+    if(!rs||rs.mode!==mode||rs.n!==lv.n)return null;
+    if(mode==='level'&&rs.lvIndex!==idx)return null;
+    if(mode==='daily'&&rs.day!==dailyTodayKey())return null;
+    if(!Array.isArray(rs.rows)||rs.rows.length!==lv.n)return null;
+    const cells=buildCells(lv.n,lv.region);
+    for(let r=0;r<lv.n;r++){
+      const row=String(rs.rows[r]||'');
+      if(row.length!==lv.n)return null;
+      for(let c=0;c<lv.n;c++){
+        const ch=row[c],cell=cells[r][c];
+        if(ch==='P')cell.type='panda';
+        else if(ch==='m')cell.type='mark';
+        else if(ch==='!'){cell.type='mark';cell.bad=true}
+        else if(ch==='d')cell.type='pmark';
+      }
+    }
+    return {cells,
+      hearts:Math.max(1,Math.min(3,rs.hearts|0)),
+      score:Math.max(0,rs.score|0),
+      mistakes:Math.max(0,rs.mistakes|0),
+      elapsed:Math.max(0,rs.elapsed|0),
+      usedItems:Math.max(0,rs.usedItems|0)};
+  }catch(e){return null}
+}
+function latestLevelResume(){
+  try{
+    const rs=save.resumes;if(!rs||typeof rs!=='object')return null;
+    let best=null;
+    for(const k of Object.keys(rs)){
+      const s=rs[k];
+      if(!s||s.mode!=='level'||typeof s.lvIndex!=='number')continue;
+      const L=LEVELS[s.lvIndex];
+      if(!L||L.tutorial||k!=='l:'+s.lvIndex)continue;
+      if(!best||(s.at||0)>(best.at||0))best=s;
+    }
+    return best;
+  }catch(e){return null}
+}
+
 /* ================= 计时 ================= */
 function startTimer(){
-  stopTimer();state.elapsed=0;
-  state.timer=setInterval(()=>state.elapsed++,1000);
+  stopTimer();
+  state.timer=setInterval(()=>{
+    state.elapsed++;
+    /* 每 5 秒把用时写回本机快照（只写本机，不频繁触发云同步） */
+    if(state.elapsed%5===0&&state.level&&!state.over&&!state.won){snapshotResume();persist(true)}
+  },1000);
 }
 function stopTimer(){clearInterval(state.timer);state.timer=null}
 function fmtTime(s){
@@ -3298,6 +3483,8 @@ function showScreen(id){
 /* 开一局。mode='level' 用关卡号确定性取题；mode='daily' 用当天日期取 12×12 */
 function startLevel(mode,idx){
   clearTimeout(tapTimer);tapTimer=null;lastTap=null;pointerStart=null;
+  /* 切关前把上一关还没来得及落盘的进度先存好 */
+  if(resumeSaveTm){clearTimeout(resumeSaveTm);resumeSaveTm=0;snapshotResume();persist(true)}
   clearHint();
   dismissCoach();
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
@@ -3320,13 +3507,22 @@ function startLevel(mode,idx){
     state.level=lv;
     state.n=lv.n;
     state.regionColor=colorRegions(lv.n,mode==='daily'?dayIndex(dailyInfo().key)*31+7:LEVELS[state.lvIndex].seed);
-    state.cells=buildCells(state.n,lv.region);
-    state.hearts=3;state.score=0;state.mistakes=0;state.usedItems=0;
+    const L=mode==='level'?LEVELS[state.lvIndex]:null;
+    const saved=readResume(mode,lv,state.lvIndex);
+    state.cells=saved?saved.cells:buildCells(state.n,lv.region);
+    state.hearts=saved?saved.hearts:3;
+    state.score=saved?saved.score:0;
+    state.mistakes=saved?saved.mistakes:0;
+    state.usedItems=saved?saved.usedItems:0;
+    state.elapsed=saved?saved.elapsed:0;
     state.over=false;state.won=false;
+    /* 教学关必须按真实规则走引导：强制退出标记模式 */
+    if(L&&L.tutorial&&state.note){state.note=false;save.note=false}
+    renderNoteUI();
+    if(!saved)clearResume();                       /* 无有效快照：清掉同键的过期残档 */
     renderDiff();
     renderBoard();
     $('loading').classList.remove('show');
-    const L=mode==='level'?LEVELS[state.lvIndex]:null;
     /* 进关百叶窗：木百叶自上而下翻开，翻完再开始计时 / 弹引导 / 提示条 */
     playBlinds(()=>{
       if(state.level!==lv)return;                 /* 期间已切关则作废 */
@@ -3334,7 +3530,9 @@ function startLevel(mode,idx){
       /* 第 1~3 关：进入关卡后先做引导（引导期间计时暂停） */
       if(L&&L.tutorial)startCoach(L.id);
       if(!lv.unique)toast('此尺寸解不唯一，仍按隐藏解校验');
-      if(mode==='level'){
+      if(saved){
+        setTimeout(()=>showTip('已续上上次进度 · 接着往下推'),500);
+      }else if(mode==='level'){
         /* 教学关的奖励是道具，规则由引导讲；第 4 关起才是竹子 */
         if(L.tutorial)setTimeout(()=>showTip('教学关 · 通关送 '+SVG_PANDA+SVG_BULB+' 各 1 个'),500);
         else if(L.hard)setTimeout(()=>showTip('<em>困难关</em> · 10 只熊猫，推理更深'),500);
@@ -3349,10 +3547,11 @@ function newGame(){startLevel('level',state.lvIndex)}
 function resetLevel(){
   if(!state.level)return;
   clearHint();
+  clearResume();                                  /* 「重玩本关」= 丢弃上次进度，重新开始 */
   state.cells=buildCells(state.n,state.level.region);
-  state.hearts=3;state.score=0;state.mistakes=0;state.usedItems=0;
+  state.hearts=3;state.score=0;state.mistakes=0;state.usedItems=0;state.elapsed=0;
   state.over=false;state.won=false;
-  renderBoard();startTimer();
+  renderBoard();startTimer();persist();
 }
 
 /* ================= 主题（玩的过程中随时切换） ================= */
@@ -3935,12 +4134,14 @@ function showWin(){
   }
   lastClaim=claim;
   resultRw=rw;
+  clearResume();                       /* 本局结束：清掉进行中快照，下次进入是新的一局 */
   persist();
   renderHUD();
   playEat(()=>showRank(state.mode,claim,true));
 }
 function showLose(){
   save.streak=0;                       /* 失败 → 连胜清零，下一轮从 x1 开始 */
+  clearResume();
   persist();
   sfxLose();
   toast('心用完了 · 连胜已清零',true);
@@ -4150,11 +4351,12 @@ function renderHome(){
   $('hRankIco').innerHTML=SVG_CLOCK;
   const capIco=$('hRankCapIco');if(capIco)capIco.innerHTML=SVG_BAMBOO_S;
   $('hRankTm').textContent=fmtHMS(toMidnightSec());
-  const L=LEVELS[save.lv]||LEVELS[0];
+  const rl=latestLevelResume();
+  const L=LEVELS[rl?rl.lvIndex:save.lv]||LEVELS[0];
   $('hTab').textContent=L.hard?('困难关 · 找 '+L.n+' 只熊猫'):(L.n+'×'+L.n+' 找 '+L.n+' 只熊猫');
   $('hTab').classList.toggle('hard',!!L.hard);
   $('hPlay').classList.toggle('hard',!!L.hard);
-  $('hPlay').textContent='第 '+L.id+' 关';
+  $('hPlay').textContent=rl?('继续第 '+L.id+' 关'):('第 '+L.id+' 关');
   const {key}=dailyInfo();
   const d=save.daily[key];
   const unlocked=dailyUnlocked();
@@ -4187,6 +4389,7 @@ function renderLevels(){
 }
 function goHome(){
   stopTimer();clearHint();clearInterval(rankTick);
+  flushResumeSave();                   /* 返回首页：把当前进度（含用时）落盘，下次进关续上 */
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   renderHome();showScreen('scrHome');
 }
@@ -4243,6 +4446,8 @@ $('icoHint').innerHTML=SVG_BULB;
 $('rkTimeIco').innerHTML=SVG_CLOCK;
 $('toolPanda').onclick=usePanda;
 $('toolHint').onclick=useHint;
+$('toolNote').onclick=toggleNote;
+$('icoNote').innerHTML=SVG_NOTE;
 $('hintApply').onclick=applyHint;
 $('btnSet').onclick=openSet;
 $('btnBack').onclick=openExit;
@@ -4264,7 +4469,7 @@ $('coachSkip').onclick=endCoach;
 $('coach').addEventListener('click',e=>{if(e.target===$('coach'))coachNext()});
 
 /* 首页 */
-$('hPlay').onclick=()=>startLevel('level',save.lv);
+$('hPlay').onclick=()=>{const rl=latestLevelResume();startLevel('level',rl?rl.lvIndex:save.lv)};
 $('hDaily').onclick=startDaily;
 $('hRank').onclick=()=>showRank('level');
 $('hSet').onclick=openSet;
@@ -4279,6 +4484,8 @@ function closeSet(){
 }
 function openExit(){
   stopTimer();
+  snapshotResume();                    /* 打开暂停菜单时顺手把当前进度和用时存好 */
+  persist(true);
   const over=!!state.over;
   $('exitTitle').textContent=over?'心用完了':'暂停一下';
   $('exitSub').textContent=over?'别灰心，重新开始或回首页歇一歇':'歇口气，随时回来继续闯关';
@@ -4356,6 +4563,15 @@ applyTheme(save.theme||'bamboo',true);
 renderRules();
 renderHome();
 showScreen('scrHome');
+/* 切后台 / 关闭页面时也保存进行中的对局进度（只写本机，避免误触云同步） */
+function saveProgressOnLeave(){
+  if($('scrGame').classList.contains('on')&&state.level&&!state.over&&!state.won){
+    snapshotResume();
+    persist(true);
+  }
+}
+window.addEventListener('pagehide',saveProgressOnLeave);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgressOnLeave()});
 initCloud();
 </script>
 </body>
