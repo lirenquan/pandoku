@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-18T18:12+08:00">
+<meta name="pandoku-build" content="2026-12-18T18:26+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -110,18 +110,20 @@
     transition:filter .12s;
   }
   .cell:active{filter:brightness(.9)}
-  .cell .x{
+  .cell > .x{
     width:56%;height:56%;opacity:0;transform:scale(.4);
     transition:transform .14s cubic-bezier(.34,1.56,.64,1),opacity .12s;
   }
-  .cell.marked .x{opacity:1;transform:scale(1)}
-  /* 笔记模式的小号 ✕：约为正式 ✕ 的一半大小（28% vs 56%），靠格子下沿放置，一眼可辨 */
-  .cell.nmarked{place-items:end center;padding-bottom:5%}
-  .cell.nmarked .x{width:28%;height:28%}
-  .cell.nmarked.marked .x{opacity:.8}
+  .cell.marked > .x{opacity:1;transform:scale(1)}
+  /* 笔记标记是独立一层（cell.note）：与正式 ✕ / 熊猫互不覆盖，可同时存在；
+     笔记小 ✕ 约为正式 ✕ 的一半大小（28% vs 56%），靠格子下沿放置，一眼可辨 */
+  .cell > .nl{position:absolute;left:0;right:0;bottom:4%;display:flex;justify-content:center;pointer-events:none}
+  .cell > .nl svg{display:block;height:auto}
+  .cell.nmarked > .nl{bottom:5%}
+  .cell.nmarked > .nl .x{width:28%;opacity:.8;transform:none}
   .cell .panda{width:84%;height:84%}
-  .cell.bad .x{opacity:1;transform:scale(1.25)}
-  .cell.bad .x path{stroke:#E5484D}
+  .cell.bad > .x{opacity:1;transform:scale(1.25)}
+  .cell.bad > .x path{stroke:#E5484D}
   .cell.shake{animation:shake .38s}
   @keyframes shake{
     0%,100%{transform:translateX(0)}
@@ -207,9 +209,9 @@
   .tool.note.on .nflag{display:block}
   /* 标记模式下棋盘描一圈蓝边，提醒「现在只是做笔记」 */
   .board.noting{box-shadow:0 0 0 2px #3E7BD9,0 0 0 5px rgba(62,123,217,.18),var(--shadow)}
-  /* 草稿熊猫标记：约为真熊猫一半大小（42% vs 84%）、半透明、贴近格子下沿，一眼能看出是笔记 */
-  .cell.pmarked{place-items:end center;padding-bottom:4%;outline:1.5px dashed rgba(255,255,255,.9);outline-offset:-3px}
-  .cell.pmarked svg{width:42%;height:42%;opacity:.58;filter:saturate(.72)}
+  /* 草稿熊猫标记（笔记层）：约为真熊猫一半大小（42% vs 84%）、半透明、贴近格子下沿，一眼能看出是笔记 */
+  .cell.pmarked{outline:1.5px dashed rgba(255,255,255,.9);outline-offset:-3px}
+  .cell.pmarked > .nl svg{width:42%;height:auto;opacity:.58;filter:saturate(.72)}
   .cell.pmarked .p-sway,.cell.pmarked .p-eyes,.cell.pmarked .p-pupils{animation:none}
 
   /* ================= 提示（推理）浮层 ================= */
@@ -2214,7 +2216,7 @@ function buildCells(n,region){
   const cs=[];
   for(let r=0;r<n;r++){
     const row=[];
-    for(let c=0;c<n;c++)row.push({type:'empty',region:region[r][c],r,c,bad:false,fresh:false});
+    for(let c=0;c<n;c++)row.push({type:'empty',region:region[r][c],r,c,bad:false,fresh:false,note:''});
     cs.push(row);
   }
   return cs;
@@ -2459,26 +2461,28 @@ function renderBoard(){
     const el=document.createElement('div');
     el.className='cell';
     el.style.setProperty('--c',PALETTE[state.regionColor[cell.region]]);
+    /* 正式层（cell.type）：熊猫 / 正式 ✕（含标错） */
     if(cell.type==='panda'){
       el.innerHTML=SVG_PANDA;
       if(cell.fresh)el.firstElementChild.classList.add('pop');
-    }else if(cell.type==='pmark'){
-      /* 草稿熊猫标记：只是笔记，不算落子 */
-      el.classList.add('pmarked');
-      el.innerHTML=SVG_PANDA;
     }else if(cell.type==='mark'){
       el.classList.add('marked');
+      if(cell.bad)el.classList.add('bad');
       el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
-    }else if(cell.type==='nmark'){
-      /* 笔记模式的小号 ✕：只是草稿，不参与正式排除判定 */
-      el.classList.add('marked','nmarked');
-      el.innerHTML=SVG_X;
+    }
+    /* 笔记层（cell.note）：小号 ✕ / 草稿熊猫，独立叠加在正式层之上，互不覆盖 */
+    if(cell.note==='nmark'||cell.note==='pmark'){
+      el.classList.add(cell.note==='nmark'?'nmarked':'pmarked');
+      const ns=document.createElement('span');
+      ns.className='nl';
+      ns.innerHTML=cell.note==='nmark'?SVG_X:SVG_PANDA;
+      el.appendChild(ns);
     }
     if(H){
       const k=r+','+c;
       if(H.targets.has(k)){
         el.classList.add(H.type==='unmark'?'h-err':'h-target');
-        if(cell.type==='empty')el.innerHTML=SVG_X;      /* 预览：将被排除 */
+        if(cell.type==='empty'&&!cell.note)el.innerHTML=SVG_X;      /* 预览：将被排除（已有笔记草稿时不覆盖） */
       }else if(H.focus.has(k)){
         el.classList.add('h-focus');
       }
@@ -2534,17 +2538,16 @@ function renderNoteUI(){
     t.setAttribute('aria-disabled',state.note?'true':'false');
   });
 }
-/* 清除标记按钮（在标记开关旁边）：只清掉「笔记模式」下打的草稿（小号 ✕ nmark、草稿熊猫 pmark）。
-   开启笔记模式之前留下的正式排除 ✕（mark / 标错 !）与真熊猫都保留，避免一键误删正式作答。 */
+/* 清除标记按钮（在标记开关旁边）：只清掉「笔记层」（小号 ✕ nmark、草稿熊猫 pmark）。
+   正式层（正式排除 ✕ mark / 标错 ! / 真熊猫）即使和笔记在同一格也保留。 */
 const SVG_CLEAR=`<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.6 15.4l6.7-9.5a1.9 1.9 0 0 1 2.7-.35l4 2.8a1.9 1.9 0 0 1 .35 2.7l-5.4 7.6a2 2 0 0 1-1.6.8H6.4a2.4 2.4 0 0 1-1.8-4.05z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.6 9.2l6 4.2M13.5 19.2h6.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
 function clearAllMarks(){
   if(state.over||state.won||!state.level||state.hint)return;
   let cnt=0,formal=0;
   for(let r=0;r<state.n;r++)for(let c=0;c<state.n;c++){
     const cell=state.cells[r][c];
-    if(cell.type==='nmark'||cell.type==='pmark'){
-      cell.type='empty';cell.bad=false;cnt++;
-    }else if(cell.type==='mark')formal++;
+    if(cell.note){cell.note='';cnt++;}
+    if(cell.type==='mark')formal++;
   }
   if(!cnt){
     sfxDeny();
@@ -2640,10 +2643,22 @@ const DOUBLE_MS=260,DRAG_THD=8;
 let tapTimer=null,lastTap=null,pointerStart=null,dragging=false,dragCells=new Set();
 
 function setMark(r,c,value,quiet){
+  /* value：正式层 'mark'（打 ✕）/ 'empty'（取消 ✕）；笔记层 'nmark'（小 ✕）/ 'nempty'（取消小 ✕）。
+     两层互不影响：在已有正式 ✕ 的格子上开笔记，只会给 cell.note 加草稿，不会动 cell.type。 */
   const cell=state.cells[r][c];
-  if(cell.type==='panda')return;
-  if(cell.type===value)return;
-  cell.type=value;cell.bad=false;
+  if(cell.type==='panda')return;                 /* 真熊猫格不接受任何标记 */
+  if(value==='nmark'||value==='nempty'){
+    if(value==='nmark'){
+      if(cell.note==='nmark')return;
+      cell.note='nmark';
+    }else{
+      if(cell.note!=='nmark')return;
+      cell.note='';
+    }
+  }else{
+    if(cell.type===value)return;
+    cell.type=value;cell.bad=false;
+  }
   /* 拖动中用局部更新：整盘重建会移除按下时的格子，导致触屏的隐式指针捕获丢失、拖动中断 */
   if(quiet)paintCellMark(r,c);
   else renderBoard();
@@ -2652,34 +2667,38 @@ function setMark(r,c,value,quiet){
   else sfxUnmark();
   queueResumeSave();
 }
-/* 标记模式下的双击：放 / 取消一只草稿熊猫（pmark）。
-   草稿不参与行/列/色块/相邻校验，不扣心、不加分、不算通关。 */
+/* 标记模式下的双击：放 / 取消一只草稿熊猫（笔记层 cell.note='pmark'）。
+   草稿不参与行/列/色块/相邻校验，不扣心、不加分、不算通关；也不会覆盖同格的正式 ✕。 */
 function togglePandaNote(r,c){
   if(state.over||state.won||!state.level)return;
   const cell=state.cells[r][c];
-  if(cell.type==='panda')return;                 /* 已落定的真熊猫不会被草稿覆盖 */
-  if(cell.type==='pmark'){
-    cell.type='empty';cell.bad=false;
+  if(cell.type==='panda')return;                 /* 已落定的真熊猫上不再叠草稿 */
+  if(cell.note==='pmark'){
+    cell.note='';
     renderBoard();sfxUnmark();buzz(10);
   }else{
-    cell.type='pmark';cell.bad=false;
+    cell.note='pmark';
     renderBoard();sfxDrag();buzz(12);
     coachAction('notePanda',r,c);
   }
   queueResumeSave();
 }
-/* 只更新一个格子的 ✕ 显示（不重建 DOM，不打断指针捕获） */
+/* 只更新一个格子的显示（不重建 DOM，不打断指针捕获）；正式层与笔记层同时重画 */
 function paintCellMark(r,c){
   const el=cellEl(r,c);if(!el)return;
   const cell=state.cells[r][c];
-  const mk=cell.type==='mark',nk=cell.type==='nmark';
-  el.classList.toggle('marked',mk||nk);
-  el.classList.toggle('nmarked',nk);
+  const mk=cell.type==='mark';
+  el.classList.toggle('marked',mk);
   el.classList.toggle('bad',!!(mk&&cell.bad));
-  el.classList.remove('pmarked');                /* 拖动改写了草稿熊猫格：桌面具与虚线框 */
-  if(mk)el.innerHTML=cell.bad?SVG_X_RED:SVG_X;
-  else if(nk)el.innerHTML=SVG_X;
-  else el.innerHTML='';
+  el.classList.toggle('nmarked',cell.note==='nmark');
+  el.classList.toggle('pmarked',cell.note==='pmark');
+  el.innerHTML=cell.type==='panda'?SVG_PANDA:(mk?(cell.bad?SVG_X_RED:SVG_X):'');
+  if(cell.note==='nmark'||cell.note==='pmark'){
+    const ns=document.createElement('span');
+    ns.className='nl';
+    ns.innerHTML=cell.note==='nmark'?SVG_X:SVG_PANDA;
+    el.appendChild(ns);
+  }
 }
 function placePanda(r,c){
   if(state.over||state.won||!state.level)return;
@@ -2690,7 +2709,7 @@ function placePanda(r,c){
     queueResumeSave();
     return;
   }
-  cell.type='empty';
+  cell.type='empty';cell.bad=false;cell.note='';
   const v=ruleViolation(r,c);
   const ok=state.level.sol[r]===c;
   if(v||!ok){
@@ -2726,8 +2745,9 @@ $board.addEventListener('pointerdown',e=>{
   const r=+t.dataset.r,c=+t.dataset.c;
   const startType=state.cells[r][c].type;
   pointerStart={x:e.clientX,y:e.clientY,r,c,
+    /* 笔记模式只操作笔记层（nmark/nempty），不动正式层；普通模式只操作正式层（mark/empty），不动笔记层 */
     markValue:state.note
-      ? (startType==='nmark'?'empty':'nmark')
+      ? (state.cells[r][c].note==='nmark'?'nempty':'nmark')
       : (startType==='mark'?'empty':'mark'),lastKey:null};
   dragging=false;dragCells.clear();
   /* 触屏必做：把指针捕获到棋盘本体（它不会因重绘消失），
@@ -2779,12 +2799,17 @@ window.addEventListener('pointerup',()=>{
     lastTap={r:ps.r,c:ps.c,t:now};
     tapTimer=setTimeout(()=>{
       tapTimer=null;lastTap=null;
-      const cur=state.cells[ps.r][ps.c].type;
-      const val=state.note
-        ? ((cur==='nmark'||cur==='mark'||cur==='pmark')?'empty':'nmark')
-        : ((cur==='mark'||cur==='pmark')?'empty':'mark');
+      const cur=state.cells[ps.r][ps.c];
+      let val,act;
+      if(state.note){
+        if(cur.note==='nmark'){val='nempty';act='unmark';}
+        else{val='nmark';act='noteMark';}
+      }else{
+        if(cur.type==='mark'){val='empty';act='unmark';}
+        else{val='mark';act='mark';}
+      }
       setMark(ps.r,ps.c,val);
-      coachAction(state.note?(val==='nmark'?'noteMark':'unmark'):(val==='mark'?'mark':'unmark'),ps.r,ps.c);
+      coachAction(act,ps.r,ps.c);
     },DOUBLE_MS);
   }
 });
@@ -2956,7 +2981,7 @@ function usePanda(){
     const c=sol[r];
     if(state.cells[r][c].type==='panda')continue;
     all.push([r,c]);
-    if(state.cells[r][c].type==='empty'||state.cells[r][c].type==='pmark'||state.cells[r][c].type==='nmark')open.push([r,c]);
+    if(state.cells[r][c].type==='empty')open.push([r,c]);
   }
   if(!all.length){renderHUD();toast('熊猫已经全部归位啦');demoDone('panda');return}
   const pool=open.length?open:all;
@@ -3153,11 +3178,8 @@ function countFromState(cells,cap){
 
 function findHint(){
   const n=state.n;
-  /* 草稿熊猫（pmark）与笔记小 ✕（nmark）只是笔记：推理时都按空格处理，不参与排除/占位 */
-  const src=state.cells;
-  const cells=src.some(row=>row.some(x=>x.type==='pmark'||x.type==='nmark'))
-    ? src.map(row=>row.map(x=>(x.type==='pmark'||x.type==='nmark')?Object.assign({},x,{type:'empty'}):x))
-    : src;
+  /* 笔记层（cell.note）只是草稿，推理只看正式层 cell.type：笔记小 ✕ / 草稿熊猫天然按空格处理 */
+  const cells=state.cells;
   const region=state.level.region,sol=state.level.sol;
   const {cand,rowP,colP,regP,pandas}=computeCand(cells);
   const isEmpty=(r,c)=>cells[r][c].type==='empty';
@@ -3486,8 +3508,13 @@ function snapshotResume(){
     }
     const k=resumeKeyFor(state.mode);if(!k)return;
     if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
-    const rows=state.cells.map(row=>row.map(cell=>
-      cell.type==='panda'?'P':(cell.type==='mark'?(cell.bad?'!':'m'):(cell.type==='pmark'?'d':(cell.type==='nmark'?'n':'.')))).join(''));
+    /* 每格 2 个字符：正式层（P 熊猫 / m 正式✕ / ! 标错 / . 空）+ 笔记层（n 笔记小✕ / d 草稿熊猫 / . 无）
+       两层独立编码，同一格可同时有正式 ✕ 和笔记草稿。旧版 1 字符/格 的快照在 readResume 里仍可读。 */
+    const rows=state.cells.map(row=>row.map(cell=>{
+      const f=cell.type==='panda'?'P':(cell.type==='mark'?(cell.bad?'!':'m'):'.');
+      const nt=cell.note==='nmark'?'n':(cell.note==='pmark'?'d':'.');
+      return f+nt;
+    }).join(''));
     save.resumes[k]={
       mode:state.mode,lvIndex:state.lvIndex,day:state.mode==='daily'?dailyTodayKey():'',
       n:state.n,rows,hearts:state.hearts,score:state.score,mistakes:state.mistakes,
@@ -3530,14 +3557,25 @@ function readResume(mode,lv,idx){
     const cells=buildCells(lv.n,lv.region);
     for(let r=0;r<lv.n;r++){
       const row=String(rs.rows[r]||'');
-      if(row.length!==lv.n)return null;
+      const dual=row.length===lv.n*2;                  /* 新版：2 字符/格（正式层+笔记层）；否则按旧版 1 字符/格 */
+      if(row.length!==lv.n&&!dual)return null;
       for(let c=0;c<lv.n;c++){
-        const ch=row[c],cell=cells[r][c];
-        if(ch==='P')cell.type='panda';
-        else if(ch==='m')cell.type='mark';
-        else if(ch==='!'){cell.type='mark';cell.bad=true}
-        else if(ch==='d')cell.type='pmark';
-        else if(ch==='n')cell.type='nmark';
+        const cell=cells[r][c];
+        if(dual){
+          const f=row[c*2],nt=row[c*2+1];
+          if(f==='P')cell.type='panda';
+          else if(f==='m')cell.type='mark';
+          else if(f==='!'){cell.type='mark';cell.bad=true}
+          if(nt==='n')cell.note='nmark';
+          else if(nt==='d')cell.note='pmark';
+        }else{
+          const ch=row[c];
+          if(ch==='P')cell.type='panda';
+          else if(ch==='m')cell.type='mark';
+          else if(ch==='!'){cell.type='mark';cell.bad=true}
+          else if(ch==='d')cell.note='pmark';            /* 旧快照里的笔记标记归到笔记层 */
+          else if(ch==='n')cell.note='nmark';
+        }
       }
     }
     return {cells,
@@ -4377,24 +4415,24 @@ function coachTargetFor(s){
     return {r:0,c:sol[0]};
   }
   if(s.act==='noteMark'){
-    /* 选一个「不是解」的空格：单击只会打草稿 ✕，不会影响真实局面 */
+    /* 选一个「不是解」且没有笔记小 ✕ 的空格：单击只会给笔记层打草稿 ✕，不影响正式局面 */
     const sol=state.level.sol;
     for(let r=0;r<n;r++)for(let c=0;c<n;c++){
-      if(sol[r]!==c&&state.cells[r][c].type==='empty')return {r,c};
+      if(sol[r]!==c&&state.cells[r][c].type==='empty'&&state.cells[r][c].note!=='nmark')return {r,c};
     }
     for(let r=0;r<n;r++){const c=(sol[r]+1)%n;if(state.cells[r][c]&&state.cells[r][c].type!=='panda')return {r,c}}
     return null;
   }
   if(s.act==='notePanda'){
-    /* 选一个真解格但还没落子/没标草稿熊猫的格子：双击标草稿熊猫必定合法 */
+    /* 选一个真解格但还没落子/还没草稿熊猫的格子：双击只标笔记层草稿熊猫，不影响正式层 */
     const sol=state.level.sol;
     for(let r=0;r<n;r++){
       const c=sol[r];
-      if(state.cells[r][c]&&state.cells[r][c].type==='empty')return {r,c};
+      if(state.cells[r][c]&&state.cells[r][c].type==='empty'&&state.cells[r][c].note!=='pmark')return {r,c};
     }
     for(let r=0;r<n;r++){
       const c=sol[r];
-      if(state.cells[r][c]&&state.cells[r][c].type!=='panda'&&state.cells[r][c].type!=='pmark')return {r,c};
+      if(state.cells[r][c]&&state.cells[r][c].type!=='panda'&&state.cells[r][c].note!=='pmark')return {r,c};
     }
     return null;
   }
@@ -4894,7 +4932,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-18T18:12+08:00';
+const BUILD='2026-12-18T18:26+08:00';
 (function(){
   const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
   if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
