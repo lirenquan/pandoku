@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-18T13:47+08:00">
+<meta name="pandoku-build" content="2026-12-18T18:12+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1115,7 +1115,7 @@
         <span id="icoNote"></span>
         <span class="nflag" id="noteFlag">标记</span>
       </button>
-      <button class="tool" id="toolClear" title="清除棋盘上的所有标记（✕ 和草稿熊猫）" aria-label="清除标记">
+      <button class="tool" id="toolClear" title="清除笔记标记（笔记模式下的小号 ✕ 和草稿熊猫），不影响正式 ✕" aria-label="清除笔记标记">
         <span id="icoClear"></span>
       </button>
       <button class="tool" id="toolPanda" title="落一只熊猫（任意位置）" aria-label="落一只熊猫">
@@ -2534,22 +2534,27 @@ function renderNoteUI(){
     t.setAttribute('aria-disabled',state.note?'true':'false');
   });
 }
-/* 清除标记按钮（在标记开关旁边）：一次清掉棋盘上所有 ✕（正式/草稿/标错）与草稿熊猫，不影响已落定的真熊猫 */
+/* 清除标记按钮（在标记开关旁边）：只清掉「笔记模式」下打的草稿（小号 ✕ nmark、草稿熊猫 pmark）。
+   开启笔记模式之前留下的正式排除 ✕（mark / 标错 !）与真熊猫都保留，避免一键误删正式作答。 */
 const SVG_CLEAR=`<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.6 15.4l6.7-9.5a1.9 1.9 0 0 1 2.7-.35l4 2.8a1.9 1.9 0 0 1 .35 2.7l-5.4 7.6a2 2 0 0 1-1.6.8H6.4a2.4 2.4 0 0 1-1.8-4.05z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.6 9.2l6 4.2M13.5 19.2h6.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
 function clearAllMarks(){
   if(state.over||state.won||!state.level||state.hint)return;
-  let cnt=0;
+  let cnt=0,formal=0;
   for(let r=0;r<state.n;r++)for(let c=0;c<state.n;c++){
     const cell=state.cells[r][c];
-    if(cell.type==='mark'||cell.type==='nmark'||cell.type==='pmark'){
+    if(cell.type==='nmark'||cell.type==='pmark'){
       cell.type='empty';cell.bad=false;cnt++;
-    }
+    }else if(cell.type==='mark')formal++;
   }
-  if(!cnt){sfxDeny();toast('棋盘上还没有标记可清除');return}
+  if(!cnt){
+    sfxDeny();
+    toast(formal?'没有笔记标记可清除（正式 ✕ 已保留，需逐格取消）':'棋盘上还没有笔记标记');
+    return;
+  }
   renderBoard();
   sfxUnmark();
   buzz(10);
-  toast('已清除 '+cnt+' 个标记');
+  toast('已清除 '+cnt+' 个笔记标记'+(formal?'，正式 ✕ 保留':''));
   queueResumeSave();
 }
 function toggleNote(){
@@ -4889,7 +4894,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-18T13:47+08:00';
+const BUILD='2026-12-18T18:12+08:00';
 (function(){
   const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
   if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
