@@ -67,27 +67,24 @@
     display:flex;background:var(--card);border-radius:12px;
     box-shadow:var(--shadow);margin-top:8px;padding:7px 4px;flex-shrink:0;
   }
-  .rule{flex:1;display:flex;align-items:center;gap:6px;padding:0 6px;border-right:1px solid #F0E8E0}
+  .rule{flex:1;min-width:0;display:flex;align-items:center;gap:5px;padding:0 4px;border-right:1px solid #F0E8E0}
   .rule:last-child{border-right:none}
   .mini{
     display:grid;grid-template-columns:repeat(3,1fr);gap:1.5px;
-    width:38px;height:38px;flex-shrink:0;background:#D9CBB9;padding:1.5px;border-radius:3px;
+    width:34px;height:34px;flex-shrink:0;background:transparent;padding:0;border-radius:3px;
   }
-  .mini i{background:#9A6B45;border-radius:1px;display:block;position:relative}
+  .mini i{background:#E7D4BD;border-radius:2px;display:block;position:relative}
+  .mini i.x{background:#9A6B45}
   .mini i.x::after{
-    content:"";position:absolute;inset:22%;
+    content:"";position:absolute;inset:20%;
     background:
       linear-gradient(45deg,transparent 42%,#fff 42%,#fff 58%,transparent 58%),
       linear-gradient(-45deg,transparent 42%,#fff 42%,#fff 58%,transparent 58%);
   }
-  .mini i.c{background:#C2452F}
-  .mini i.c::after{
-    content:"";position:absolute;left:50%;top:50%;width:66%;height:66%;
-    transform:translate(-50%,-50%);border-radius:50%;
-    background:#fff;box-shadow:inset 0 0 0 2px #2b2b2b;
-  }
-  .rule .rt{font-size:11px;line-height:1.3;color:var(--ink-2);font-weight:600}
-  .rule .rt b{display:block;color:var(--ink);font-weight:800}
+  .mini i.c{background:#9A6B45}
+  .mini i.c svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .rule .rt{min-width:0;font-size:10px;line-height:1.35;color:var(--ink-2);font-weight:700}
+  .rule .rt b{display:block;color:var(--ink);font-weight:800;font-size:11px}
 
   /* ================= 棋盘 ================= */
   .board-wrap{
@@ -324,10 +321,21 @@
 
   /* ================= 设置/暂停 sheet ================= */
   .sheet{
+    position:relative;
     background:var(--card);border-radius:20px;padding:20px 18px;width:88%;max-width:360px;
     box-shadow:var(--shadow-2);
   }
-  .sheet h3{margin:0 0 14px;font-size:18px;font-weight:900;text-align:center}
+  .sheet h3{margin:0 0 14px;padding:0 28px;font-size:18px;font-weight:900;text-align:center}
+  .sheet-x{
+    position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;
+    border:none;background:#F4EDE5;color:#8A7566;font-size:15px;font-weight:900;
+    cursor:pointer;display:grid;place-items:center;line-height:1;padding:0;z-index:2;
+  }
+  .sheet-x:active{transform:scale(.92)}
+  .exit-sub{margin:-6px 0 14px;text-align:center;font-size:13px;font-weight:700;color:var(--ink-2)}
+  .exit-acts{display:flex;flex-direction:column;gap:10px}
+  .exit-acts .btn{width:100%;padding:13px;font-size:16px;box-shadow:none}
+  .exit-acts .btn.gold{box-shadow:0 4px 12px rgba(245,166,35,.3)}
   .sheet .opt{
     display:flex;align-items:center;justify-content:space-between;
     padding:12px 4px;border-bottom:1px solid #F0E8E0;font-size:15px;font-weight:700;
@@ -531,6 +539,17 @@
     font-size:15px;font-weight:800;color:#7A4A05;box-shadow:var(--shadow);flex-shrink:0;
   }
   .rk2-time svg{width:17px;height:17px}
+  /* 结算页顶部：本局名次变化的一句话反馈 */
+  .rk-move{
+    display:none;align-self:center;margin-top:10px;max-width:94%;text-align:center;
+    font-size:17px;font-weight:900;line-height:1.35;color:#7A4A05;
+    background:#fff;border-radius:14px;padding:7px 18px;box-shadow:var(--shadow);
+    flex-shrink:0;
+  }
+  .rk-move.show{display:block;animation:eatRw .5s cubic-bezier(.34,1.56,.64,1) backwards}
+  .rk-move.up{color:#1F8A3D;background:linear-gradient(180deg,#EAFBEF,#D6F5E0)}
+  .rk-move.flat{color:#7A4A05;background:linear-gradient(180deg,#FFF9EA,#FFF0CC)}
+  .rk-move.down{color:#C26A12;background:linear-gradient(180deg,#FFF6E3,#FFEACC)}
   /* 前三名领奖台：常驻在列表上方，永远显示当前前三（列表里那三行只是普通行） */
   .rk2-podium{display:flex;align-items:flex-end;justify-content:center;gap:7px;margin-top:14px;flex-shrink:0}
   .pd{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
@@ -787,8 +806,26 @@
   #scrimEat{
     background:radial-gradient(circle at 50% 42%,#FFF6DC 0%,#FFE7A8 46%,#F7C96B 100%);
   }
-  .eat-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+  .eat-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;width:100%;padding:0 16px}
   .eat-svg{width:300px;height:330px;overflow:visible}
+  /* 情绪价值：通关称号 + 一句话夸夸（参考 Meowdoku 通关页） */
+  .eat-title{
+    font-size:38px;font-weight:900;letter-spacing:8px;padding-left:8px;line-height:1.15;
+    color:#7A4A05;text-shadow:0 2px 0 #fff,0 4px 0 rgba(224,138,0,.28);
+    opacity:0;pointer-events:none;
+  }
+  .eat-title::after{
+    content:"";display:block;width:64px;height:4px;border-radius:99px;
+    background:linear-gradient(90deg,#FFD36B,#F5A623);margin:7px auto 0;letter-spacing:0;
+  }
+  .eat-title.anim{animation:eatPraiseIn .55s cubic-bezier(.34,1.56,.64,1) .1s forwards}
+  .eat-praise{
+    max-width:92%;margin-top:4px;font-size:19px;font-weight:900;line-height:1.4;
+    color:#8A4A00;letter-spacing:.5px;text-align:center;text-shadow:0 1px 0 rgba(255,255,255,.7);
+    opacity:0;pointer-events:none;
+  }
+  .eat-praise.anim{animation:eatPraiseIn .5s cubic-bezier(.34,1.56,.64,1) 1.2s forwards}
+  @keyframes eatPraiseIn{from{opacity:0;transform:translateY(12px) scale(.72)}to{opacity:1;transform:none}}
   /* 只给「靠 CSS transform 做动画」的元素设 fill-box。
      带 transform 属性的 SVG 元素一旦被改成 fill-box，旋转中心会跑偏。 */
   .e-head,.e-earL,.e-earR,.e-mouth,.e-cheek,.e-crumb{transform-box:fill-box}
@@ -849,7 +886,7 @@
   .eat-svg.done{animation:eatDone .5s cubic-bezier(.34,1.56,.64,1)}
   @keyframes eatDone{0%{transform:scale(1)}40%{transform:scale(1.09) translateY(-8px)}100%{transform:scale(1)}}
   .eat-rw{
-    display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:48px;margin-bottom:6px;pointer-events:none;
+    display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:48px;margin:10px 0 0;pointer-events:none;
   }
   .eat-rw>div{
     display:flex;align-items:center;gap:5px;background:#fff;border-radius:99px;padding:7px 16px;
@@ -959,7 +996,7 @@
     <button class="h-ava" id="hAva" aria-label="我的头像"></button>
     <div class="h-pill"><span id="hMedalIco"></span><span id="hMedal">0</span></div>
     <button class="icon-btn" id="hSet" aria-label="设置">
-      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
   </div>
 
@@ -1010,7 +1047,7 @@
       <div class="stat"><div class="lb">分数</div><div class="vl" id="score">0</div></div>
     </div>
     <button class="icon-btn" id="btnSet" aria-label="设置">
-      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
   </div>
 
@@ -1025,9 +1062,6 @@
 
   <!-- 规则卡 -->
   <div class="rules" id="rules"></div>
-
-  <!-- 难度 -->
-  <div class="diff" id="diff"></div>
 
   <!-- 棋盘 -->
   <div class="board-wrap">
@@ -1090,6 +1124,7 @@
       <div class="rk2-ribbon" id="rkTitle">排行榜</div>
       <button class="rk2-btn" id="rkInfo" aria-label="说明">i</button>
     </div>
+    <div class="rk-move" id="rkMove"></div>
     <div class="rk2-mid">
       <div class="rk2-time"><span id="rkTimeIco"></span><span id="rkTime">00:00:00</span></div>
       <div class="rk2-gain" id="rkGain"></div>
@@ -1106,8 +1141,10 @@
 <!-- 通关庆祝：熊猫吃竹子（不可跳过） -->
 <div class="scrim" id="scrimEat">
   <div class="eat-wrap">
-    <div class="eat-rw" id="eatRw"></div>
+    <div class="eat-title" id="eatTitle"></div>
     <div id="eatStage"></div>
+    <div class="eat-praise" id="eatPraise"></div>
+    <div class="eat-rw" id="eatRw"></div>
   </div>
 </div>
 
@@ -1130,6 +1167,7 @@
 
 <!-- 设置 -->
 <div class="scrim" id="scrimSet">  <div class="sheet">
+    <button class="sheet-x" id="setX" aria-label="关闭设置">✕</button>
     <h3>设置</h3>
     <div class="opt"><span>音效</span><button class="sw on" id="swSound"></button></div>
     <div class="opt"><span>震动</span><button class="sw on" id="swVib"></button></div>
@@ -1143,12 +1181,19 @@
     </div>
     <div class="opt"><span>隐私与条款</span><button class="btn line" id="actPriv" style="padding:7px 18px;font-size:14px;box-shadow:none">查看</button></div>
     <div class="opt"><span>档案</span><button class="btn line" id="actMe" style="padding:7px 18px;font-size:14px;box-shadow:none">头像与名字</button></div>
-    <div class="acts">
-      <button class="btn line" id="actReset">重玩本关</button>
-      <button class="btn dark" id="actNew">回首页</button>
-    </div>
-    <div class="acts" style="margin-top:10px">
-      <button class="btn gold" id="actClose" style="flex:1">继续游戏</button>
+  </div>
+</div>
+
+<!-- 返回菜单：游戏页点左上角返回时弹出（继续游戏 / 重新开始 / 返回首页） -->
+<div class="scrim" id="scrimExit">
+  <div class="sheet">
+    <button class="sheet-x" id="exitX" aria-label="关闭">✕</button>
+    <h3 id="exitTitle">暂停一下</h3>
+    <p class="exit-sub" id="exitSub">歇口气，随时回来继续闯关</p>
+    <div class="exit-acts">
+      <button class="btn gold" id="exitResume">继续游戏</button>
+      <button class="btn line" id="exitRestart">重新开始</button>
+      <button class="btn dark" id="exitHome">返回首页</button>
     </div>
   </div>
 </div>
@@ -2401,27 +2446,23 @@ function setToolBadge(toolId,badgeId,count,kind){
   badge.setAttribute('aria-label',can?'看广告得 1 个':'广告暂未接入');
 }
 function renderRules(){
+  /* 与 Meowdoku 规则图一致：深色格 = 同一颜色/同一行同一列/相邻范围，猫换成本作的熊猫脸。
+     ① 同一种颜色只有一只熊猫（同一色块其余格打 ✕）
+     ② 同行同列各有一只熊猫（猫所在行、列其余格打 ✕）
+     ③ 熊猫不能相邻（周围 8 格打 ✕） */
+  const MINI_PANDA=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#232323"/><circle cx="18" cy="6" r="4" fill="#232323"/><ellipse cx="12" cy="14" rx="10" ry="9" fill="#fff"/><ellipse cx="8.1" cy="13" rx="3" ry="3.6" fill="#232323" transform="rotate(-12 8.1 13)"/><ellipse cx="15.9" cy="13" rx="3" ry="3.6" fill="#232323" transform="rotate(12 15.9 13)"/><circle cx="8.5" cy="13" r="1.35" fill="#fff"/><circle cx="15.5" cy="13" r="1.35" fill="#fff"/><ellipse cx="12" cy="16.4" rx="1.6" ry="1.1" fill="#232323"/><path d="M10.4 18.3q1.6 1.2 3.2 0" fill="none" stroke="#232323" stroke-width="1" stroke-linecap="round"/></svg>`;
   const defs=[
-    {x:[1,0,1,1,1,1,1,1,1],c:4,t:'一块颜色',s:'一只熊猫'},
-    {x:[1,0,1,1,0,1,1,1,1],c:1,t:'同行同列',s:'各一只'},
-    {x:[1,1,1,1,0,1,1,1,1],c:4,t:'熊猫',s:'不能相邻'}
+    {x:[1,1,1, 1,0,0, 1,0,0],c:4,t:'同一种颜色',s:'只有一只熊猫'},
+    {x:[1,0,1, 0,1,0, 0,1,0],c:1,t:'同行同列',s:'各有一只熊猫'},
+    {x:[1,1,1, 1,0,1, 1,1,1],c:4,t:'熊猫',s:'不能相邻'}
   ];
   $('rules').innerHTML=defs.map(d=>{
-    const cells=d.x.map((v,i)=>`<i class="${i===d.c?'c':(v?'x':'')}"></i>`).join('');
+    const cells=d.x.map((v,i)=>i===d.c?`<i class="c">${MINI_PANDA}</i>`:`<i class="${v?'x':''}"></i>`).join('');
     return `<div class="rule"><div class="mini">${cells}</div><div class="rt"><b>${d.t}</b>${d.s}</div></div>`;
   }).join('');
 }
-/* 关卡信息条：尺寸由关卡决定，不提供自由难度切换（那正是「下一关还是同一关」的根源） */
-function renderDiff(){
-  const el=$('diff');
-  if(state.mode==='daily'){
-    el.innerHTML='<span class="chip"><b>每日挑战</b> · '+state.n+'×'+state.n+' · 找 '+state.n+' 只熊猫</span>';
-    return;
-  }
-  const L=LEVELS[state.lvIndex];
-  el.innerHTML='<span class="chip">第 <b>'+L.id+'</b> 关 · <b>'+L.n+'×'+L.n+'</b> · 找 '+L.n+' 只熊猫'+
-    (L.hard?' <span class="hard-tag">困难关</span>':'')+'</span>';
-}
+/* 关卡信息条已移除：关卡号/尺寸在顶部与首页已展示，规则卡也说明清楚，不再重复占一行 */
+function renderDiff(){}
 
 /* ================= 规则校验 ================= */
 function ruleViolation(r,c){
@@ -3259,7 +3300,7 @@ function startLevel(mode,idx){
   clearTimeout(tapTimer);tapTimer=null;lastTap=null;pointerStart=null;
   clearHint();
   dismissCoach();
-  ['scrimRank','scrimEat','scrimSet','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
+  ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   state.mode=mode;
   if(mode==='level'){
     state.lvIndex=Math.max(0,Math.min(LEVELS.length-1,idx));
@@ -3704,6 +3745,18 @@ function rewardIcon(k){return k==='bamboo'?SVG_BAMBOO:(k==='panda'?SVG_PANDA:SVG
 function rwHTML(list,cls){
   return list.map(([k,n])=>`<div class="${cls}">${rewardIcon(k)}<b>+${n}</b></div>`).join('');
 }
+/* 名次变化 → 结算页顶部一句话 */
+function rankMoveInfo(from,to){
+  const before=rankRows(from).findIndex(r=>r.me)+1;
+  const after=rankRows(to).findIndex(r=>r.me)+1;
+  const up=before-after;
+  if(up>0){
+    if(after<=3&&before>3)return {text:`厉害，你晋升榜单第 ${after} 名！`,cls:'up'};
+    return {text:`你上升了 ${up} 名！`,cls:'up'};
+  }
+  if(up===0)return {text:'你成功守住了当前位置！',cls:'flat'};
+  return {text:`加油，你退步了 ${-up} 名！`,cls:'down'};
+}
 
 function showRank(ctx,claim,asResult){
   if(ctx)rankCtx=ctx;
@@ -3714,6 +3767,16 @@ function showRank(ctx,claim,asResult){
   $('scrimLevels').classList.remove('show');
   sc.classList.toggle('res',rankRes);
   $('rkGain').classList.remove('show');
+  /* 结算页顶部：把本局名次变化写成一行情绪反馈（只在玩完一局的结算页显示） */
+  const moveEl=$('rkMove');
+  if(rankRes&&claim&&claim.gain>0){
+    const m=rankMoveInfo(claim.from,claim.to);
+    moveEl.textContent=m.text;
+    moveEl.className='rk-move show '+m.cls;
+  }else{
+    moveEl.textContent='';
+    moveEl.className='rk-move';
+  }
   /* 必须先显示再渲染：榜单隐藏时所有 offsetHeight/offsetTop 都是 0，
      「先把自己定位到当前名次」会算成 0，列表停在榜首而不是自己的位置 */
   sc.classList.add('show');
@@ -3758,10 +3821,52 @@ function isTutorialLevel(){
 const EAT_MS=2600;
 const BITE_MS=[340,740,1140,1540];     /* 与 CSS eatSlide / e-seg 关键帧对齐：每咬一口的起点 */
 let eatTm=null,eatRwTm=null,eatSnd=[];
+/* 情绪价值：通关称号 + 一句话夸夸（候选池见 PRAISE_POOL，可按需删减/替换） */
+const PRAISE_POOL={
+  /* 零失误且未用道具 */
+  perfect:[
+    {t:'行云流水',s:'从头到尾一气呵成！'},
+    {t:'神机妙算',s:'每一个动作精确完美！'},
+    {t:'势如破竹',s:'一路推到底，太痛快了！'},
+    {t:'天衣无缝',s:'全程零失误，完美收官！'},
+    {t:'一气呵成',s:'没有半分犹豫，漂亮！'}
+  ],
+  /* 零失误（用过提示/道具） */
+  clean:[
+    {t:'胸有成竹',s:'稳稳当当，漂亮通关！'},
+    {t:'游刃有余',s:'难题到你手里都变乖了！'},
+    {t:'步步为营',s:'每一步都算数，稳！'},
+    {t:'灵光乍现',s:'思路一亮，答案就来了！'},
+    {t:'妙手生花',s:'轻轻松松，把熊猫都找到啦！'}
+  ],
+  /* 有失误但顺利过关 */
+  comeback:[
+    {t:'绝处逢生',s:'关键时刻稳住，漂亮翻盘！'},
+    {t:'渐入佳境',s:'越推越顺，状态回来了！'},
+    {t:'沉着应战',s:'认真思考过，就是不一样！'},
+    {t:'水到渠成',s:'顺着线索走，答案自然来！'},
+    {t:'越挫越勇',s:'小磕小碰，拦不住你通关！'}
+  ]
+};
+let praiseLast='';
+function pickPraise(){
+  const clean=!state.mistakes;
+  const cat=clean?(state.usedItems?'clean':'perfect'):'comeback';
+  const pool=PRAISE_POOL[cat]||PRAISE_POOL.clean;
+  let i=Math.floor(Math.random()*pool.length);
+  if(pool.length>1&&pool[i].t===praiseLast)i=(i+1)%pool.length;
+  praiseLast=pool[i].t;
+  return pool[i];
+}
 function playEat(done){
   const sc=$('scrimEat');
   $('eatStage').innerHTML=SVG_EAT;
   $('eatRw').innerHTML='';
+  /* 每次通关随机给一句不重复的夸夸（按表现分池） */
+  const praise=pickPraise();
+  const restartAnim=(el,txt)=>{el.textContent=txt;el.classList.remove('anim');void el.offsetWidth;el.classList.add('anim')};
+  restartAnim($('eatTitle'),praise.t);
+  restartAnim($('eatPraise'),praise.s);
   sc.classList.add('show');
   let fired=false;
   const finish=()=>{
@@ -3839,7 +3944,7 @@ function showLose(){
   persist();
   sfxLose();
   toast('心用完了 · 连胜已清零',true);
-  setTimeout(()=>{$('scrimSet').classList.add('show')},900);
+  setTimeout(openExit,900);
 }
 
 /* ================= 新手引导（第 1~3 关） =================
@@ -4082,7 +4187,7 @@ function renderLevels(){
 }
 function goHome(){
   stopTimer();clearHint();clearInterval(rankTick);
-  ['scrimRank','scrimEat','scrimSet','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
+  ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   renderHome();showScreen('scrHome');
 }
 function startDaily(){
@@ -4139,11 +4244,13 @@ $('rkTimeIco').innerHTML=SVG_CLOCK;
 $('toolPanda').onclick=usePanda;
 $('toolHint').onclick=useHint;
 $('hintApply').onclick=applyHint;
-$('btnSet').onclick=()=>{stopTimer();updateCloudUI();$('scrimSet').classList.add('show')};
-$('btnBack').onclick=()=>{stopTimer();updateCloudUI();$('scrimSet').classList.add('show')};
-$('actClose').onclick=()=>{$('scrimSet').classList.remove('show');if(state.level&&!state.over&&!state.won)startTimer()};
-$('actReset').onclick=()=>{$('scrimSet').classList.remove('show');resetLevel()};
-$('actNew').onclick=goHome;
+$('btnSet').onclick=openSet;
+$('btnBack').onclick=openExit;
+$('setX').onclick=closeSet;
+$('exitX').onclick=closeExit;
+$('exitResume').onclick=closeExit;
+$('exitRestart').onclick=()=>{$('scrimExit').classList.remove('show');resetLevel()};
+$('exitHome').onclick=()=>{$('scrimExit').classList.remove('show');goHome()};
 /* 「选择关卡」暂时从设置里撤下（入口和关卡列表都保留在代码里，随时可恢复）：
    绑定写成可选中，避免元素不在时报错 */
 if($('actLevels'))$('actLevels').onclick=()=>{
@@ -4160,9 +4267,37 @@ $('coach').addEventListener('click',e=>{if(e.target===$('coach'))coachNext()});
 $('hPlay').onclick=()=>startLevel('level',save.lv);
 $('hDaily').onclick=startDaily;
 $('hRank').onclick=()=>showRank('level');
-$('hSet').onclick=()=>{$('scrimSet').classList.add('show');updateCloudUI()};
+$('hSet').onclick=openSet;
 $('hAva').onclick=openMe;
 $('actMe').onclick=()=>{$('scrimSet').classList.remove('show');openMe()};
+function openSet(){
+  stopTimer();updateCloudUI();$('scrimSet').classList.add('show');
+}
+function closeSet(){
+  $('scrimSet').classList.remove('show');
+  resumeIfPlaying();
+}
+function openExit(){
+  stopTimer();
+  const over=!!state.over;
+  $('exitTitle').textContent=over?'心用完了':'暂停一下';
+  $('exitSub').textContent=over?'别灰心，重新开始或回首页歇一歇':'歇口气，随时回来继续闯关';
+  $('exitResume').style.display=over?'none':'';
+  $('exitX').style.display=over?'none':'';
+  $('scrimExit').classList.add('show');
+}
+function closeExit(){
+  $('scrimExit').classList.remove('show');
+  resumeIfPlaying();
+}
+function resumeIfPlaying(){
+  if(state.level&&!state.over&&!state.won&&$('scrGame').classList.contains('on')
+    &&!$('scrimSet').classList.contains('show')
+    &&!$('scrimExit').classList.contains('show')
+    &&!$('scrimMe').classList.contains('show')
+    &&!$('scrimPriv').classList.contains('show')
+    &&!$('scrimLevels').classList.contains('show'))startTimer();
+}
 $('actCloud').onclick=()=>{
   if(cloudBusy)return;
   if(cloudSession){ clearTimeout(cloudPushTimer); cloudPushTimer=0; syncSaveWithCloud(); }
@@ -4205,7 +4340,7 @@ $('actPriv').onclick=()=>{
 };
 $('privClose').onclick=()=>{
   $('scrimPriv').classList.remove('show');
-  if(state.level&&!state.over&&!state.won&&$('scrGame').classList.contains('on'))startTimer();
+  resumeIfPlaying();
 };
 $('adBannerClose').onclick=()=>AdBridge.closeBanner();
 
