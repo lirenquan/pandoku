@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-19T19:52+08:00">
+<meta name="pandoku-build" content="2026-12-19T21:33+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -755,6 +755,9 @@
   .coach.show{display:flex}
   /* 可操作步骤 / 演示步骤：遮罩放行点击，只保留很轻的压暗 */
   .coach.pass{background:rgba(28,20,16,.16)}
+  /* 可操作 / 演示步骤里，引导卡只是说明文字，不允许挡住棋盘上的点击（按钮仍可点） */
+  .coach.pass .coach-card{pointer-events:none}
+  .coach.pass .coach-btns{pointer-events:auto}
   /* 打开提示浮层时：彻底让路（不压暗提示卡、不遮住「应用」按钮） */
   .coach.hint-open{background:transparent}
   .coach.hint-open .coach-card{display:none}
@@ -1513,6 +1516,9 @@ const I18N_EN={
   "按今日获得的 {b} 数量排名 · 每天 0 点开榜，次日结算发奖":"Ranked by {b} earned today · boards reset at midnight, rewards settle the next day",
   "全部通关啦，去挑战每日挑战吧":"All levels cleared! Go try the Daily Challenge!",
   "心用完了 · 连胜已清零":"Out of hearts · streak reset",
+  "心用完了 · 再试一次吧":"Out of hearts · give it another try",
+  "教程完成":"Tutorial Complete",
+  "教学关已全部完成 · 从第 5 关开始赚取竹子和冲榜":"Tutorial complete — earn bamboo and climb the daily board from Level 5",
   "今日奖励已领过":"Today’s reward already claimed",
   "完成全部 4 个教程关后，送 {p}×2、{b}×5":"Clear all 4 tutorial levels to get {p}×2 and {b}×5",
   "教学关":"Tutorial",
@@ -1599,7 +1605,7 @@ const I18N_EN={
   "操作 · 双击放熊猫":"Controls · Double-tap to place",
   "看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。":"Spot the cell that is <b>alone in its color</b> — it’s the only cell of that color, so it <b>must hold a panda</b>. Double-tap the <b>glowing cell</b> to place one (a wrong placement costs a heart).",
   "目标":"Goal",
-  "把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5。":"Find every panda to clear the level. <b>Tutorial levels don’t award bamboo</b>; finish all 4 tutorial levels to get {p}×2 and {b}×5 in one go.",
+  "把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5，从第 5 关开始赚竹子和冲榜。":"Find every panda to clear the level. <b>Tutorial levels don’t award bamboo</b>; finish all 4 tutorial levels to get {p}×2 and {b}×5 in one go. Bamboo and the daily board start from Level 5.",
   "道具演示 · 提示":"Prop Demo · Hint",
   "卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。":"Stuck? Tap the <b>light bulb below</b>: it lights up cells you can exclude and tells you <b>why</b>. Then tap “Apply”. <b>No prop is used in this demo.</b>",
   "道具演示 · 熊猫":"Prop Demo · Panda",
@@ -1611,7 +1617,7 @@ const I18N_EN={
   "笔记 · 小号熊猫":"Notes · Mini Panda",
   "双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。":"A double-tap adds a <b>mini panda</b> (see-through, dashed outline). It’s only a draft — it doesn’t count as placed or as a clear. Double-tap the <b>glowing cell</b>.",
   "笔记时道具暂停 · 完成教程领奖励":"Props Pause in Note Mode · Finish for Rewards",
-  "标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5。":"While Note Mode is on, <b>panda and hint props are greyed out</b>; turn it off to use them again. Tap the <b>pencil button</b> once more to switch it off. Clearing Level 4 completes the tutorial — you’ll get {p}×2 and {b}×5 in one go."
+  "标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5；从第 5 关开始正常计算竹子和今日榜。":"While Note Mode is on, <b>panda and hint props are greyed out</b>; turn it off to use them again. Tap the <b>pencil button</b> once more to switch it off. Clearing Level 4 completes the tutorial — you’ll get {p}×2 and {b}×5 in one go, and bamboo plus the daily board start from Level 5.",
 };
 function urlLangParam(){try{const v=new URLSearchParams(location.search).get('lang');return v==='en'||v==='zh'?v:''}catch(e){return ''}}
 function detectLang(){
@@ -4640,13 +4646,14 @@ function showRank(ctx,claim,asResult){
   sc.classList.add('show');
   /* 领奖台只在「名次真的变了」时弹一下：进榜时先清掉签名，避免刚打开就响 */
   const pod=$('rkPodium');if(pod)pod._sig=null;
-  /* 每日挑战与教学关不产竹子 → 结果页只有奖励图标，没有榜 */
-  const noRank=rankRes&&(state.mode==='daily'||isTutorialLevel());
+  /* 每日挑战与教学关（第 1~4 关）不产竹子 → 结果页只有奖励图标，没有榜 */
+  const noRank=rankRes&&(state.mode==='daily'||isTutorialStage());
   sc.classList.toggle('daily',noRank);
   if(noRank){
-    $('rkTitle').textContent=state.mode==='daily'?t('每日挑战'):t('教学关');
+    $('rkTitle').textContent=state.mode==='daily'?t('每日挑战'):(save.tutGift?t('教程完成'):t('教学关'));
     const noRw=state.mode==='daily'?t('今日奖励已领过')
-      :t('完成全部 4 个教程关后，送 {p}×2、{b}×5',{p:SVG_PANDA,b:SVG_BULB});
+      :(save.tutGift?t('教学关已全部完成 · 从第 5 关开始赚取竹子和冲榜')
+      :t('完成全部 4 个教程关后，送 {p}×2、{b}×5',{p:SVG_PANDA,b:SVG_BULB}));
     $('rkDaily').innerHTML=
       `<div class="rk2-mascot">${SVG_EAT.replace('class="eat-svg"','class="eat-svg static"')}</div>`+
       (resultRw.length?`<div class="big-rw">${rwHTML(resultRw,'')}</div>`:`<div class="none">${noRw}</div>`);
@@ -4773,12 +4780,13 @@ function showWin(){
     }
     if(!prev||state.elapsed<prev.t)save.daily[key]={t:state.elapsed,perfect:zero&&state.usedItems===0,m,used:state.usedItems,rewarded:1};
     else save.daily[key]=Object.assign({},prev,{rewarded:1});
-  }else if(isTutorialLevel()){
-    /* 教学关（第 1~3 关）：不发竹子、不进榜，也不逐关发道具；等前 4 个教程关全部完成后再一次性发奖 */
+  }else if(isTutorialStage()){
+    /* 教学关（第 1~4 关）：不发竹子、不进今日榜、不影响连胜与奖牌；
+       前 4 关全部通关后一次性发道具奖励；从第 5 关起才开始算竹子、冲榜 */
     save.done[LEVELS[state.lvIndex].id]={s:3,t:state.elapsed};
     grantTutorialGift().forEach(x=>rw.push(x));
   }else{
-    /* 第 4 关起：竹子 + 连胜倍率 + 今日榜。只有「零失误且本局没用道具」才累加倍率，否则清零重算 */
+    /* 第 5 关起：竹子 + 连胜倍率 + 今日榜。只有「零失误且本局没用道具」才累加倍率，否则清零重算 */
     syncStreakDay();
     const cleanRun=zero&&state.usedItems===0;
     save.streak=cleanRun?((save.streak||0)+1):0;
@@ -4794,7 +4802,7 @@ function showWin(){
     const L=LEVELS[state.lvIndex];
     const prev=save.done[L.id];
     if(!prev||base>prev.s||(base===prev.s&&state.elapsed<prev.t))save.done[L.id]={s:base,t:state.elapsed};
-    /* 第 4 关是最后一个教程关：等它通关且前 4 关全部完成后，一次性发教程道具奖励 */
+    /* 兼容旧存档：前 4 关已全部标记完成、但还没有领过教程道具奖励时，在这里补发一次 */
     grantTutorialGift().forEach(x=>rw.push(x));
     if(zero&&state.usedItems===0)save.medals=(save.medals||0)+1;
     AdBridge.countWin();               /* 插屏频控：每 3 次通关最多一次 */
@@ -4807,12 +4815,15 @@ function showWin(){
   playEat(()=>showRank(state.mode,claim,true));
 }
 function showLose(){
-  save.streak=0;                       /* 失败 → 连胜清零，下一轮从 x1 开始 */
-  save.streakKey=streakTodayKey();
+  /* 教学关（第 1~4 关）失败不动连胜：连胜从第 5 关起才计算 */
+  if(!isTutorialStage()){
+    save.streak=0;                     /* 失败 → 连胜清零，下一轮从 x1 开始 */
+    save.streakKey=streakTodayKey();
+  }
   clearResume();
   persist();
   sfxLose();
-  toast(t('心用完了 · 连胜已清零'),true);
+  toast(t(isTutorialStage()?'心用完了 · 再试一次吧':'心用完了 · 连胜已清零'),true);
   setTimeout(openExit,900);
 }
 
@@ -4820,9 +4831,9 @@ function showLose(){
    第 1 关：规则 + 可操作教学 —— 真的去点格排除 / 再点擦掉 / 拖动排除一排 / 双击落一只熊猫
    第 2 关：提示道具演示 —— 点灯泡看推理卡，再点「应用」看效果（不扣数量）
    第 3 关：熊猫道具演示 —— 点一下直接落一只熊猫（不扣数量）
-   第 4 关：标记模式演示（开/关、小号 ✕、小号熊猫），并保留正常竹子/排行榜结算
-   教学关与第 4 关内道具固定显示 99 个且不扣真实数量，回到普通关卡即恢复真实数量；
-   前 4 关全部通关后一次性发 熊猫×2、提示×5，中间不再逐关发道具。 */
+   第 4 关：标记模式演示（开/关、小号 ✕、小号熊猫），仍属教学关：不发竹子/不进榜/不影响连胜
+   教学关（第 1~4 关）内道具固定显示 99 个且不扣真实数量，回到普通关卡即恢复真实数量；
+   前 4 关全部通关后一次性发 熊猫×2、提示×5，中间不再逐关发道具；从第 5 关起才计算竹子与今日榜。 */
 const TUTORIAL={
  1:[
   {t:t('规则 · 每行每列每色块一只'),p:t('每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。'),sel:'#rules'},
@@ -4830,7 +4841,7 @@ const TUTORIAL={
   {t:t('操作 · 再点擦掉'),p:t('再点一下<b>同一格</b>，就能把 ✕ 擦掉。'),act:'untap'},
   {t:t('操作 · 按住拖动'),p:t('按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。'),act:'drag'},
   {t:t('操作 · 双击放熊猫'),p:t('看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。'),act:'panda'},
-  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5。',sel:'.hud2'}
+  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5，从第 5 关开始赚竹子和冲榜。',sel:'.hud2'}
  ],
  2:[
   {t:t('道具演示 · 提示'),p:t('卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。'),sel:'#toolHint',demo:'hint'}
@@ -4842,7 +4853,7 @@ const TUTORIAL={
   {t:t('新工具 · 标记模式'),p:t('最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。'),sel:'#toolNote',act:'noteOn'},
   {t:t('笔记 · 小号 ✕'),p:t('笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。'),act:'noteMark'},
   {t:t('笔记 · 小号熊猫'),p:t('双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。'),act:'notePanda'},
-  {t:'笔记时道具暂停 · 完成教程领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5。',sel:'#toolNote',act:'noteOff'}
+  {t:'笔记时道具暂停 · 完成教程领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5；从第 5 关开始正常计算竹子和今日榜。',sel:'#toolNote',act:'noteOff'}
  ]
 };
 let coachSteps=null,coachIdx=0,coachTarget=null,coachAdvTimer=null,coachLvId=0;
@@ -4923,7 +4934,8 @@ function positionCoachRing(){
   ring.style.left=(r.left-6)+'px';ring.style.top=(r.top-6)+'px';
   ring.style.width=(r.width+12)+'px';ring.style.height=(r.height+12)+'px';
 }
-/* 卡片定位：底边永远停在道具栏上方；若仍压住目标，就翻到屏幕顶部 */
+function rectsOverlap(a,b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top}
+/* 卡片定位：底边永远停在道具栏上方；若压住目标（或可操作步骤里压住棋盘）就翻到屏幕顶部 */
 function layoutCoach(){
   const coach=$('coach'),card=coach.querySelector('.coach-card');
   if(!coachSteps||!coach.classList.contains('show')||coach.classList.contains('hint-open'))return;
@@ -4938,7 +4950,17 @@ function layoutCoach(){
     const el=document.querySelector(coachSteps[coachIdx].sel);
     if(el)hit=el.getBoundingClientRect();
   }
-  if(hit&&cr.left<hit.right&&cr.right>hit.left&&cr.top<hit.bottom&&cr.bottom>hit.top){
+  const pass=coach.classList.contains('pass');
+  if(pass){
+    /* 可操作 / 演示步骤：卡片不拦点击，但也尽量别挡住棋盘；底部压住棋盘就翻到顶部，
+       若底部本来没压目标、翻顶后反而压住目标，则保持底部（反正卡片可点穿） */
+    const br=$board.getBoundingClientRect();
+    if(rectsOverlap(cr,br)){
+      coach.classList.add('top');
+      const cr2=card.getBoundingClientRect();
+      if(hit&&!rectsOverlap(cr,hit)&&rectsOverlap(cr2,hit))coach.classList.remove('top');
+    }
+  }else if(hit&&rectsOverlap(cr,hit)){
     coach.classList.add('top');
   }
   positionCoachRing();
@@ -4956,7 +4978,7 @@ function renderCoach(){
   coach.classList.remove('hint-open');
   coach.classList.toggle('pass',pass);
   coach.style.pointerEvents=pass?'none':'';
-  coach.querySelector('.coach-card').style.pointerEvents='auto';
+  coach.querySelector('.coach-card').style.pointerEvents=pass?'':'auto';
   $('coachNext').style.display=(s.demo||needsAct)?'none':'';
   $('coachSkip').style.display=s.demo?'none':'';
   coachTarget=coachTargetFor(s);
@@ -5391,7 +5413,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-19T19:52+08:00';
+const BUILD='2026-12-19T21:33+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
