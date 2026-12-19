@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-19T19:20+08:00">
+<meta name="pandoku-build" content="2026-12-19T19:52+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -384,6 +384,14 @@
   .cloud-acts{display:flex;gap:6px;align-items:center;flex-shrink:0}
   .cloud-acts .btn{padding:7px 12px;font-size:13px;box-shadow:none;white-space:nowrap}
   .cloud-acts .btn:disabled{opacity:.55}
+  .lang-seg{display:flex;gap:6px;align-items:center;flex-shrink:0}
+  .lang-seg .btn{padding:7px 14px;font-size:13px;box-shadow:none;white-space:nowrap}
+  .lang-seg .btn.line.on{background:var(--green);color:#fff;box-shadow:0 3px 0 #1F7A39}
+  html[lang="en"] #scrimPriv p.en{display:none}
+  html[lang="en"] .h-rank .cap{letter-spacing:.3px}
+  html[lang="en"] .h-rank .cap svg{vertical-align:-2px}
+  html[lang="en"] .eat-title{font-size:34px;letter-spacing:1.5px;padding-left:1.5px}
+  html[lang="en"] .eat-praise{letter-spacing:.1px}
 
   /* ================= 我的档案 ================= */
   #scrimMe .sheet{max-width:380px}
@@ -821,8 +829,8 @@
   .rk-goal.top b{color:#B86E00}
   .tipbar svg{width:16px;height:16px;vertical-align:-3px}
   .coach-card p svg{width:17px;height:17px;vertical-align:-3px}
-  #hRankCapIco{display:inline-block;width:15px;height:15px;vertical-align:-3px;margin:0 1px}
-  #hRankCapIco svg{width:100%;height:100%;display:block}
+  #hRankCap{display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
+  #hRankCap svg{width:15px;height:15px;display:block}
 
   /* ================= 通关庆祝：熊猫吃竹子（功夫熊猫式圆滚滚） ================= */
   #scrimEat{
@@ -1047,7 +1055,7 @@
   <div class="h-sp"></div>
 
   <button class="h-rank" id="hRank" aria-label="排行榜">
-    <span class="cap">今日<span id="hRankCapIco"></span>榜</span>
+    <span class="cap" id="hRankCap"></span>
     <span class="h-pod"><i class="b2">2</i><i class="b1">1</i><i class="b3">3</i></span>
     <span class="tm"><span id="hRankIco"></span><span id="hRankTm">--:--</span></span>
   </button>
@@ -1214,6 +1222,12 @@
 <div class="scrim" id="scrimSet">  <div class="sheet">
     <button class="sheet-x" id="setX" aria-label="关闭设置">✕</button>
     <h3>设置</h3>
+    <div class="opt" id="langRow"><span>语言</span>
+      <span class="lang-seg">
+        <button class="btn line" id="langZh" aria-pressed="true">中文</button>
+        <button class="btn line" id="langEn" aria-pressed="false">English</button>
+      </span>
+    </div>
     <div class="opt"><span>音效</span><button class="sw on" id="swSound"></button></div>
     <div class="opt"><span>震动</span><button class="sw on" id="swVib"></button></div>
     <div class="opt"><span>高亮提示</span><button class="sw on" id="swHint"></button></div>
@@ -1316,6 +1330,401 @@
 </div>
 
 <script>
+/* ================= 多语言（简体中文 / English） =================
+   中文就是源文案：代码里照常写中文模板，I18N_EN 把「中文键」映射成英文。
+   t('已排除 {n} 格',{n:3})：占位符 {name}；英文条目可写成 [单数, 复数]，
+   按 vars.n（或数组首项）自动选择。切换语言时 refreshLang() 重绘动态区域，
+   i18nDom() 负责静态 HTML 文本与 title / aria-label / placeholder 的双向替换。 */
+let LANG='zh';
+const CJK_RE=/[\u3400-\u9fff]/;
+const I18N_EN={
+  /* ---- 静态界面 / 通用 ---- */
+  "胖达趣味数独":"Pandoku",
+  "今日":"Today’s",
+  "榜":"Board",
+  "今日{b}榜":"Today’s {b} Board",
+  "第 {n} 关":"Level {n}",
+  "关卡":"Level",
+  "分数":"Score",
+  "每日挑战":"Daily Challenge",
+  "今日可领":"Play Now",
+  "广告":"Ad",
+  "Banner 广告位 · 接入平台后展示":"Banner ad slot · shown once an ad platform is connected",
+  "胖达正在开辟竹林…":"Panda is prepping the bamboo grove…",
+  "标记":"Note",
+  "应用":"Apply",
+  "选择关卡":"Select Level",
+  "排行榜":"Leaderboard",
+  "继续":"Continue",
+  "继续闯关":"Keep Going",
+  "跳过":"Skip",
+  "下一步":"Next",
+  "开始游戏":"Start",
+  "设置":"Settings",
+  "音效":"Sound",
+  "震动":"Vibration",
+  "高亮提示":"Highlight Hints",
+  "云同步":"Cloud Sync",
+  "仅保存在本机":"Saved on this device only",
+  "登录同步":"Sign in to Sync",
+  "退出":"Sign out",
+  "隐私与条款":"Privacy & Terms",
+  "查看":"View",
+  "档案":"Profile",
+  "头像与名字":"Avatar & Name",
+  "版本更新":"Updates",
+  "检测到新版自动刷新":"Auto-reloads when an update is available",
+  "检查更新":"Check for Updates",
+  "暂停一下":"Paused",
+  "歇口气，随时回来继续闯关":"Take a breather — jump back in anytime.",
+  "继续游戏":"Resume",
+  "重新开始":"Restart",
+  "返回首页":"Back to Home",
+  "我的档案":"My Profile",
+  "头像":"Avatar",
+  "名字":"Name",
+  "取消":"Cancel",
+  "保存":"Save",
+  "昨日榜单奖励":"Yesterday’s Board Reward",
+  "收下奖励":"Claim Reward",
+  "我知道了":"Got it",
+  "演示广告":"Demo Ad",
+  "3 秒后可领取":"Reward in 3s",
+  "正式上线后由平台激励视频替换":"In production this is a platform rewarded video",
+  "领取奖励":"Claim Reward",
+  "完整观看后才能领取；中途关闭不发奖励":"Watch the full video to claim. Closing early gives no reward.",
+  "语言":"Language",
+  /* ---- 无障碍 / 工具提示 ---- */
+  "关闭":"Close",
+  "返回":"Back",
+  "关闭设置":"Close settings",
+  "说明":"Info",
+  "关闭广告":"Close ad",
+  "我的头像":"My avatar",
+  "标记模式：只做笔记，不判断对错（单击标排除，双击标熊猫）":"Note mode: drafts only, no right/wrong checks (tap = draft ✕, double-tap = draft panda)",
+  "标记模式":"Note mode",
+  "清除笔记标记（笔记模式下的小号 ✕ 和草稿熊猫），不影响正式 ✕":"Clear note marks (mini ✕ and draft pandas from Note mode). Real ✕ marks stay.",
+  "清除笔记标记":"Clear note marks",
+  "落一只熊猫（任意位置）":"Place a panda (any open cell)",
+  "落一只熊猫":"Place a panda",
+  "提示：哪些格可以排除，以及为什么":"Hint: which cells can be excluded, and why",
+  "推理提示":"Hint",
+  /* ---- 隐私说明 ---- */
+  "《胖达趣味数独》是一款单机休闲游戏。我们尽量少收集数据，说明如下：":"Pandoku is a casual single-player game. We collect as little data as possible. Here’s the rundown:",
+  "本机保存与云同步":"Local Storage & Cloud Sync",
+  "未登录时，关卡进度、道具数量、昵称与头像选择、广告频次记录只保存在你当前设备的浏览器本地存储（localStorage）中，不会上传到我们的服务器；清除浏览器数据或更换设备后会丢失。":"When you’re not signed in, level progress, prop counts, nickname and avatar choices, and ad-frequency records stay in your browser’s localStorage on this device — never uploaded to our servers. Clearing browser data or switching devices will lose them.",
+  "当你主动点击「登录同步」并使用 WorkBuddy 账号登录后，上述游戏存档会保存到 WorkBuddy 云服务数据库，按账号隔离、仅你本人可读写，用于在不同设备间恢复进度。退出登录后云端副本保留，本机进度也继续保留；你可以随时在设置中退出云同步。云同步仅在 WorkBuddy 发布的主链接域名下可用。":"If you choose “Sign in to Sync” with your WorkBuddy account, this save data is stored in the WorkBuddy cloud database — isolated per account and readable only by you — so you can restore progress across devices. Signing out keeps both the cloud copy and your local progress; you can sign out of cloud sync anytime in Settings. Cloud sync is available only on the WorkBuddy-hosted link.",
+  "广告服务":"Advertising",
+  "接入平台广告（微信/抖音小游戏流量主或海外 H5 广告平台）后，广告服务方会按其隐私政策收集设备信息、广告展示与点击数据，用于广告投放、频控与反作弊。当前 H5 独立版尚未接入广告 SDK，不加载任何第三方广告，也不收集数据（道具用尽时仅显示置灰的广告标识）。":"When platform ads are connected (WeChat/Douyin mini-game ad networks or overseas H5 ad platforms), the ad provider collects device information and ad impression/click data under its own privacy policy for ad delivery, frequency capping, and anti-fraud. This standalone H5 build does not integrate any ad SDK yet: it loads no third-party ads and collects no data (empty props only show a greyed-out ad mark).",
+  "权限与未成年人":"Permissions & Minors",
+  "游戏不申请通讯录、位置、相册等权限；未成年人请在监护人指导下使用。":"The game requests no contacts, location, or photo permissions. Minors should play under a guardian’s guidance.",
+  /* ---- 首页 / HUD / 选关 ---- */
+  "继续第 {n} 关":"Continue Lv {n}",
+  "困难关 · 找 {n} 只熊猫":"Hard · {n} pandas to find",
+  "{n}×{n} 找 {n} 只熊猫":"{n}×{n} · {n} pandas to find",
+  "继续挑战":"Resume",
+  "已完成":"Done",
+  "今日已玩":"Played",
+  "困难":"Hard",
+  "先通关前面的关卡":"Clear the earlier levels first",
+  /* ---- 推理提示（理由文案） ---- */
+  "排除":"Exclude",
+  '有 <span class="num">{n}</span> 个排除标错了 — 先擦掉它们':['<span class="num">{n}</span> wrong ✕ mark — erase it first','<span class="num">{n}</span> wrong ✕ marks — erase them first'],
+  "第{n}行已有熊猫 — 可{e}该行其他格":"Row {n} already has a panda — you can {e} its other cells",
+  "第{n}列已有熊猫 — 可{e}该列其他格":"Column {n} already has a panda — you can {e} its other cells",
+  "{color}已有熊猫 — 可{e}该颜色其他格":"{color} already has a panda — you can {e} the other cells of this color",
+  "熊猫不能相邻 — 可{e}它周围的格":"Pandas can’t touch — you can {e} the cells around it",
+  "{color}的候选格都在第{row}行 — 可{e}该行其他颜色":"All candidates for {color} are in row {row} — you can {e} other colors in that row",
+  "{colors}的候选格都在{lines} — 这{k}行只能住它们，可{e}这{k}行的其他颜色":"All candidates for {colors} are in {lines} — only they can live in those {k} rows, so you can {e} other colors there",
+  "{color}的候选格都在第{col}列 — 可{e}该列其他颜色":"All candidates for {color} are in column {col} — you can {e} other colors in that column",
+  "{colors}的候选格都在{lines} — 这{k}列只能住它们，可{e}这{k}列的其他颜色":"All candidates for {colors} are in {lines} — only they can live in those {k} columns, so you can {e} other colors there",
+  "第{n}行候选格均属{color} — 可{e}该颜色其他行":"Every candidate in row {n} belongs to {color} — you can {e} that color in other rows",
+  "{lines}的候选格都属于{colors} — 这{k}种颜色只能住在这{k}行，可{e}它们在其他行的格":"All candidates in {lines} belong to {colors} — those {k} colors must live in those {k} rows, so you can {e} them in other rows",
+  "第{n}列候选格均属{color} — 可{e}该颜色其他列":"Every candidate in column {n} belongs to {color} — you can {e} that color in other columns",
+  "{lines}的候选格都属于{colors} — 这{k}种颜色只能住在这{k}列，可{e}它们在其他列的格":"All candidates in {lines} belong to {colors} — those {k} colors must live in those {k} columns, so you can {e} them in other columns",
+  "第{r}行第{c}列":"row {r}, column {c}",
+  "若在{at}放熊猫，{color}将无处可放 — 可{e}该格":"A panda at {at} would leave {color} nowhere to go — you can {e} that cell",
+  "若在{at}放熊猫，第{n}行将无处可放 — 可{e}该格":"A panda at {at} would leave row {n} nowhere to go — you can {e} that cell",
+  "若在{at}放熊猫，第{n}列将无处可放 — 可{e}该格":"A panda at {at} would leave column {n} nowhere to go — you can {e} that cell",
+  "若在{at}放熊猫，{A}与{B}的候选格两两相邻 — 必然出现相邻的两只熊猫，可{e}该格":"A panda at {at} would make the candidates for {A} and {B} all touch — forcing two adjacent pandas. You can {e} that cell",
+  "第{n}行只剩 1 个候选格（其余都已排除）— 这里必须是熊猫":"Row {n} has only 1 candidate left (all others are ruled out) — a panda must go here",
+  "第{n}列只剩 1 个候选格（其余都已排除）— 这里必须是熊猫":"Column {n} has only 1 candidate left (all others are ruled out) — a panda must go here",
+  "{color}只剩 1 个候选格（其余都已排除）— 这里必须是熊猫":"{color} has only 1 candidate left (all others are ruled out) — a panda must go here",
+  "假设推理：若在第{r}行第{c}列放熊猫，{why} — 可{e}该格":"Suppose a panda goes in row {r}, column {c}: {why} — you can {e} that cell",
+  "第{r}行将无处可放":"row {r} would have nowhere left for a panda",
+  "第{c}列将无处可放":"column {c} would have nowhere left for a panda",
+  "{color}将无处可放":"{color} would have nowhere left for a panda",
+  "{A}与{B}的候选格两两相邻，必然出现相邻的两只熊猫":"the candidates for {A} and {B} all touch, forcing two adjacent pandas",
+  "后续将无解":"the rest of the puzzle would have no solution",
+  /* ---- 规则卡 ---- */
+  "同一种颜色":"Same color",
+  "只有一只熊猫":"has exactly one panda",
+  "同行同列":"Rows & columns",
+  "各有一只熊猫":"each get exactly one panda",
+  "熊猫":"Pandas",
+  "不能相邻":"can’t touch — not even diagonally",
+  /* ---- 笔记模式 / 道具 / 提示条 ---- */
+  "已清除 {n} 个笔记标记":["Cleared {n} note mark","Cleared {n} note marks"],
+  "已清除 {n} 个笔记标记，正式 ✕ 保留":["Cleared {n} note mark. Real ✕ kept.","Cleared {n} note marks. Real ✕ kept."],
+  "没有笔记标记可清除（正式 ✕ 已保留，需逐格取消）":"No note marks to clear (real ✕ marks stay; tap each one to remove it)",
+  "棋盘上还没有笔记标记":"No note marks on the board yet",
+  "先跟着指引完成这一步，再切换标记模式":"Finish this guided step first, then switch Note mode",
+  "标记模式已开启：只做笔记，不判断对错（道具暂不可用）":"Note mode ON: drafts only, no right/wrong checks (props paused)",
+  "标记模式已关闭：恢复正式作答，道具可用":"Note mode OFF: back to real answers, props available",
+  "剩余 {n}":"Left: {n}",
+  "看广告得 1 个":"Watch an ad for +1",
+  "广告暂未接入":"Ads not connected yet",
+  "这一行已经有熊猫了":"This row already has a panda",
+  "这一列已经有熊猫了":"This column already has a panda",
+  "熊猫不喜欢挨着邻居":"Pandas don’t like neighbors",
+  "这格不对哦，再推一推":"Not quite — keep deducing!",
+  "广告位配置中，稍后再来试试":"Ad slot is being set up — try again later",
+  "广告没加载出来，稍后再试":"Ad failed to load — try again later",
+  "广告暂未接入 · 接入后可看视频领 1 个{k}":"Ads aren’t connected yet · watch a video here later for +1 {k}",
+  "熊猫 +1":"Panda +1",
+  "提示 +1":"Hint +1",
+  "道具·熊猫":"Panda",
+  "道具·提示":"Hint",
+  "笔记模式下道具不可用，先关闭左边的「标记」开关":"Props are paused in Note mode — switch off Note on the left first",
+  "熊猫已经全部归位啦":"Every panda is already home!",
+  "演示：胖达帮你落了一只熊猫（不消耗道具）":"Demo: Panda placed one for you (no prop used)",
+  "胖达帮你落了一只熊猫":"Panda placed one for you!",
+  "这一步需要更深的推理，试试先落一只熊猫":"This step needs deeper logic — try placing a panda first",
+  "演示：不消耗提示":"Demo: no hint used",
+  "已消耗 1 次提示":"Used 1 hint",
+  "已排除 {n} 格":["Excluded {n} cell","Excluded {n} cells"],
+  "已擦掉标错的排除":"Erased the wrong ✕ marks",
+  "已续上上次进度 · 接着往下推":"Picked up where you left off — keep going!",
+  "<em>困难关</em> · 10 只熊猫，推理更深":"<em>Hard Level</em> · 10 pandas, deeper logic",
+  "每日挑战 <em>12×12</em> · 零失误得 {p}{b} 各 1 个":"Daily Challenge <em>12×12</em> · a flawless clear earns 1 {p} + 1 {b}",
+  "此尺寸解不唯一，仍按隐藏解校验":"This size has multiple solutions; validated against the hidden one",
+  "12×12 关卡库缺失，已改用 10×10":"12×12 puzzle bank missing — switched to 10×10",
+  "主题：{name}":"Theme: {name}",
+  "竹林":"Bamboo","樱花":"Sakura","雪山":"Snow Peak","星夜":"Starry Night","糖果":"Candy",
+  /* ---- 每日挑战 / 榜单 / 奖励 ---- */
+  "<b>已登顶</b> · 保持到 24 点就是今日第一":"<b>#1 right now</b> · hold it until midnight to top today’s board",
+  "再得 <b>{gap}</b> 根 {b} 超过 <b>{name}</b>":"Earn <b>{gap}</b> more {b} to pass <b>{name}</b>",
+  "厉害，你晋升榜单第 {n} 名！":"Nice! You jumped to #{n} on the board!",
+  "你上升了 {n} 名！":"You moved up {n} spots!",
+  "你成功守住了当前位置！":"You held your spot!",
+  "加油，你退步了 {n} 名！":"You slipped {n} spots — grab them back!",
+  "昨日":"yesterday",
+  "你在 {d} 的今日{b}榜中获得 <b>第 {r} 名</b>，这是你的榜单奖励：":"You finished <b>#{r}</b> on the {b} board for {d}. Here are your rewards:",
+  "按今日获得的 {b} 数量排名 · 每天 0 点开榜，次日结算发奖":"Ranked by {b} earned today · boards reset at midnight, rewards settle the next day",
+  "全部通关啦，去挑战每日挑战吧":"All levels cleared! Go try the Daily Challenge!",
+  "心用完了 · 连胜已清零":"Out of hearts · streak reset",
+  "今日奖励已领过":"Today’s reward already claimed",
+  "完成全部 4 个教程关后，送 {p}×2、{b}×5":"Clear all 4 tutorial levels to get {p}×2 and {b}×5",
+  "教学关":"Tutorial",
+  "用时":"Time",
+  "领取奖励 · +1 {k}":"Claim Reward · +1 {k}",
+  "看一段视频，补 1 只熊猫":"Watch a short video to get +1 panda",
+  "看一段视频，补 1 次提示":"Watch a short video to get +1 hint",
+  "{n} 秒后可领取":"Reward in {n}s",
+  "已看完，可领取":"Done — claim your reward!",
+  "档案已保存":"Profile saved",
+  "今日已玩过，再玩需看广告（暂未接入）":"Already played today — another run needs an ad (not connected yet)",
+  "通关 {n} 关后开启每日挑战":"Clear {n} levels to unlock the Daily Challenge",
+  "头像 {n}":"Avatar {n}",
+  /* ---- 版本检查 ---- */
+  "版本 {v} · 胖达趣味数独":"Version {v} · Pandoku",
+  "检查中…":"Checking…",
+  "正在检查，请稍候…":"Checking, please wait…",
+  "已是最新版本":"You’re on the latest version",
+  "发现新版本，正在刷新…":"New version found — reloading…",
+  "网络不佳，稍后再试":"Network issue — try again later",
+  "仅线上链接可检查更新":"Update checks work only on the hosted link",
+  /* ---- 云同步 ---- */
+  "仅支持主链接域名":"Main link domain only",
+  "当前不可用":"Unavailable",
+  "WorkBuddy 用户":"WorkBuddy user",
+  "正在与云端同步…":"Syncing with cloud…",
+  "同步失败：{e}":"Sync failed: {e}",
+  "已登录 {who} · 已同步 {time}":"Signed in as {who} · synced {time}",
+  "已登录 {who} · 自动同步":"Signed in as {who} · auto sync",
+  "同步中…":"Syncing…",
+  "重试同步":"Retry Sync",
+  "立即同步":"Sync Now",
+  "登录失败：{e}":"Sign-in failed: {e}",
+  "仅保存在本机 · 登录后可跨设备同步":"Saved on this device only · sign in to sync across devices",
+  "处理中…":"Working…",
+  "重新登录":"Sign In Again",
+  "已从云端恢复进度":"Progress restored from cloud",
+  "本机进度已同步到云端":"Local progress synced to cloud",
+  "云端已是最新进度":"Cloud is already up to date",
+  "进度已备份到云端":"Progress backed up to cloud",
+  "云同步失败：{e}":"Cloud sync failed: {e}",
+  "请使用 WorkBuddy 发布链接打开游戏后再登录同步":"Open the game via the WorkBuddy link to sign in and sync",
+  "云同步登录失败：{e}":"Cloud sign-in failed: {e}",
+  "已退出云同步，本机进度保留":"Signed out of cloud sync — local progress kept",
+  "登录成功，正在同步进度…":"Signed in — syncing your progress…",
+  "云服务组件未正确加载":"Cloud module did not load correctly",
+  "云服务组件加载失败，请检查网络":"Cloud module failed to load — check your network",
+  "云同步仅支持 WorkBuddy 发布链接":"Cloud sync works only on the WorkBuddy link",
+  "云端未确认写入，请重新登录":"Cloud did not confirm the save — please sign in again",
+  "未获取到登录地址":"Could not get the sign-in URL",
+  "登录发起失败":"Could not start sign-in",
+  "登录回调缺少有效登录方式，请重新登录":"Sign-in callback is missing a valid provider — please sign in again",
+  "当前云服务组件不支持该登录方式":"This cloud module does not support that sign-in method",
+  "云服务连接失败":"Cloud connection failed",
+  "同步失败":"Sync failed",
+  /* ---- 其它界面文案 ---- */
+  "心用完了":"Out of Hearts",
+  "别灰心，重新开始或回首页歇一歇":"No worries — restart, or head home for a breather.",
+  /* ---- 通关夸夸（情绪价值） ---- */
+  "行云流水":"Smooth as Silk","从头到尾一气呵成！":"One flawless flow from start to finish!",
+  "神机妙算":"Mastermind","每一个动作精确完美！":"Every single move was spot on!",
+  "势如破竹":"Unstoppable","一路推到底，太痛快了！":"You bulldozed straight to the end!",
+  "天衣无缝":"Flawless Finish","全程零失误，完美收官！":"Zero mistakes — a perfect run!",
+  "一气呵成":"One Take","没有半分犹豫，漂亮！":"Not a moment of hesitation — brilliant!",
+  "胸有成竹":"Cool & Collected","稳稳当当，漂亮通关！":"Steady as a rock — clean clear!",
+  "游刃有余":"Effortless","难题到你手里都变乖了！":"Even the tough ones behave for you!",
+  "步步为营":"Step by Step","每一步都算数，稳！":"Every move counted — solid!",
+  "灵光乍现":"Bright Idea","思路一亮，答案就来了！":"One flash of insight and the answer appeared!",
+  "妙手生花":"Magic Touch","轻轻松松，把熊猫都找到啦！":"You found every panda with ease!",
+  "绝处逢生":"Clutch Comeback","关键时刻稳住，漂亮翻盘！":"Held your nerve and turned it around!",
+  "渐入佳境":"Finding Your Groove","越推越顺，状态回来了！":"Smoother with every step — you’re back!",
+  "沉着应战":"Cool Under Fire","认真思考过，就是不一样！":"Real thinking pays off — look at that!",
+  "水到渠成":"All Comes Together","顺着线索走，答案自然来！":"Follow the clues and the answer flows!",
+  "越挫越勇":"Bounce Back","小磕小碰，拦不住你通关！":"A few bumps couldn’t stop you!",
+  /* ---- 新手引导（第 1~4 关） ---- */
+  "规则 · 每行每列每色块一只":"Rules · One panda per row, column & color",
+  "每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。":"Every row, column and color block holds <b>exactly one panda</b>; two pandas <b>can’t touch</b> (not even diagonally).",
+  "操作 · 单击排除":"Controls · Tap to exclude",
+  "点一下<b>闪光的那格</b>，给它打上 ✕，表示这里不可能有熊猫。":"Tap the <b>glowing cell</b> to mark it with an ✕ — no panda can live there.",
+  "操作 · 再点擦掉":"Controls · Tap again to undo",
+  "再点一下<b>同一格</b>，就能把 ✕ 擦掉。":"Tap the <b>same cell</b> again to erase the ✕.",
+  "操作 · 按住拖动":"Controls · Drag to mark",
+  "按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。":"Press any cell in the <b>glowing row</b> and slide across 3 cells to exclude a whole run at once.",
+  "操作 · 双击放熊猫":"Controls · Double-tap to place",
+  "看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。":"Spot the cell that is <b>alone in its color</b> — it’s the only cell of that color, so it <b>must hold a panda</b>. Double-tap the <b>glowing cell</b> to place one (a wrong placement costs a heart).",
+  "目标":"Goal",
+  "把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5。":"Find every panda to clear the level. <b>Tutorial levels don’t award bamboo</b>; finish all 4 tutorial levels to get {p}×2 and {b}×5 in one go.",
+  "道具演示 · 提示":"Prop Demo · Hint",
+  "卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。":"Stuck? Tap the <b>light bulb below</b>: it lights up cells you can exclude and tells you <b>why</b>. Then tap “Apply”. <b>No prop is used in this demo.</b>",
+  "道具演示 · 熊猫":"Prop Demo · Panda",
+  "现在<b>点一下下面的熊猫道具</b>：它会直接帮你落一只熊猫。<b>演示不消耗道具</b>，放心点。":"Now <b>tap the panda prop below</b>: it places a panda for you right away. <b>No prop is used in this demo</b> — go ahead.",
+  "新工具 · 标记模式":"New Tool · Note Mode",
+  "最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。":"The <b>pencil button</b> on the far left is Note Mode: while it’s on, tapping and double-tapping only make <b>drafts</b> — no right/wrong checks, no hearts lost. Tap it to turn it on.",
+  "笔记 · 小号 ✕":"Notes · Mini ✕",
+  "笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。":"In Note Mode, a tap adds a <b>mini ✕</b> — smaller and lighter than a real ✕, just a draft. Try tapping the <b>glowing cell</b>.",
+  "笔记 · 小号熊猫":"Notes · Mini Panda",
+  "双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。":"A double-tap adds a <b>mini panda</b> (see-through, dashed outline). It’s only a draft — it doesn’t count as placed or as a clear. Double-tap the <b>glowing cell</b>.",
+  "笔记时道具暂停 · 完成教程领奖励":"Props Pause in Note Mode · Finish for Rewards",
+  "标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5。":"While Note Mode is on, <b>panda and hint props are greyed out</b>; turn it off to use them again. Tap the <b>pencil button</b> once more to switch it off. Clearing Level 4 completes the tutorial — you’ll get {p}×2 and {b}×5 in one go."
+};
+function urlLangParam(){try{const v=new URLSearchParams(location.search).get('lang');return v==='en'||v==='zh'?v:''}catch(e){return ''}}
+function detectLang(){
+  const q=urlLangParam();if(q)return q;
+  const nav=(navigator.languages&&navigator.languages[0])||navigator.language||'zh';
+  return /^zh/i.test(nav)?'zh':'en';
+}
+function applyVars(s,vars){
+  if(!vars)return s;
+  return String(s).replace(/\{(\w+)\}/g,(m,k)=>(vars[k]!==undefined&&vars[k]!==null)?String(vars[k]):m);
+}
+/* 英文用 ASCII 引号/省略号：中文字体里的 ’“”… 是全角字形，在英文句中会挤出难看空隙 */
+const EN_PUNCT=s=>String(s).replace(/[\u2019\u2018]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2026/g,'...');
+function t(s,vars){
+  let out=s;
+  if(LANG==='en'){
+    let e=I18N_EN[s];
+    if(Array.isArray(e)){
+      let c=NaN;
+      if(Array.isArray(vars))c=Number(vars[0]);
+      else if(vars&&vars.n!==undefined)c=Number(vars.n);
+      e=e[c===1?0:1];
+    }
+    if(e!==undefined)out=EN_PUNCT(e);
+  }
+  return applyVars(out,vars);
+}
+function setPageLang(){
+  document.documentElement.lang=LANG==='zh'?'zh-CN':'en';
+  document.title=LANG==='zh'?'胖达趣味数独 Pandoku':'Pandoku — Cute Panda Sudoku';
+}
+/* 静态 HTML 文本 / 属性的双向翻译：英文时把中文文本记进 WeakMap 再替换，切回中文时还原 */
+const I18N_TEXT_ORIG=new WeakMap(),I18N_ATTR_ORIG=new WeakMap(),I18N_ATTRS=['title','aria-label','placeholder','alt'];
+function i18nDom(root){
+  if(!root)return;
+  const en=LANG==='en';
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),list=[];
+  let nd;
+  while((nd=w.nextNode())){
+    const p=nd.parentNode&&nd.parentNode.nodeName;
+    if(p==='SCRIPT'||p==='STYLE'||p==='TEXTAREA')continue;
+    list.push(nd);
+  }
+  for(const n of list){
+    const raw=n.nodeValue;
+    if(!en){
+      const o=I18N_TEXT_ORIG.get(n);
+      if(o!==undefined&&o!==raw)n.nodeValue=o;
+      continue;
+    }
+    if(!CJK_RE.test(raw))continue;
+    const m=raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    const key=m[2],tr=t(key);
+    if(tr!==key){
+      if(!I18N_TEXT_ORIG.has(n))I18N_TEXT_ORIG.set(n,raw);
+      n.nodeValue=m[1]+tr+m[3];
+    }
+  }
+  const els=[];
+  if(root.nodeType===1)els.push(root);
+  if(root.querySelectorAll)root.querySelectorAll('*').forEach(e=>els.push(e));
+  for(const el of els){
+    for(const a of I18N_ATTRS){
+      if(!el.getAttribute||!el.hasAttribute(a))continue;
+      const raw=el.getAttribute(a);
+      let store=I18N_ATTR_ORIG.get(el);
+      if(!en){
+        if(store&&store[a]!==undefined){
+          if(el.getAttribute(a)!==store[a])el.setAttribute(a,store[a]);
+          delete store[a];
+        }
+        continue;
+      }
+      if(!CJK_RE.test(raw))continue;
+      const tr=t(raw);
+      if(tr!==raw){
+        if(!store){store={};I18N_ATTR_ORIG.set(el,store)}
+        if(store[a]===undefined)store[a]=raw;
+        el.setAttribute(a,tr);
+      }
+    }
+  }
+}
+function renderLangUI(){
+  const zh=$('langZh'),en=$('langEn');if(!zh||!en)return;
+  zh.classList.toggle('on',LANG==='zh');en.classList.toggle('on',LANG==='en');
+  zh.setAttribute('aria-pressed',LANG==='zh'?'true':'false');
+  en.setAttribute('aria-pressed',LANG==='en'?'true':'false');
+}
+/* 切换语言后重绘所有动态区域，再翻译静态文案 */
+function refreshLang(){
+  setPageLang();
+  try{applyTheme(save.theme||'bamboo',true)}catch(e){}
+  try{renderRules()}catch(e){}
+  try{renderHome()}catch(e){}
+  try{renderHUD()}catch(e){}
+  try{if(state.level&&state.cells&&state.cells.length)renderBoard()}catch(e){}
+  try{updateCloudUI()}catch(e){}
+  if(coachSteps){try{renderCoach()}catch(e){}}
+  try{if($('scrimRank').classList.contains('show'))renderRank(undefined,true)}catch(e){}
+  try{if(typeof renderVerLine==='function')renderVerLine()}catch(e){}
+  i18nDom(document.body);
+  renderLangUI();
+}
+function setLang(l){
+  l=l==='en'?'en':'zh';
+  if(l===LANG)return;
+  LANG=l;save.lang=l;
+  persist();
+  refreshLang();
+  toast(l==='en'?'Language switched to English':'已切换为简体中文');
+}
+
 /* ================= 谜题生成（Star Battle 变体） ================= */
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function isAdj(placed,r,c){for(const p of placed)if(Math.abs(p.r-r)<=1&&Math.abs(p.c-c)<=1)return true;return false}
@@ -1660,7 +2069,7 @@ function dailyPuzzle(){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,tut:{},theme:'bamboo',note:false,resumes:{},ver:3};
+const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,tut:{},theme:'bamboo',note:false,resumes:{},lang:'',ver:3};
 /* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
    生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1682,7 +2091,7 @@ function rememberGuestName(name){
 }
 function genGuestName(){
   const taken=new Set();
-  try{if(typeof BOT_NAMES!=='undefined')for(const n of BOT_NAMES)taken.add(n)}catch(e){}
+  try{if(typeof BOT_NAMES!=='undefined'){for(const n of BOT_NAMES)taken.add(n);for(const n of BOT_NAMES_EN)taken.add(n)}}catch(e){}
   for(const n of guestUsedNames())taken.add(n);
   if(typeof save==='object'&&save&&typeof save.name==='string'&&save.name.trim())taken.add(save.name.trim());
   let cand='';
@@ -1728,6 +2137,9 @@ function adoptSave(s){
   if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
   if(save.rankAward&&typeof save.rankAward!=='object')save.rankAward=null;
   state.note=!!save.note;
+  const ql=urlLangParam();if(ql)save.lang=ql;
+  if(save.lang!=='zh'&&save.lang!=='en')save.lang=detectLang();
+  LANG=save.lang;
 }
 function loadSave(){
   try{
@@ -1770,6 +2182,7 @@ function loadSave(){
   if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
   const sPanda=save.panda,sHints=save.hints,sStreak=save.streak,sStreakKey=save.streakKey;
   state.note=!!save.note;
+  {const ql=urlLangParam();if(ql)save.lang=ql;if(save.lang!=='zh'&&save.lang!=='en'){save.lang=detectLang();dirty=true}LANG=save.lang;}
   state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
   syncStreakDay();
   if(save.panda!==sPanda||save.hints!==sHints||save.streak!==sStreak||save.streakKey!==sStreakKey)dirty=true;
@@ -1824,16 +2237,16 @@ function loadCloudSdk(){
     s.async = true;
     s.onload = () => {
       if(globalThis.WorkBuddyCloud && typeof globalThis.WorkBuddyCloud.createWorkBuddyCloud === 'function')resolve(globalThis.WorkBuddyCloud);
-      else reject(new Error('云服务组件未正确加载'));
+      else reject(new Error(t('云服务组件未正确加载')));
     };
-    s.onerror = () => reject(new Error('云服务组件加载失败，请检查网络'));
+    s.onerror = () => reject(new Error(t('云服务组件加载失败，请检查网络')));
     document.head.appendChild(s);
   }).catch(e => { cloudSdkPromise = null; throw e; });
   return cloudSdkPromise;
 }
 async function getCloud(){
   if(cloudClient)return cloudClient;
-  if(!cloudSupported())throw new Error('云同步仅支持 WorkBuddy 发布链接');
+  if(!cloudSupported())throw new Error(t('云同步仅支持 WorkBuddy 发布链接'));
   const W = await loadCloudSdk();
   cloudClient = W.createWorkBuddyCloud({
     endpoint: CLOUD_PUBLIC_CONFIG.endpoint,
@@ -1878,9 +2291,13 @@ function adoptCloudSave(remote){
   if(!save.rank||typeof save.rank!=='object')save.rank=null;
   if(typeof save.ava!=='number'||save.ava<0||save.ava>=8)save.ava=0;
   if(typeof save.name!=='string'||!save.name.trim())save.name=genGuestName();
+  if(save.lang!=='zh'&&save.lang!=='en')save.lang=remote.lang||LANG||detectLang();
+  const langChanged=(save.lang!==LANG);
+  LANG=save.lang;
   state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
   try{applyTheme(save.theme||'bamboo',true)}catch(e){}
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}
+  if(langChanged){try{refreshLang()}catch(e){}}
   try{renderHome()}catch(e){}
   try{renderHUD()}catch(e){}
   try{renderNoteUI()}catch(e){}
@@ -1894,7 +2311,7 @@ async function pushCloudSave(cloud, session){
   };
   const { data, error } = await cloud.database.from(CLOUD_TABLE).upsert(row, { onConflict: 'owner_id' }).select('owner_id, updated_at');
   if(error)throw error;
-  if(!Array.isArray(data) || !data.length)throw new Error('云端未确认写入，请重新登录');
+  if(!Array.isArray(data) || !data.length)throw new Error(t('云端未确认写入，请重新登录'));
 }
 async function syncSaveWithCloud(quiet){
   if(!cloudSession)return;
@@ -1919,10 +2336,10 @@ async function syncSaveWithCloud(quiet){
       msg = '进度已备份到云端';
     }
     cloudSyncedAt = Date.now(); cloudLastError = '';
-    if(msg && (!quiet || msg === '已从云端恢复进度'))toast(msg);
+    if(msg && (!quiet || msg === '已从云端恢复进度'))toast(t(msg));
   }catch(e){
-    cloudLastError = (e && e.message) ? e.message : '同步失败';
-    toast('云同步失败：' + cloudLastError, true);
+    cloudLastError = (e && e.message) ? e.message : t('同步失败');
+    toast(t('云同步失败：{e}',{e:cloudLastError}), true);
   }finally{
     cloudBusy = false; updateCloudUI();
     if(cloudDirty && cloudSession){ cloudDirty = false; scheduleCloudPush(1200); }
@@ -1938,7 +2355,7 @@ async function cloudPushNow(){
     cloudSyncedAt = Date.now(); cloudLastError = '';
     return true;
   }catch(e){
-    cloudLastError = (e && e.message) ? e.message : '同步失败';
+    cloudLastError = (e && e.message) ? e.message : t('同步失败');
     return false;
   }finally{
     cloudBusy = false; updateCloudUI();
@@ -1958,30 +2375,30 @@ function updateCloudUI(mode){
   const sub = $('cloudSub'), btn = $('actCloud'), out = $('actCloudOut');
   if(!sub || !btn)return;
   if(!cloudSupported()){
-    sub.textContent = '仅支持主链接域名';
-    btn.textContent = '当前不可用'; btn.disabled = true;
+    sub.textContent = t('仅支持主链接域名');
+    btn.textContent = t('当前不可用'); btn.disabled = true;
     if(out)out.style.display = 'none';
     return;
   }
   btn.disabled = !!cloudBusy;
   if(cloudSession){
     const u = cloudSession.user || {};
-    const who = (typeof u.name === 'string' && u.name.trim()) ? u.name.trim() : 'WorkBuddy 用户';
-    if(cloudBusy || mode === 'syncing')sub.textContent = '正在与云端同步…';
-    else if(cloudLastError)sub.textContent = '同步失败：' + String(cloudLastError).slice(0,22);
-    else if(cloudSyncedAt)sub.textContent = '已登录 ' + who + ' · 已同步 ' + fmtCloudTime(cloudSyncedAt);
-    else sub.textContent = '已登录 ' + who + ' · 自动同步';
-    btn.textContent = cloudBusy ? '同步中…' : (cloudLastError ? '重试同步' : '立即同步');
+    const who = (typeof u.name === 'string' && u.name.trim()) ? u.name.trim() : t('WorkBuddy 用户');
+    if(cloudBusy || mode === 'syncing')sub.textContent = t('正在与云端同步…');
+    else if(cloudLastError)sub.textContent = t('同步失败：{e}',{e:String(cloudLastError).slice(0,22)});
+    else if(cloudSyncedAt)sub.textContent = t('已登录 {who} · 已同步 {time}',{who,time:fmtCloudTime(cloudSyncedAt)});
+    else sub.textContent = t('已登录 {who} · 自动同步',{who});
+    btn.textContent = cloudBusy ? t('同步中…') : (cloudLastError ? t('重试同步') : t('立即同步'));
     if(out)out.style.display = '';
   }else{
-    sub.textContent = cloudLastError ? ('登录失败：' + String(cloudLastError).slice(0,22)) : '仅保存在本机 · 登录后可跨设备同步';
-    btn.textContent = cloudBusy ? '处理中…' : (cloudLastError ? '重新登录' : '登录同步');
+    sub.textContent = cloudLastError ? t('登录失败：{e}',{e:String(cloudLastError).slice(0,22)}) : t('仅保存在本机 · 登录后可跨设备同步');
+    btn.textContent = cloudBusy ? t('处理中…') : (cloudLastError ? t('重新登录') : t('登录同步'));
     if(out)out.style.display = 'none';
   }
 }
 async function startCloudLogin(){
   if(cloudBusy)return;
-  if(!cloudSupported()){toast('请使用 WorkBuddy 发布链接打开游戏后再登录同步',true);return}
+  if(!cloudSupported()){toast(t('请使用 WorkBuddy 发布链接打开游戏后再登录同步'),true);return}
   cloudBusy = true; cloudLastError = ''; updateCloudUI('syncing');
   try{
     const cloud = await getCloud();
@@ -1990,13 +2407,13 @@ async function startCloudLogin(){
     for(const k of ['code','state','provider'])back.searchParams.delete(k);
     const { data, error } = await cloud.auth.signInWithOAuth({ provider: 'workbuddy', redirectTo: back.toString() });
     if(error)throw error;
-    if(!data || !data.url)throw new Error('未获取到登录地址');
+    if(!data || !data.url)throw new Error(t('未获取到登录地址'));
     location.assign(data.url);
   }catch(e){
     cloudBusy = false;
-    cloudLastError = (e && e.message) ? e.message : '登录发起失败';
+    cloudLastError = (e && e.message) ? e.message : t('登录发起失败');
     updateCloudUI('error');
-    toast('云同步登录失败：' + cloudLastError, true);
+    toast(t('云同步登录失败：{e}',{e:cloudLastError}), true);
   }
 }
 async function cloudSignOut(){
@@ -2006,7 +2423,7 @@ async function cloudSignOut(){
   cloudSession = null; cloudSyncedAt = 0; cloudLastError = ''; cloudBusy = false;
   clearTimeout(cloudPushTimer); cloudPushTimer = 0;
   updateCloudUI();
-  toast('已退出云同步，本机进度保留');
+  toast(t('已退出云同步，本机进度保留'));
 }
 async function initCloud(){
   updateCloudUI();
@@ -2022,15 +2439,15 @@ async function initCloud(){
     const hasCallback = url.searchParams.has('code') || url.searchParams.has('error');
     if(hasCallback){
       const provider = url.searchParams.get('provider');
-      if(provider !== 'workbuddy')throw new Error('登录回调缺少有效登录方式，请重新登录');
-      if(typeof cloud.auth.handleWorkBuddyCallback !== 'function')throw new Error('当前云服务组件不支持该登录方式');
+      if(provider !== 'workbuddy')throw new Error(t('登录回调缺少有效登录方式，请重新登录'));
+      if(typeof cloud.auth.handleWorkBuddyCallback !== 'function')throw new Error(t('当前云服务组件不支持该登录方式'));
       const { data: session, error } = await cloud.auth.handleWorkBuddyCallback();
       if(error)throw error;
       if(session){
         for(const k of ['code','state','provider'])url.searchParams.delete(k);
         history.replaceState(null, '', url.pathname + url.search + url.hash);
         cloudSession = session;
-        toast('登录成功，正在同步进度…');
+        toast(t('登录成功，正在同步进度…'));
       }
     }
     if(!cloudSession){
@@ -2040,7 +2457,7 @@ async function initCloud(){
     }
     if(cloudSession)await syncSaveWithCloud(true);
   }catch(e){
-    cloudLastError = (e && e.message) ? e.message : '云服务连接失败';
+    cloudLastError = (e && e.message) ? e.message : t('云服务连接失败');
     cloudSession = null;
     try{
       const u = new URL(location.href);
@@ -2230,8 +2647,8 @@ function buildCells(n,region){
 const $=id=>document.getElementById(id);
 const $board=$('board');
 function toast(msg,bad){
-  const t=$('toast');t.innerHTML=msg;t.classList.toggle('bad',!!bad);t.classList.add('show');
-  clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove('show'),1500);
+  const el=$('toast');el.innerHTML=msg;el.classList.toggle('bad',!!bad);el.classList.add('show');
+  clearTimeout(el._tm);el._tm=setTimeout(()=>el.classList.remove('show'),1500);
 }
 function buzz(ms){ if(state.vib&&navigator.vibrate) try{navigator.vibrate(ms)}catch(e){} }
 
@@ -2506,10 +2923,10 @@ function renderHUD(){
   $('progTx').textContent=placed+'/'+n;
   $('score').textContent=state.score;
   if(state.mode==='daily'){
-    $('lbLv').textContent='每日挑战';
+    $('lbLv').textContent=t('每日挑战');
     $('lvNo').textContent=n+'×'+n;
   }else{
-    $('lbLv').textContent='关卡';
+    $('lbLv').textContent=t('关卡');
     $('lvNo').textContent=state.lvNo;
   }
   const h=$('hearts');h.innerHTML='';
@@ -2544,9 +2961,9 @@ function renderNoteUI(){
   $board.classList.toggle('noting',!!state.note);
   /* 标记模式打开时两个道具置灰不可用（点击只提示先关掉标记） */
   ['toolPanda','toolHint'].forEach(id=>{
-    const t=$(id);if(!t)return;
-    t.classList.toggle('locked',!!state.note);
-    t.setAttribute('aria-disabled',state.note?'true':'false');
+    const el=$(id);if(!el)return;
+    el.classList.toggle('locked',!!state.note);
+    el.setAttribute('aria-disabled',state.note?'true':'false');
   });
 }
 /* 清除标记按钮（在标记开关旁边）：只清掉「笔记层」（小号 ✕ nmark、草稿熊猫 pmark）。
@@ -2562,13 +2979,13 @@ function clearAllMarks(){
   }
   if(!cnt){
     sfxDeny();
-    toast(formal?'没有笔记标记可清除（正式 ✕ 已保留，需逐格取消）':'棋盘上还没有笔记标记');
+    toast(formal?t('没有笔记标记可清除（正式 ✕ 已保留，需逐格取消）'):t('棋盘上还没有笔记标记'));
     return;
   }
   renderBoard();
   sfxUnmark();
   buzz(10);
-  toast('已清除 '+cnt+' 个笔记标记'+(formal?'，正式 ✕ 保留':''));
+  toast(formal?t('已清除 {n} 个笔记标记，正式 ✕ 保留',{n:cnt}):t('已清除 {n} 个笔记标记',{n:cnt}));
   queueResumeSave();
 }
 function toggleNote(){
@@ -2577,7 +2994,7 @@ function toggleNote(){
   if(coachSteps){
     const s=coachSteps[coachIdx];
     if(!s||(s.act!=='noteOn'&&s.act!=='noteOff')){
-      toast('先跟着指引完成这一步，再切换标记模式',true);
+      toast(t('先跟着指引完成这一步，再切换标记模式'),true);
       return;
     }
   }
@@ -2585,7 +3002,7 @@ function toggleNote(){
   save.note=state.note;
   renderNoteUI();
   sfxMark();
-  toast(state.note?'标记模式已开启：只做笔记，不判断对错（道具暂不可用）':'标记模式已关闭：恢复正式作答，道具可用');
+  toast(t(state.note?'标记模式已开启：只做笔记，不判断对错（道具暂不可用）':'标记模式已关闭：恢复正式作答，道具可用'));
   coachAction(state.note?'noteOn':'noteOff');
   queueResumeSave();
 }
@@ -2597,13 +3014,13 @@ function setToolBadge(toolId,badgeId,count,kind){
   if(!empty){
     badge.className='badge';
     badge.textContent=count>99?'99+':String(count);
-    badge.setAttribute('aria-label','剩余 '+count);
+    badge.setAttribute('aria-label',t('剩余 {n}',{n:count}));
     return;
   }
   const can=AdBridge.canReward(kind);
   badge.className='badge ad'+(can?' on':'');
   badge.innerHTML=SVG_ADTAG+'<span>AD</span>';
-  badge.setAttribute('aria-label',can?'看广告得 1 个':'广告暂未接入');
+  badge.setAttribute('aria-label',t(can?'看广告得 1 个':'广告暂未接入'));
 }
 function renderRules(){
   /* 与 Meowdoku 规则图一致：深色格 = 同一颜色/同一行同一列/相邻范围，猫换成本作的熊猫脸。
@@ -2612,13 +3029,13 @@ function renderRules(){
      ③ 熊猫不能相邻（周围 8 格打 ✕） */
   const MINI_PANDA=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#232323"/><circle cx="18" cy="6" r="4" fill="#232323"/><ellipse cx="12" cy="14" rx="10" ry="9" fill="#fff"/><ellipse cx="8.1" cy="13" rx="3" ry="3.6" fill="#232323" transform="rotate(-12 8.1 13)"/><ellipse cx="15.9" cy="13" rx="3" ry="3.6" fill="#232323" transform="rotate(12 15.9 13)"/><circle cx="8.5" cy="13" r="1.35" fill="#fff"/><circle cx="15.5" cy="13" r="1.35" fill="#fff"/><ellipse cx="12" cy="16.4" rx="1.6" ry="1.1" fill="#232323"/><path d="M10.4 18.3q1.6 1.2 3.2 0" fill="none" stroke="#232323" stroke-width="1" stroke-linecap="round"/></svg>`;
   const defs=[
-    {x:[1,1,1, 1,0,0, 1,0,0],c:4,t:'同一种颜色',s:'只有一只熊猫'},
-    {x:[1,0,1, 0,1,0, 0,1,0],c:1,t:'同行同列',s:'各有一只熊猫'},
-    {x:[1,1,1, 1,0,1, 1,1,1],c:4,t:'熊猫',s:'不能相邻'}
+    {x:[1,1,1, 1,0,0, 1,0,0],c:4,t:t('同一种颜色'),s:t('只有一只熊猫')},
+    {x:[1,0,1, 0,1,0, 0,1,0],c:1,t:t('同行同列'),s:t('各有一只熊猫')},
+    {x:[1,1,1, 1,0,1, 1,1,1],c:4,t:t('熊猫'),s:t('不能相邻')}
   ];
   $('rules').innerHTML=defs.map(d=>{
     const cells=d.x.map((v,i)=>i===d.c?`<i class="c">${MINI_PANDA}</i>`:`<i class="${v?'x':''}"></i>`).join('');
-    return `<div class="rule"><div class="mini">${cells}</div><div class="rt"><b>${d.t}</b>${d.s}</div></div>`;
+    return `<div class="rule"><div class="mini">${cells}</div><div class="rt"><b>${d.t}</b>${LANG==='en'?' ':''}${d.s}</div></div>`;
   }).join('');
 }
 /* 关卡信息条已移除：关卡号/尺寸在顶部与首页已展示，规则卡也说明清楚，不再重复占一行 */
@@ -2628,14 +3045,14 @@ function renderDiff(){}
 function ruleViolation(r,c){
   const n=state.n;
   for(let i=0;i<n;i++){
-    if(i!==c&&state.cells[r][i].type==='panda')return '这一行已经有熊猫了';
-    if(i!==r&&state.cells[i][c].type==='panda')return '这一列已经有熊猫了';
+    if(i!==c&&state.cells[r][i].type==='panda')return t('这一行已经有熊猫了');
+    if(i!==r&&state.cells[i][c].type==='panda')return t('这一列已经有熊猫了');
   }
   for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
     if(!dr&&!dc)continue;
     const nr=r+dr,nc=c+dc;
     if(nr<0||nr>=n||nc<0||nc>=n)continue;
-    if(state.cells[nr][nc].type==='panda')return '熊猫不喜欢挨着邻居';
+    if(state.cells[nr][nc].type==='panda')return t('熊猫不喜欢挨着邻居');
   }
   return null;
 }
@@ -2732,7 +3149,7 @@ function placePanda(r,c){
     state.hearts=Math.max(0,state.hearts-1);
     renderHUD();
     sfxWrong();
-    toast(v||'这格不对哦，再推一推',true);
+    toast(v||t('这格不对哦，再推一推'),true);
     if(state.hearts===0){
       state.over=true;stopTimer();clearResume();queueResumeSave();
       setTimeout(showLose,700);
@@ -2849,7 +3266,7 @@ const AdBridge=(function(){
   const rvAd={};
   let rvResolve=null,bannerAd=null,interAd=null,demoTimer=null;
 
-  function noUnit(){toast('广告位配置中，稍后再来试试',true)}
+  function noUnit(){toast(t('广告位配置中，稍后再来试试'),true)}
 
   /* 当前环境是否真的能看激励视频拿道具（平台 SDK + 已配置对应广告位 ID） */
   function canReward(placement){
@@ -2870,7 +3287,7 @@ const AdBridge=(function(){
           rvAd[placement]=ad;
         }
         rvResolve=resolve;
-        const fail=()=>{const fn=rvResolve;rvResolve=null;if(fn){fn(false);toast('广告没加载出来，稍后再试',true)}};
+        const fail=()=>{const fn=rvResolve;rvResolve=null;if(fn){fn(false);toast(t('广告没加载出来，稍后再试'),true)}};
         ad.show().catch(()=>ad.load().then(()=>ad.show()).catch(fail));
       });
     }
@@ -2882,11 +3299,11 @@ const AdBridge=(function(){
     const mask=$('adMask');if(!mask)return Promise.resolve(false);
     const claim=$('adClaim'),count=$('adCountTime'),body=$('adBody');
     body.innerHTML=(placement==='panda'?SVG_PANDA:SVG_BULB)+
-      '<div>'+(placement==='panda'?'看一段视频，补 1 只熊猫':'看一段视频，补 1 次提示')+'</div>';
-    claim.textContent='领取奖励 · +1 '+(placement==='panda'?'熊猫':'提示');
+      '<div>'+t(placement==='panda'?'看一段视频，补 1 只熊猫':'看一段视频，补 1 次提示')+'</div>';
+    claim.textContent=t('领取奖励 · +1 {k}',{k:t(placement==='panda'?'道具·熊猫':'道具·提示')});
     claim.disabled=true;
     let left=3,over=false;
-    count.textContent=left+' 秒后可领取';
+    count.textContent=t('{n} 秒后可领取',{n:left});
     mask.classList.add('show');
     clearInterval(demoTimer);
     return new Promise(resolve=>{
@@ -2896,9 +3313,9 @@ const AdBridge=(function(){
       };
       demoTimer=setInterval(()=>{
         left--;
-        if(left>0){count.textContent=left+' 秒后可领取';return}
+        if(left>0){count.textContent=t('{n} 秒后可领取',{n:left});return}
         clearInterval(demoTimer);
-        count.textContent='已看完，可领取';
+        count.textContent=t('已看完，可领取');
         claim.disabled=false;
       },1000);
       claim.onclick=()=>{if(!claim.disabled)finish(true)};
@@ -2964,23 +3381,23 @@ function itemFree(){
 function adRefillProp(kind){
   sfxDeny();
   if(!AdBridge.canReward(kind)){
-    toast('广告暂未接入 · 接入后可看视频领 1 个'+(kind==='panda'?'熊猫':'提示'),true);
+    toast(t('广告暂未接入 · 接入后可看视频领 1 个{k}',{k:t(kind==='panda'?'道具·熊猫':'道具·提示')}),true);
     return;
   }
   AdBridge.rewarded(kind).then(ok=>{
     if(!ok)return;
     if(kind==='panda'){
-      state.panda++;persist();renderHUD();toast('熊猫 +1');
+      state.panda++;persist();renderHUD();toast(t('熊猫 +1'));
       setTimeout(usePanda,420);
     }else{
-      state.hints++;persist();renderHUD();toast('提示 +1');
+      state.hints++;persist();renderHUD();toast(t('提示 +1'));
       setTimeout(useHint,420);
     }
   });
 }
 function usePanda(){
   if(state.over||state.won||!state.level||state.hint)return;
-  if(state.note){sfxDeny();toast('笔记模式下道具不可用，先关闭左边的「标记」开关',true);return}
+  if(state.note){sfxDeny();toast(t('笔记模式下道具不可用，先关闭左边的「标记」开关'),true);return}
   const free=itemFree();
   if(!free){
     if(state.panda<=0){adRefillProp('panda');return}
@@ -2995,11 +3412,11 @@ function usePanda(){
     all.push([r,c]);
     if(state.cells[r][c].type==='empty')open.push([r,c]);
   }
-  if(!all.length){renderHUD();toast('熊猫已经全部归位啦');demoDone('panda');return}
+  if(!all.length){renderHUD();toast(t('熊猫已经全部归位啦'));demoDone('panda');return}
   const pool=open.length?open:all;
   const [r,c]=pool[Math.floor(Math.random()*pool.length)];
   placePanda(r,c);
-  toast(free?'演示：胖达帮你落了一只熊猫（不消耗道具）':'胖达帮你落了一只熊猫');
+  toast(t(free?'演示：胖达帮你落了一只熊猫（不消耗道具）':'胖达帮你落了一只熊猫'));
   demoDone('panda');
 }
 
@@ -3056,11 +3473,13 @@ function cn(id){
 }
 /* ---- 提示文本小工具 ---- */
 const HNUM=i=>'<span class="num">'+(i+1)+'</span>';
-const HEX='<span class="ex">排除</span>';
+const HEX='<span class="ex">'+t('排除')+'</span>';
 const bits=m=>{const a=[];for(let i=0;m>>i;i++)if(m>>i&1)a.push(i);return a};
 const popcount=m=>{let k=0;while(m){m&=m-1;k++}return k};
-const lineLabel=(a,u)=>'第'+a.map(HNUM).join('、')+u;
-const colorLabel=a=>a.map(cn).join('、');
+const lineLabel=(a,u)=>LANG==='en'
+  ? ((u==='行'?'Row':'Column')+(a.length>1?'s ':' '))+a.map(HNUM).join(', ')
+  : '第'+a.map(HNUM).join('、')+u;
+const colorLabel=a=>a.map(cn).join(LANG==='en'?', ':'、');
 /* 枚举 arr 的全部 k 元子集 */
 function forSubsets(arr,k,fn){
   if(k<1||k>arr.length)return;
@@ -3099,6 +3518,7 @@ function collectUnits(cand,region,n,rowP,colP,regP){
   return units;
 }
 function unitName(u){
+  if(LANG==='en')return u.kind==='row'?('Row '+HNUM(u.id)):u.kind==='col'?('Column '+HNUM(u.id)):cn(u.id);
   return u.kind==='row'?'第'+HNUM(u.id)+'行':u.kind==='col'?'第'+HNUM(u.id)+'列':cn(u.id);
 }
 /* 相邻互斥：两个单位的候选格两两相邻（且两单位不相交）
@@ -3130,23 +3550,23 @@ function diagnose(s2,region,n){
   for(let r=0;r<n;r++){
     if(s2.rowP[r])continue;
     let any=false;for(let c=0;c<n;c++)if(s2.cand[r][c]){any=true;break}
-    if(!any)return '第'+HNUM(r)+'行将无处可放';
+    if(!any)return t('第{r}行将无处可放',{r:HNUM(r)});
   }
   for(let c=0;c<n;c++){
     if(s2.colP[c])continue;
     let any=false;for(let r=0;r<n;r++)if(s2.cand[r][c]){any=true;break}
-    if(!any)return '第'+HNUM(c)+'列将无处可放';
+    if(!any)return t('第{c}列将无处可放',{c:HNUM(c)});
   }
   for(let id=0;id<n;id++){
     if(s2.regP.has(id))continue;
     let any=false;
     for(let r=0;r<n&&!any;r++)for(let c=0;c<n;c++)
       if(s2.cand[r][c]&&region[r][c]===id){any=true;break}
-    if(!any)return cn(id)+'将无处可放';
+    if(!any)return t('{color}将无处可放',{color:cn(id)});
   }
   const ac=adjConflict(s2.cand,region,n,s2.rowP,s2.colP,s2.regP);
-  if(ac)return unitName(ac.A)+'与'+unitName(ac.B)+'的候选格两两相邻，必然出现相邻的两只熊猫';
-  return '后续将无解';
+  if(ac)return t('{A}与{B}的候选格两两相邻，必然出现相邻的两只熊猫',{A:unitName(ac.A),B:unitName(ac.B)});
+  return t('后续将无解');
 }
 /* 保险阀开关：仅供验证脚本关闭 safe()，用来检验推理本身是否可靠（而不是靠保险阀兜住） */
 let HINT_UNSAFE=false;
@@ -3196,7 +3616,7 @@ function findHint(){
   const {cand,rowP,colP,regP,pandas}=computeCand(cells);
   const isEmpty=(r,c)=>cells[r][c].type==='empty';
   const safe=list=>list.length>0&&(HINT_UNSAFE||list.every(([r,c])=>sol[r]!==c));  /* 绝不排除真解格 */
-  const EX=HEX,NUM=HNUM;
+  const EX='<span class="ex">'+t('排除')+'</span>',NUM=HNUM;
   const clone=()=>cells.map(row=>row.map(x=>Object.assign({},x)));
 
   /* 规则 0：玩家标的 ✕ 里有错的（先用它保证后续推理可靠） */
@@ -3204,37 +3624,37 @@ function findHint(){
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)
     if(cells[r][c].type==='mark'&&sol[r]===c)wrong.push([r,c]);
   if(wrong.length)
-    return mk('unmark',wrong,[],'有 <span class="num">'+wrong.length+'</span> 个排除标错了 — 先擦掉它们');
+    return mk('unmark',wrong,[],t('有 <span class="num">{n}</span> 个排除标错了 — 先擦掉它们',{n:wrong.length}));
 
   /* 规则 1：某行 / 列 / 色块已有熊猫 → 其余空格可排除 */
   for(let r=0;r<n;r++){
     if(!rowP[r])continue;
-    const t=[];for(let c=0;c<n;c++)if(isEmpty(r,c))t.push([r,c]);
-    if(safe(t))return mk('exclude',t,[],'第'+NUM(r)+'行已有熊猫 — 可'+EX+'该行其他格');
+    const tg=[];for(let c=0;c<n;c++)if(isEmpty(r,c))tg.push([r,c]);
+    if(safe(tg))return mk('exclude',tg,[],t('第{n}行已有熊猫 — 可{e}该行其他格',{n:NUM(r),e:EX}));
   }
   for(let c=0;c<n;c++){
     if(!colP[c])continue;
-    const t=[];for(let r=0;r<n;r++)if(isEmpty(r,c))t.push([r,c]);
-    if(safe(t))return mk('exclude',t,[],'第'+NUM(c)+'列已有熊猫 — 可'+EX+'该列其他格');
+    const tg=[];for(let r=0;r<n;r++)if(isEmpty(r,c))tg.push([r,c]);
+    if(safe(tg))return mk('exclude',tg,[],t('第{n}列已有熊猫 — 可{e}该列其他格',{n:NUM(c),e:EX}));
   }
   for(let id=0;id<n;id++){
     if(!regP.has(id))continue;
-    const t=[];
+    const tg=[];
     for(let r=0;r<n;r++)for(let c=0;c<n;c++)
-      if(region[r][c]===id&&isEmpty(r,c))t.push([r,c]);
-    if(safe(t))return mk('exclude',t,[],cn(id)+'已有熊猫 — 可'+EX+'该颜色其他格');
+      if(region[r][c]===id&&isEmpty(r,c))tg.push([r,c]);
+    if(safe(tg))return mk('exclude',tg,[],t('{color}已有熊猫 — 可{e}该颜色其他格',{color:cn(id),e:EX}));
   }
 
   /* 规则 2：熊猫不能相邻 → 熊猫周围的空格可排除 */
   for(const [pr,pc] of pandas){
-    const t=[];
+    const tg=[];
     for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
       if(!dr&&!dc)continue;
       const r=pr+dr,c=pc+dc;
       if(r<0||r>=n||c<0||c>=n)continue;
-      if(isEmpty(r,c))t.push([r,c]);
+      if(isEmpty(r,c))tg.push([r,c]);
     }
-    if(safe(t))return mk('exclude',t,[[pr,pc]],'熊猫不能相邻 — 可'+EX+'它周围的格');
+    if(safe(tg))return mk('exclude',tg,[[pr,pc]],t('熊猫不能相邻 — 可{e}它周围的格',{e:EX}));
   }
 
   /* 规则 3（集合规则 · N 元推广）：排除法的核心
@@ -3267,16 +3687,16 @@ function findHint(){
       if(hit)return;
       let m=0;for(const id of S)m|=regRowMask[id];
       if(popcount(m)!==k)return;
-      const inS=new Set(S),t=[],f=[],rows=bits(m);
+      const inS=new Set(S),tg=[],f=[],rows=bits(m);
       for(const r of rows)for(let c=0;c<n;c++){
         if(!cand[r][c])continue;
-        (inS.has(region[r][c])?f:t).push([r,c]);
+        (inS.has(region[r][c])?f:tg).push([r,c]);
       }
-      if(!t.length)return;
+      if(!tg.length)return;
       const why=k===1
-        ?cn(S[0])+'的候选格都在第'+NUM(rows[0])+'行 — 可'+EX+'该行其他颜色'
-        :colorLabel(S)+'的候选格都在'+lineLabel(rows,'行')+' — 这'+k+'行只能住它们，可'+EX+'这'+k+'行的其他颜色';
-      if(safe(t))hit=mk('exclude',t,f,why);
+        ?t('{color}的候选格都在第{row}行 — 可{e}该行其他颜色',{color:cn(S[0]),row:NUM(rows[0]),e:EX})
+        :t('{colors}的候选格都在{lines} — 这{k}行只能住它们，可{e}这{k}行的其他颜色',{colors:colorLabel(S),lines:lineLabel(rows,'行'),k,e:EX});
+      if(safe(tg))hit=mk('exclude',tg,f,why);
     });
     if(hit)return hit;
   }
@@ -3287,16 +3707,16 @@ function findHint(){
       if(hit)return;
       let m=0;for(const id of S)m|=regColMask[id];
       if(popcount(m)!==k)return;
-      const inS=new Set(S),t=[],f=[],cols=bits(m);
+      const inS=new Set(S),tg=[],f=[],cols=bits(m);
       for(const c of cols)for(let r=0;r<n;r++){
         if(!cand[r][c])continue;
-        (inS.has(region[r][c])?f:t).push([r,c]);
+        (inS.has(region[r][c])?f:tg).push([r,c]);
       }
-      if(!t.length)return;
+      if(!tg.length)return;
       const why=k===1
-        ?cn(S[0])+'的候选格都在第'+NUM(cols[0])+'列 — 可'+EX+'该列其他颜色'
-        :colorLabel(S)+'的候选格都在'+lineLabel(cols,'列')+' — 这'+k+'列只能住它们，可'+EX+'这'+k+'列的其他颜色';
-      if(safe(t))hit=mk('exclude',t,f,why);
+        ?t('{color}的候选格都在第{col}列 — 可{e}该列其他颜色',{color:cn(S[0]),col:NUM(cols[0]),e:EX})
+        :t('{colors}的候选格都在{lines} — 这{k}列只能住它们，可{e}这{k}列的其他颜色',{colors:colorLabel(S),lines:lineLabel(cols,'列'),k,e:EX});
+      if(safe(tg))hit=mk('exclude',tg,f,why);
     });
     if(hit)return hit;
   }
@@ -3307,15 +3727,15 @@ function findHint(){
       if(hit)return;
       let m=0;for(const r of S)m|=rowRegMask[r];
       if(popcount(m)!==k)return;
-      const inS=new Set(S),t=[],f=[],ids=bits(m);
+      const inS=new Set(S),tg=[],f=[],ids=bits(m);
       for(const id of ids)
         for(let r=0;r<n;r++)for(let c=0;c<n;c++)
-          if(cand[r][c]&&region[r][c]===id)(inS.has(r)?f:t).push([r,c]);
-      if(!t.length)return;
+          if(cand[r][c]&&region[r][c]===id)(inS.has(r)?f:tg).push([r,c]);
+      if(!tg.length)return;
       const why=k===1
-        ?'第'+NUM(S[0])+'行候选格均属'+cn(ids[0])+' — 可'+EX+'该颜色其他行'
-        :lineLabel(S,'行')+'的候选格都属于'+colorLabel(ids)+' — 这'+k+'种颜色只能住在这'+k+'行，可'+EX+'它们在其他行的格';
-      if(safe(t))hit=mk('exclude',t,f,why);
+        ?t('第{n}行候选格均属{color} — 可{e}该颜色其他行',{n:NUM(S[0]),color:cn(ids[0]),e:EX})
+        :t('{lines}的候选格都属于{colors} — 这{k}种颜色只能住在这{k}行，可{e}它们在其他行的格',{lines:lineLabel(S,'行'),colors:colorLabel(ids),k,e:EX});
+      if(safe(tg))hit=mk('exclude',tg,f,why);
     });
     if(hit)return hit;
   }
@@ -3326,15 +3746,15 @@ function findHint(){
       if(hit)return;
       let m=0;for(const c of S)m|=colRegMask[c];
       if(popcount(m)!==k)return;
-      const inS=new Set(S),t=[],f=[],ids=bits(m);
+      const inS=new Set(S),tg=[],f=[],ids=bits(m);
       for(const id of ids)
         for(let r=0;r<n;r++)for(let c=0;c<n;c++)
-          if(cand[r][c]&&region[r][c]===id)(inS.has(c)?f:t).push([r,c]);
-      if(!t.length)return;
+          if(cand[r][c]&&region[r][c]===id)(inS.has(c)?f:tg).push([r,c]);
+      if(!tg.length)return;
       const why=k===1
-        ?'第'+NUM(S[0])+'列候选格均属'+cn(ids[0])+' — 可'+EX+'该颜色其他列'
-        :lineLabel(S,'列')+'的候选格都属于'+colorLabel(ids)+' — 这'+k+'种颜色只能住在这'+k+'列，可'+EX+'它们在其他列的格';
-      if(safe(t))hit=mk('exclude',t,f,why);
+        ?t('第{n}列候选格均属{color} — 可{e}该颜色其他列',{n:NUM(S[0]),color:cn(ids[0]),e:EX})
+        :t('{lines}的候选格都属于{colors} — 这{k}种颜色只能住在这{k}列，可{e}它们在其他列的格',{lines:lineLabel(S,'列'),colors:colorLabel(ids),k,e:EX});
+      if(safe(tg))hit=mk('exclude',tg,f,why);
     });
     if(hit)return hit;
   }
@@ -3346,7 +3766,7 @@ function findHint(){
     const sim=clone();
     sim[r][c].type='panda';
     const s2=computeCand(sim);
-    const at='第'+NUM(r)+'行第'+NUM(c)+'列';
+    const at=t('第{r}行第{c}列',{r:NUM(r),c:NUM(c)});
     for(let id=0;id<n;id++){
       if(s2.regP.has(id))continue;
       const before=[];
@@ -3355,25 +3775,25 @@ function findHint(){
       if(!before.length)continue;
       if(before.some(([x,y])=>s2.cand[x][y]))continue;
       return mk('exclude',[[r,c]],before,
-        '若在'+at+'放熊猫，'+cn(id)+'将无处可放 — 可'+EX+'该格');
+        t('若在{at}放熊猫，{color}将无处可放 — 可{e}该格',{at,color:cn(id),e:EX}));
     }
     for(let i=0;i<n;i++){
       if(!s2.rowP[i]){
         const before=[];for(let j=0;j<n;j++)if(cand[i][j])before.push([i,j]);
         if(before.length&&!before.some(([x,y])=>s2.cand[x][y]))
-          return mk('exclude',[[r,c]],before,'若在'+at+'放熊猫，第'+NUM(i)+'行将无处可放 — 可'+EX+'该格');
+          return mk('exclude',[[r,c]],before,t('若在{at}放熊猫，第{n}行将无处可放 — 可{e}该格',{at,n:NUM(i),e:EX}));
       }
       if(!s2.colP[i]){
         const before=[];for(let j=0;j<n;j++)if(cand[j][i])before.push([j,i]);
         if(before.length&&!before.some(([x,y])=>s2.cand[x][y]))
-          return mk('exclude',[[r,c]],before,'若在'+at+'放熊猫，第'+NUM(i)+'列将无处可放 — 可'+EX+'该格');
+          return mk('exclude',[[r,c]],before,t('若在{at}放熊猫，第{n}列将无处可放 — 可{e}该格',{at,n:NUM(i),e:EX}));
       }
     }
     /* 规则 6：落子后出现「两个单位的候选格两两相邻」→ 必然有两只熊猫相邻 */
     const ac=adjConflict(s2.cand,region,n,s2.rowP,s2.colP,s2.regP);
     if(ac)
       return mk('exclude',[[r,c]],ac.A.cs.concat(ac.B.cs),
-        '若在'+at+'放熊猫，'+unitName(ac.A)+'与'+unitName(ac.B)+'的候选格两两相邻 — 必然出现相邻的两只熊猫，可'+EX+'该格');
+        t('若在{at}放熊猫，{A}与{B}的候选格两两相邻 — 必然出现相邻的两只熊猫，可{e}该格',{at,A:unitName(ac.A),B:unitName(ac.B),e:EX}));
   }
 
   /* 规则 7（排除法的终点）：某个单位只剩 1 个候选格 → 其余都被排除，这里必须是熊猫 */
@@ -3381,13 +3801,13 @@ function findHint(){
     if(rowP[r])continue;
     const cs=[];for(let c=0;c<n;c++)if(cand[r][c])cs.push([r,c]);
     if(cs.length===1&&sol[cs[0][0]]===cs[0][1])
-      return mk('place',cs,[],'第'+NUM(r)+'行只剩 1 个候选格（其余都已排除）— 这里必须是熊猫');
+      return mk('place',cs,[],t('第{n}行只剩 1 个候选格（其余都已排除）— 这里必须是熊猫',{n:NUM(r)}));
   }
   for(let c=0;c<n;c++){
     if(colP[c])continue;
     const cs=[];for(let r=0;r<n;r++)if(cand[r][c])cs.push([r,c]);
     if(cs.length===1&&sol[cs[0][0]]===cs[0][1])
-      return mk('place',cs,[],'第'+NUM(c)+'列只剩 1 个候选格（其余都已排除）— 这里必须是熊猫');
+      return mk('place',cs,[],t('第{n}列只剩 1 个候选格（其余都已排除）— 这里必须是熊猫',{n:NUM(c)}));
   }
   for(let id=0;id<n;id++){
     if(regP.has(id))continue;
@@ -3395,7 +3815,7 @@ function findHint(){
     for(let r=0;r<n;r++)for(let c=0;c<n;c++)
       if(region[r][c]===id&&cand[r][c])cs.push([r,c]);
     if(cs.length===1&&sol[cs[0][0]]===cs[0][1])
-      return mk('place',cs,[],cn(id)+'只剩 1 个候选格（其余都已排除）— 这里必须是熊猫');
+      return mk('place',cs,[],t('{color}只剩 1 个候选格（其余都已排除）— 这里必须是熊猫',{color:cn(id)}));
   }
 
   /* 规则 8（深层反证）：把熊猫放到某候选格后，剩余局面无解 → 该格可排除
@@ -3408,7 +3828,7 @@ function findHint(){
     if(countFromState(sim,1)===0){
       const why=diagnose(computeCand(sim),region,n);
       return mk('exclude',[[r,c]],[],
-        '假设推理：若在第'+NUM(r)+'行第'+NUM(c)+'列放熊猫，'+why+' — 可'+EX+'该格');
+        t('假设推理：若在第{r}行第{c}列放熊猫，{why} — 可{e}该格',{r:NUM(r),c:NUM(c),why,e:EX}));
     }
   }
   return null;
@@ -3437,7 +3857,7 @@ function layoutHint(){
 window.addEventListener('resize',()=>{if(state.hint)layoutHint();if(coachSteps){layoutCoach();positionCoachRing()}});
 function useHint(){
   if(state.over||state.won||!state.level||state.hint)return;
-  if(state.note){sfxDeny();toast('笔记模式下道具不可用，先关闭左边的「标记」开关',true);return}
+  if(state.note){sfxDeny();toast(t('笔记模式下道具不可用，先关闭左边的「标记」开关'),true);return}
   const free=itemFree();
   if(!free){
     if(state.hints<=0){adRefillProp('hint');return}
@@ -3448,9 +3868,9 @@ function useHint(){
   /* 提示浮层期间棋盘不可操作：清掉挂起的单击判定，避免浮层消失后补触发一次排除 */
   clearTimeout(tapTimer);tapTimer=null;lastTap=null;pointerStart=null;dragging=false;
   const h=findHint();
-  if(!h){renderHUD();toast('这一步需要更深的推理，试试先落一只熊猫');sfxDeny();demoDone('hint');return}
+  if(!h){renderHUD();toast(t('这一步需要更深的推理，试试先落一只熊猫'));sfxDeny();demoDone('hint');return}
   state.hint=h;
-  $('hintcard').innerHTML=h.html+'<span class="sub">'+(free?'演示：不消耗提示':'已消耗 1 次提示')+'</span>';
+  $('hintcard').innerHTML=h.html+'<span class="sub">'+t(free?'演示：不消耗提示':'已消耗 1 次提示')+'</span>';
   $('hintmask').classList.add('show');
   document.querySelector('.app').classList.add('hinting');
   $('tipbar').classList.remove('show');
@@ -3474,14 +3894,14 @@ function applyHint(){
       if(cell.type==='empty'){cell.type='mark';cell.bad=false;cnt++}
     }
     clearHint();renderBoard();
-    toast('已排除 '+cnt+' 格');
+    toast(t('已排除 {n} 格',{n:cnt}));
   }else if(h.type==='unmark'){
     for(const [r,c] of h.tList){
       const cell=state.cells[r][c];
       if(cell.type==='mark'){cell.type='empty';cell.bad=false}
     }
     clearHint();renderBoard();
-    toast('已擦掉标错的排除');
+    toast(t('已擦掉标错的排除'));
   }else{
     const [r,c]=h.tList[0];
     clearHint();
@@ -3653,7 +4073,7 @@ function startLevel(mode,idx){
     let lv=null;
     if(mode==='daily'){
       lv=dailyPuzzle();
-      if(!lv){toast('12×12 关卡库缺失，已改用 10×10',true);lv=generate(10)}
+      if(!lv){toast(t('12×12 关卡库缺失，已改用 10×10'),true);lv=generate(10)}
     }else{
       lv=levelPuzzle(state.lvIndex);
     }
@@ -3682,14 +4102,14 @@ function startLevel(mode,idx){
       startTimer();
       /* 第 1~3 关与第 4 关（标记开关）：进入关卡后先做引导（引导期间计时暂停） */
       if(L&&(L.tutorial||L.coach))startCoach(L.coach||L.id);
-      if(!lv.unique)toast('此尺寸解不唯一，仍按隐藏解校验');
+      if(!lv.unique)toast(t('此尺寸解不唯一，仍按隐藏解校验'));
       if(saved){
-        setTimeout(()=>showTip('已续上上次进度 · 接着往下推'),500);
+        setTimeout(()=>showTip(t('已续上上次进度 · 接着往下推')),500);
       }else if(mode==='level'){
         /* 教学关与第 4 关的说明都在引导卡里，进关不再额外弹提示；困难关才提示特殊规则 */
-        if(L.hard)setTimeout(()=>showTip('<em>困难关</em> · 10 只熊猫，推理更深'),500);
+        if(L.hard)setTimeout(()=>showTip(t('<em>困难关</em> · 10 只熊猫，推理更深')),500);
       }else{
-        setTimeout(()=>showTip('每日挑战 <em>12×12</em> · 零失误得 '+SVG_PANDA+SVG_BULB+' 各 1 个'),500);
+        setTimeout(()=>showTip(t('每日挑战 <em>12×12</em> · 零失误得 {p}{b} 各 1 个',{p:SVG_PANDA,b:SVG_BULB})),500);
       }
     });
   },40);
@@ -3733,24 +4153,31 @@ const THEMES=[
    pal:['#FF8FAB','#FFC857','#7BDFF2','#B8F2E6','#C792EA','#FF6F91','#95D5B2','#F9A826','#6C63FF','#F25C54','#4EA8DE','#A8E6CF'],
    names:['草莓','芒果','苏打','薄荷','香芋','西瓜','抹茶','蜜橘','蓝莓','樱桃','海盐','奶绿']}
 ];
+const THEME_EN_NAMES={
+  bamboo:['Jade','Rose','Mint','Aqua','Butter','Violet','Chestnut','Honey','Olive','Sky','Coral','Teal'],
+  sakura:['Peach','Blush','Scarlet','Apricot','Wisteria','Celadon','Cream','Coral','Dusty Rose','Sky','Pea Green','Crimson'],
+  snow:['Sea Blue','Sky Blue','Deep Blue','Ice','Indigo','Silver','Light Blue','Slate','Mint','Lilac','Sakura','Aqua'],
+  night:['Neon Red','Neon Teal','Bright Yellow','Star Blue','Orange Glow','Violet','Neon Green','Pink Glow','Azure','Gold','Rose','Jade'],
+  candy:['Strawberry','Mango','Soda','Mint','Taro','Watermelon','Matcha','Tangerine','Blueberry','Cherry','Sea Salt','Milk Green']
+};
 let PALETTE=THEMES[0].pal;
 function applyTheme(id,silent){
-  const t=THEMES.find(x=>x.id===id)||THEMES[0];
+  const th=THEMES.find(x=>x.id===id)||THEMES[0];
   const r=document.documentElement.style;
-  r.setProperty('--bg',t.bg);r.setProperty('--card',t.card);
-  r.setProperty('--ink',t.ink);r.setProperty('--ink-2',t.ink2);r.setProperty('--ink-3',t.ink3);
-  r.setProperty('--home-1',t.home1);r.setProperty('--home-2',t.home2);
-  r.setProperty('--home-grid',t.grid);r.setProperty('--logo',t.logo);r.setProperty('--chip',t.chip);
-  PALETTE=t.pal;CNAMES=t.names||COLOR_NAMES;
-  save.theme=t.id;
+  r.setProperty('--bg',th.bg);r.setProperty('--card',th.card);
+  r.setProperty('--ink',th.ink);r.setProperty('--ink-2',th.ink2);r.setProperty('--ink-3',th.ink3);
+  r.setProperty('--home-1',th.home1);r.setProperty('--home-2',th.home2);
+  r.setProperty('--home-grid',th.grid);r.setProperty('--logo',th.logo);r.setProperty('--chip',th.chip);
+  PALETTE=th.pal;CNAMES=(LANG==='en'&&THEME_EN_NAMES[th.id])||th.names||COLOR_NAMES;
+  save.theme=th.id;
   if(state.level&&state.cells&&state.cells.length&&state.regionColor)renderBoard();
   renderThemeChips();
-  if(!silent)toast('主题：'+t.name);
+  if(!silent)toast(t('主题：{name}',{name:t(th.name)}));
 }
 function renderThemeChips(){
-  const html=THEMES.map(t=>
-    `<button class="theme-chip ${save.theme===t.id?'on':''}" data-id="${t.id}">
-       <span class="tsw" style="background:${t.pal[0]}"></span><span class="tsw" style="background:${t.pal[3]}"></span>${t.name}
+  const html=THEMES.map(th=>
+    `<button class="theme-chip ${save.theme===th.id?'on':''}" data-id="${th.id}">
+       <span class="tsw" style="background:${th.pal[0]}"></span><span class="tsw" style="background:${th.pal[3]}"></span>${t(th.name)}
      </button>`).join('');
   ['setThemes'].forEach(id=>{
     const el=$(id);if(!el)return;
@@ -3895,12 +4322,21 @@ const BOT_NAMES=[
   '布丁','麻薯','豆包','年糕','汤圆','栗子','花生','核桃','松果','小七',
   '挂机的阿福','潜水员','路过','打盹中','观战中','摸鱼中'                    /* 挂机 bot：全天 0~2 根 */
 ];
+const BOT_NAMES_EN=[
+  'Wolf','Niamh','Demi','Vance','Justine','Эдуард','Rowa','Flint','Tucker','Stellan',
+  'Alina','Vesna','Yunse','Davis','Zhang','Momo','Kiki','Leo','Nana','Pipi',
+  'warmglow','8TKHGK','tt','Mochi','Kumo','Sora','Haru','Rin','Yuki','Taro',
+  'Mika','Bella','Chloe','Emma','Milo','Oliver','Sophia','Liam','Noah','Ava',
+  'Mia','Lucas','Zoe','PandaPrime','BambooJoe','Sunny','Dumpling','Sesame','Milktea','Cola',
+  'Pudding','MochiBall','BeanBun','RiceCake','Tangyuan','Chestnut','Peanut','Walnut','Pinecone','Seven',
+  'AFK Andy','Lurker','JustPassing','Napping','Spectating','Slacking'
+];
 const BOT_CORE=BOT_NAMES.length-6;
 const BOTS=BOT_NAMES.map((n,i)=>{
   const skill=i<BOT_CORE
     ? +(0.95-0.93*Math.pow(i/(BOT_CORE-1),1.3)).toFixed(3)   /* 全天产能（占 DAILY_CAP 的比例） */
     : +(0.004+0.0016*(i-BOT_CORE)).toFixed(4);                /* 挂机 bot */
-  return {n,skill,peak:+((((i*37+11)%100)/100)).toFixed(2)};  /* 活跃高峰时刻（0=0 点，1=24 点） */
+  return {n,ne:BOT_NAMES_EN[i]||n,skill,peak:+((((i*37+11)%100)/100)).toFixed(2)};  /* 活跃高峰时刻（0=0 点，1=24 点） */
 });
 function dayProgress(){
   const d=new Date();
@@ -3931,7 +4367,7 @@ function rankRows(meBamboo){
   const rs=rankState();
   const di=dayIndex(rs.key),p=dayProgress();
   const me=meBamboo===undefined?rs.bamboo:meBamboo;
-  const rows=BOTS.map((b,i)=>({id:'b'+i,n:b.n,ava:i,b:botScore(i,p,di,rs.live)}));
+  const rows=BOTS.map((b,i)=>({id:'b'+i,n:LANG==='en'?b.ne:b.n,ava:i,b:botScore(i,p,di,rs.live)}));
   rows.push({id:'me',n:meName(),ava:-1,b:me,me:true});
   rows.sort((a,b)=>(b.b-a.b)||(a.id<b.id?-1:1));   /* 同分时 bot 在前 —— 想上榜必须真超过 */
   return rows;
@@ -3982,10 +4418,11 @@ function showRankAwardIfAny(){
     if(!a||typeof a!=='object'||!Array.isArray(a.rw)||!a.rw.length)return false;
     const sc=$('scrimAward');if(!sc)return false;
     $('awardIco').innerHTML=SVG_PANDA;
-    $('awardTitle').textContent='昨日榜单奖励';
+    $('awardTitle').textContent=t('昨日榜单奖励');
     const m=String(a.key||'').match(/^\d{4}-(\d{2})-(\d{2})$/);
-    const label=m?((+m[1])+'月'+(+m[2])+'日'):String(a.key||'昨日');
-    $('awardSub').innerHTML='你在 '+label+' 的今日'+SVG_BAMBOO_S+'榜中获得 <b>第 '+a.rank+' 名</b>，这是你的榜单奖励：';
+    const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const label=m?(LANG==='en'?(MON[+m[1]-1]+' '+(+m[2])):((+m[1])+'月'+(+m[2])+'日')):t('昨日');
+    $('awardSub').innerHTML=t('你在 {d} 的今日{b}榜中获得 <b>第 {r} 名</b>，这是你的榜单奖励：',{d:label,b:SVG_BAMBOO_S,r:a.rank});
     $('awardRw').innerHTML=rwHTML(a.rw,'');
     sc.classList.add('show');
     try{sfxPodium()}catch(e){}
@@ -4016,13 +4453,13 @@ function renderGoal(rows){
   const i=rows.findIndex(r=>r.me);
   if(i<=0){
     el.classList.add('top');
-    el.innerHTML='<b>已登顶</b> · 保持到 24 点就是今日第一';
+    el.innerHTML=t('<b>已登顶</b> · 保持到 24 点就是今日第一');
     return;
   }
   el.classList.remove('top');
   const up=rows[i-1],me=rows[i];
   const gap=Math.max(1,up.b-me.b+1);
-  el.innerHTML=`再得 <b>${gap}</b> 根 ${SVG_BAMBOO_S} 超过 <b>${up.n}</b>`;
+  el.innerHTML=t('再得 <b>{gap}</b> 根 {b} 超过 <b>{name}</b>',{gap,b:SVG_BAMBOO_S,name:up.n});
 }
 /* 表演型实时：让几个对手涨分，优先落在玩家附近的竞争区间 */
 function worldTick(count){
@@ -4057,7 +4494,7 @@ function renderRank(meScore,keepScroll){
   list.querySelectorAll('.rk2-row').forEach(el=>old.set(el.dataset.n,yOf(el)));
   const keepTop=list.scrollTop;
 
-  $('rkTitle').innerHTML='今日'+SVG_BAMBOO_S+'榜';
+  $('rkTitle').innerHTML=t('今日{b}榜',{b:SVG_BAMBOO_S});
   $('rkTime').textContent=fmtHMS(toMidnightSec());
   $('rkChain').innerHTML=chainHTML(streakMult(syncStreakDay()));
 
@@ -4172,11 +4609,11 @@ function rankMoveInfo(from,to){
   const after=rankRows(to).findIndex(r=>r.me)+1;
   const up=before-after;
   if(up>0){
-    if(after<=3&&before>3)return {text:`厉害，你晋升榜单第 ${after} 名！`,cls:'up'};
-    return {text:`你上升了 ${up} 名！`,cls:'up'};
+    if(after<=3&&before>3)return {text:t('厉害，你晋升榜单第 {n} 名！',{n:after}),cls:'up'};
+    return {text:t('你上升了 {n} 名！',{n:up}),cls:'up'};
   }
-  if(up===0)return {text:'你成功守住了当前位置！',cls:'flat'};
-  return {text:`加油，你退步了 ${-up} 名！`,cls:'down'};
+  if(up===0)return {text:t('你成功守住了当前位置！'),cls:'flat'};
+  return {text:t('加油，你退步了 {n} 名！',{n:-up}),cls:'down'};
 }
 
 function showRank(ctx,claim,asResult){
@@ -4207,13 +4644,13 @@ function showRank(ctx,claim,asResult){
   const noRank=rankRes&&(state.mode==='daily'||isTutorialLevel());
   sc.classList.toggle('daily',noRank);
   if(noRank){
-    $('rkTitle').textContent=state.mode==='daily'?'每日挑战':'教学关';
-    const noRw=state.mode==='daily'?'今日奖励已领过'
-      :'完成全部 4 个教程关后，送 '+SVG_PANDA+'×2、'+SVG_BULB+'×5';
+    $('rkTitle').textContent=state.mode==='daily'?t('每日挑战'):t('教学关');
+    const noRw=state.mode==='daily'?t('今日奖励已领过')
+      :t('完成全部 4 个教程关后，送 {p}×2、{b}×5',{p:SVG_PANDA,b:SVG_BULB});
     $('rkDaily').innerHTML=
       `<div class="rk2-mascot">${SVG_EAT.replace('class="eat-svg"','class="eat-svg static"')}</div>`+
       (resultRw.length?`<div class="big-rw">${rwHTML(resultRw,'')}</div>`:`<div class="none">${noRw}</div>`);
-    $('rkCta').textContent='继续';
+    $('rkCta').textContent=t('继续');
   }else{
     if(claim&&claim.gain>0){
       /* 第一步：先把自己定位到当前名次，再开始发奖 —— 玩家得先看到「我在这儿」 */
@@ -4224,7 +4661,7 @@ function showRank(ctx,claim,asResult){
       },450);
     }
     else{worldTick(3+Math.floor(Math.random()*3));renderRank();}
-    $('rkCta').textContent=rankRes?'继续':'继续闯关';
+    $('rkCta').textContent=rankRes?t('继续'):t('继续闯关');
   }
   clearInterval(rankTick);
   /* 榜单只在两个时刻刷新：一局结束拿到名次变化时、玩家点进排行榜时。
@@ -4248,27 +4685,27 @@ let eatTm=null,eatRwTm=null,eatSnd=[];
 const PRAISE_POOL={
   /* 零失误且未用道具 */
   perfect:[
-    {t:'行云流水',s:'从头到尾一气呵成！'},
-    {t:'神机妙算',s:'每一个动作精确完美！'},
-    {t:'势如破竹',s:'一路推到底，太痛快了！'},
-    {t:'天衣无缝',s:'全程零失误，完美收官！'},
-    {t:'一气呵成',s:'没有半分犹豫，漂亮！'}
+    {t:t('行云流水'),s:t('从头到尾一气呵成！')},
+    {t:t('神机妙算'),s:t('每一个动作精确完美！')},
+    {t:t('势如破竹'),s:t('一路推到底，太痛快了！')},
+    {t:t('天衣无缝'),s:t('全程零失误，完美收官！')},
+    {t:t('一气呵成'),s:t('没有半分犹豫，漂亮！')}
   ],
   /* 零失误（用过提示/道具） */
   clean:[
-    {t:'胸有成竹',s:'稳稳当当，漂亮通关！'},
-    {t:'游刃有余',s:'难题到你手里都变乖了！'},
-    {t:'步步为营',s:'每一步都算数，稳！'},
-    {t:'灵光乍现',s:'思路一亮，答案就来了！'},
-    {t:'妙手生花',s:'轻轻松松，把熊猫都找到啦！'}
+    {t:t('胸有成竹'),s:t('稳稳当当，漂亮通关！')},
+    {t:t('游刃有余'),s:t('难题到你手里都变乖了！')},
+    {t:t('步步为营'),s:t('每一步都算数，稳！')},
+    {t:t('灵光乍现'),s:t('思路一亮，答案就来了！')},
+    {t:t('妙手生花'),s:t('轻轻松松，把熊猫都找到啦！')}
   ],
   /* 有失误但顺利过关 */
   comeback:[
-    {t:'绝处逢生',s:'关键时刻稳住，漂亮翻盘！'},
-    {t:'渐入佳境',s:'越推越顺，状态回来了！'},
-    {t:'沉着应战',s:'认真思考过，就是不一样！'},
-    {t:'水到渠成',s:'顺着线索走，答案自然来！'},
-    {t:'越挫越勇',s:'小磕小碰，拦不住你通关！'}
+    {t:t('绝处逢生'),s:t('关键时刻稳住，漂亮翻盘！')},
+    {t:t('渐入佳境'),s:t('越推越顺，状态回来了！')},
+    {t:t('沉着应战'),s:t('认真思考过，就是不一样！')},
+    {t:t('水到渠成'),s:t('顺着线索走，答案自然来！')},
+    {t:t('越挫越勇'),s:t('小磕小碰，拦不住你通关！')}
   ]
 };
 let praiseLast='';
@@ -4288,8 +4725,8 @@ function playEat(done){
   /* 每次通关随机给一句不重复的夸夸（按表现分池） */
   const praise=pickPraise();
   const restartAnim=(el,txt)=>{el.textContent=txt;el.classList.remove('anim');void el.offsetWidth;el.classList.add('anim')};
-  restartAnim($('eatTitle'),praise.t);
-  restartAnim($('eatPraise'),praise.s);
+  restartAnim($('eatTitle'),t(praise.t));
+  restartAnim($('eatPraise'),t(praise.s));
   sc.classList.add('show');
   let fired=false;
   const finish=()=>{
@@ -4304,7 +4741,7 @@ function playEat(done){
   eatRwTm=setTimeout(()=>{
     /* 奖励（竹子/道具）+ 本关用时 一起弹出 */
     $('eatRw').innerHTML=rwHTML(resultRw,'')+
-      `<div class="eat-time">${SVG_CLOCK}<span>用时</span><b>${fmtTime(state.elapsed)}</b></div>`;
+      `<div class="eat-time">${SVG_CLOCK}<span>${t('用时')}</span><b>${fmtTime(state.elapsed)}</b></div>`;
   },1300);
   setTimeout(()=>{const s=$('eatStage').querySelector('.eat-svg');if(s)s.classList.add('done')},1620);
   eatTm=setTimeout(finish,EAT_MS);
@@ -4375,7 +4812,7 @@ function showLose(){
   clearResume();
   persist();
   sfxLose();
-  toast('心用完了 · 连胜已清零',true);
+  toast(t('心用完了 · 连胜已清零'),true);
   setTimeout(openExit,900);
 }
 
@@ -4388,24 +4825,24 @@ function showLose(){
    前 4 关全部通关后一次性发 熊猫×2、提示×5，中间不再逐关发道具。 */
 const TUTORIAL={
  1:[
-  {t:'规则 · 每行每列每色块一只',p:'每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。',sel:'#rules'},
-  {t:'操作 · 单击排除',p:'点一下<b>闪光的那格</b>，给它打上 ✕，表示这里不可能有熊猫。',act:'tap'},
-  {t:'操作 · 再点擦掉',p:'再点一下<b>同一格</b>，就能把 ✕ 擦掉。',act:'untap'},
-  {t:'操作 · 按住拖动',p:'按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。',act:'drag'},
-  {t:'操作 · 双击放熊猫',p:'看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。',act:'panda'},
-  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 '+SVG_PANDA+'×2、'+SVG_BULB+'×5。',sel:'.hud2'}
+  {t:t('规则 · 每行每列每色块一只'),p:t('每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。'),sel:'#rules'},
+  {t:t('操作 · 单击排除'),p:t('点一下<b>闪光的那格</b>，给它打上 ✕，表示这里不可能有熊猫。'),act:'tap'},
+  {t:t('操作 · 再点擦掉'),p:t('再点一下<b>同一格</b>，就能把 ✕ 擦掉。'),act:'untap'},
+  {t:t('操作 · 按住拖动'),p:t('按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。'),act:'drag'},
+  {t:t('操作 · 双击放熊猫'),p:t('看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。'),act:'panda'},
+  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5。',sel:'.hud2'}
  ],
  2:[
-  {t:'道具演示 · 提示',p:'卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。',sel:'#toolHint',demo:'hint'}
+  {t:t('道具演示 · 提示'),p:t('卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。'),sel:'#toolHint',demo:'hint'}
  ],
  3:[
-  {t:'道具演示 · 熊猫',p:'现在<b>点一下下面的熊猫道具</b>：它会直接帮你落一只熊猫。<b>演示不消耗道具</b>，放心点。',sel:'#toolPanda',demo:'panda'}
+  {t:t('道具演示 · 熊猫'),p:t('现在<b>点一下下面的熊猫道具</b>：它会直接帮你落一只熊猫。<b>演示不消耗道具</b>，放心点。'),sel:'#toolPanda',demo:'panda'}
  ],
  4:[
-  {t:'新工具 · 标记模式',p:'最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。',sel:'#toolNote',act:'noteOn'},
-  {t:'笔记 · 小号 ✕',p:'笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。',act:'noteMark'},
-  {t:'笔记 · 小号熊猫',p:'双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。',act:'notePanda'},
-  {t:'笔记时道具暂停 · 完成教程领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 '+SVG_PANDA+'×2、'+SVG_BULB+'×5。',sel:'#toolNote',act:'noteOff'}
+  {t:t('新工具 · 标记模式'),p:t('最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。'),sel:'#toolNote',act:'noteOn'},
+  {t:t('笔记 · 小号 ✕'),p:t('笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。'),act:'noteMark'},
+  {t:t('笔记 · 小号熊猫'),p:t('双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。'),act:'notePanda'},
+  {t:'笔记时道具暂停 · 完成教程领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5。',sel:'#toolNote',act:'noteOff'}
  ]
 };
 let coachSteps=null,coachIdx=0,coachTarget=null,coachAdvTimer=null,coachLvId=0;
@@ -4509,10 +4946,10 @@ function layoutCoach(){
 function renderCoach(){
   const s=coachSteps[coachIdx];
   const coach=$('coach');
-  $('coachTitle').textContent=s.t;
-  $('coachText').innerHTML=s.p;
+  $('coachTitle').textContent=t(s.t);
+  $('coachText').innerHTML=t(s.p,{p:SVG_PANDA,b:SVG_BULB});
   $('coachDots').innerHTML=coachSteps.map((_,i)=>`<i class="${i===coachIdx?'on':''}"></i>`).join('');
-  $('coachNext').textContent=coachIdx===coachSteps.length-1?'开始游戏':'下一步';
+  $('coachNext').textContent=coachIdx===coachSteps.length-1?t('开始游戏'):t('下一步');
   const needsAct=!!s.act;
   /* 演示步骤 & 操作步骤：遮罩不拦点击，玩家必须真的去点道具 / 点格子；点完自动进下一步 */
   const pass=!!s.demo||needsAct;
@@ -4676,14 +5113,14 @@ function renderHome(){
   $('hMedalIco').innerHTML=SVG_BAMBOO;
   $('hMedal').textContent=rankState().bamboo;
   $('hRankIco').innerHTML=SVG_CLOCK;
-  const capIco=$('hRankCapIco');if(capIco)capIco.innerHTML=SVG_BAMBOO_S;
+  const capEl=$('hRankCap');if(capEl)capEl.innerHTML=t('今日{b}榜',{b:SVG_BAMBOO_S});
   $('hRankTm').textContent=fmtHMS(toMidnightSec());
   const rl=latestLevelResume();
   const L=LEVELS[rl?rl.lvIndex:save.lv]||LEVELS[0];
-  $('hTab').textContent=L.hard?('困难关 · 找 '+L.n+' 只熊猫'):(L.n+'×'+L.n+' 找 '+L.n+' 只熊猫');
+  $('hTab').textContent=t(L.hard?'困难关 · 找 {n} 只熊猫':'{n}×{n} 找 {n} 只熊猫',{n:L.n});
   $('hTab').classList.toggle('hard',!!L.hard);
   $('hPlay').classList.toggle('hard',!!L.hard);
-  $('hPlay').textContent=rl?('继续第 '+L.id+' 关'):('第 '+L.id+' 关');
+  $('hPlay').textContent=rl?t('继续第 {n} 关',{n:L.id}):t('第 {n} 关',{n:L.id});
   const {key}=dailyInfo();
   const d=save.daily[key];
   const unlocked=dailyUnlocked();
@@ -4694,8 +5131,8 @@ function renderHome(){
   $('hDailyLockIco').innerHTML=unlocked?'':SVG_LOCK;
   $('hRibbon').style.display=unlocked?'':'none';
   /* 今日状态：未玩=今日可领；玩过但未通关且可续玩=继续挑战；已通关=已完成；已玩过=今日已玩 */
-  $('hRibbon').textContent = resumeDaily ? '继续挑战'
-    : (d ? '已完成' : (plays>0 ? '今日已玩' : '今日可领'));
+  $('hRibbon').textContent = t(resumeDaily ? '继续挑战'
+    : (d ? '已完成' : (plays>0 ? '今日已玩' : '今日可领')));
   renderThemeChips();
 }
 function renderLevels(){
@@ -4706,13 +5143,13 @@ function renderLevels(){
     const cls=(lock?'lock':'')+(i===save.lv?' cur':'')+(d?' done':'')+(L.hard?' hard':'');
     const stars=d?'★'.repeat(d.s)+'☆'.repeat(3-d.s):'';
     return `<button class="lv-cell ${cls}" data-i="${i}">
-      <span>${L.id}</span><span class="sz">${L.n}×${L.n}${L.hard?' 困难':''}</span><span class="st">${stars}</span>
+      <span>${L.id}</span><span class="sz">${L.n}×${L.n}${L.hard?' '+t('困难'):''}</span><span class="st">${stars}</span>
     </button>`;
   }).join('')+'</div>';
   $('lvBody').querySelectorAll('.lv-cell').forEach(b=>{
     b.onclick=()=>{
       const i=+b.dataset.i;
-      if(b.classList.contains('lock')){toast('先通关前面的关卡',true);return}
+      if(b.classList.contains('lock')){toast(t('先通关前面的关卡'),true);return}
       $('scrimLevels').classList.remove('show');
       startLevel('level',i);
     };
@@ -4732,7 +5169,7 @@ function dailyPlayCount(key){
 }
 function startDaily(){
   if(!dailyUnlocked()){
-    toast('通关 '+DAILY_UNLOCK+' 关后开启每日挑战',true);
+    toast(t('通关 {n} 关后开启每日挑战',{n:DAILY_UNLOCK}),true);
     return;
   }
   const {key}=dailyInfo();
@@ -4750,7 +5187,7 @@ function startDaily(){
   if(plays===0||resuming){enter(false);return}
   /* 已经玩过一次：每次再进都要看激励视频；未接入广告时不允许进入并提示 */
   if(!AdBridge.canReward('daily')){
-    toast('今日已玩过，再玩需看广告（暂未接入）',true);
+    toast(t('今日已玩过，再玩需看广告（暂未接入）'),true);
     return;
   }
   AdBridge.rewarded('daily').then(ok=>{if(ok)enter(true)});
@@ -4760,7 +5197,7 @@ function startDaily(){
 let mePick=0;
 function renderMe(){
   $('meGrid').innerHTML=ME_AVATARS.map((svg,i)=>
-    `<button class="me-cell ${i===mePick?'on':''}" data-i="${i}" aria-label="头像 ${i+1}">${svg}</button>`).join('');
+    `<button class="me-cell ${i===mePick?'on':''}" data-i="${i}" aria-label="${t('头像 {n}',{n:i+1})}">${svg}</button>`).join('');
   $('meGrid').querySelectorAll('.me-cell').forEach(b=>{
     b.onclick=()=>{mePick=+b.dataset.i;renderMe();sfxMark()};
   });
@@ -4783,7 +5220,7 @@ function saveMe(){
   renderHome();
   /* 榜单开着就立刻换脸换名 */
   if($('scrimRank').classList.contains('show'))renderRank(undefined,true);
-  toast('档案已保存');
+  toast(t('档案已保存'));
   sfxPanda();
 }
 /* 从游戏内设置进来的，关掉档案后要把计时器接回去 */
@@ -4835,8 +5272,10 @@ $('hSet').onclick=openSet;
 $('hAva').onclick=openMe;
 $('actMe').onclick=()=>{$('scrimSet').classList.remove('show');openMe()};
 function openSet(){
-  stopTimer();updateCloudUI();$('scrimSet').classList.add('show');
+  stopTimer();updateCloudUI();renderLangUI();$('scrimSet').classList.add('show');
 }
+$('langZh').onclick=()=>setLang('zh');
+$('langEn').onclick=()=>setLang('en');
 function closeSet(){
   $('scrimSet').classList.remove('show');
   resumeIfPlaying();
@@ -4846,8 +5285,8 @@ function openExit(){
   snapshotResume();                    /* 打开暂停菜单时顺手把当前进度和用时存好 */
   persist(true);
   const over=!!state.over;
-  $('exitTitle').textContent=over?'心用完了':'暂停一下';
-  $('exitSub').textContent=over?'别灰心，重新开始或回首页歇一歇':'歇口气，随时回来继续闯关';
+  $('exitTitle').textContent=over?t('心用完了'):t('暂停一下');
+  $('exitSub').textContent=over?t('别灰心，重新开始或回首页歇一歇'):t('歇口气，随时回来继续闯关');
   $('exitResume').style.display=over?'none':'';
   $('exitX').style.display=over?'none':'';
   $('scrimExit').classList.add('show');
@@ -4885,7 +5324,7 @@ $('rkBack').onclick=()=>{
   $('scrimRank').classList.remove('show');
   if(!$('scrGame').classList.contains('on'))renderHome();
 };
-$('rkInfo').onclick=()=>toast('按今日获得的 '+SVG_BAMBOO_S+' 数量排名 · 每天 0 点开榜，次日结算发奖');
+$('rkInfo').onclick=()=>toast(t('按今日获得的 {b} 数量排名 · 每天 0 点开榜，次日结算发奖',{b:SVG_BAMBOO_S}));
 $('awardOk').onclick=()=>{
   $('scrimAward').classList.remove('show');
   save.rankAward=null;
@@ -4900,7 +5339,7 @@ $('rkCta').onclick=()=>{
     /* 结算页的「继续」：每日挑战回首页，关卡直接进下一关 */
     if(state.mode==='daily'){goHome();return}
     if(state.lvIndex+1<LEVELS.length)startLevel('level',state.lvIndex+1);
-    else{toast('全部通关啦，去挑战每日挑战吧');goHome()}
+    else{toast(t('全部通关啦，去挑战每日挑战吧'));goHome()}
   };
   if(rankRes)AdBridge.maybeInterstitial().then(next);else next();
 };
@@ -4924,11 +5363,14 @@ $('adBannerClose').onclick=()=>AdBridge.closeBanner();
 
 /* ================= 启动 ================= */
 loadSave();
+setPageLang();
 applyTheme(save.theme||'bamboo',true);
 renderRules();
 renderHome();
 showScreen('scrHome');
-startHomeTick();                              /* 首页今日榜倒计时每秒走动 */
+startHomeTick();
+i18nDom(document.body);
+renderLangUI();                              /* 首页今日榜倒计时每秒走动 */
 setTimeout(()=>showRankAwardIfAny(),420);     /* 昨日榜单结算奖励：进入首页后弹出 */
 /* 切后台 / 关闭页面时也保存进行中的对局进度（只写本机，避免误触云同步） */
 function saveProgressOnLeave(){
@@ -4949,21 +5391,25 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-19T19:20+08:00';
+const BUILD='2026-12-19T19:52+08:00';
+function renderVerLine(){
+  const vl=$('verLine');
+  if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
+}
+renderVerLine();
 (function(){
-  const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
-  if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
+  const vs=$('verSub'),btn=$('actReload');
   if(!/^https?:$/.test(location.protocol)){
-    if(btn)btn.onclick=()=>{if(vs)vs.textContent='仅线上链接可检查更新'};
+    if(btn)btn.onclick=()=>{if(vs)vs.textContent=t('仅线上链接可检查更新')};
     return;
   }
   const KEY='pd_build_reload';let busy=false,last=0;
   function bust(){const u=new URL(location.href);u.searchParams.set('v',String(Date.now()));location.replace(u.toString())}
   async function check(manual){
-    if(busy){if(manual&&vs)vs.textContent='正在检查，请稍候…';return}
+    if(busy){if(manual&&vs)vs.textContent=t('正在检查，请稍候…');return}
     if(!manual&&document.visibilityState==='hidden')return;
     const now=Date.now();if(!manual&&now-last<45000)return;last=now;busy=true;
-    let res='网络不佳，稍后再试';
+    let res=t('网络不佳，稍后再试');
     try{
       /* 附带随机参数并把 no-store/no-cache 放满：绕过微信 X5 与系统 WebView 对 fetch 的磁盘缓存 */
       const base=location.pathname+location.search;
@@ -4971,17 +5417,17 @@ const BUILD='2026-12-19T19:20+08:00';
       if(r.ok){
         const t=await r.text();
         const m=t.match(/name="pandoku-build"\s+content="([^"]+)"/);
-        res='已是最新版本';
+        res=t('已是最新版本');
         if(m&&m[1]&&m[1]!==BUILD){
           let done=false;try{done=sessionStorage.getItem(KEY)===m[1];if(!done)sessionStorage.setItem(KEY,m[1])}catch(e){}
-          if(manual||!done){busy=false;if(manual&&vs)vs.textContent='发现新版本，正在刷新…';bust();return}
+          if(manual||!done){busy=false;if(manual&&vs)vs.textContent=t('发现新版本，正在刷新…');bust();return}
         }
       }
     }catch(e){}
     if(manual&&vs)vs.textContent=res;
     busy=false;
   }
-  if(btn)btn.onclick=()=>{if(vs)vs.textContent='检查中…';check(true)};
+  if(btn)btn.onclick=()=>{if(vs)vs.textContent=t('检查中…');check(true)};
   setTimeout(()=>check(false),1800);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>check(false),400)});
   window.addEventListener('online',()=>setTimeout(()=>check(false),400));
