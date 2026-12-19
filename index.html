@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-18T18:26+08:00">
+<meta name="pandoku-build" content="2026-12-19T19:20+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -970,7 +970,8 @@
   .rk2-daily .big-rw>div:nth-child(2){animation-delay:.12s}
   .rk2-daily .big-rw svg{width:52px;height:52px}
   .rk2-daily .big-rw b{font-size:30px;font-weight:900;color:#2FA14E}
-  .rk2-daily .none{font-size:14px;font-weight:800;color:var(--ink-2);opacity:.7}
+  .rk2-daily .none{font-size:14px;font-weight:800;color:var(--ink-2);opacity:.78;line-height:1.6;padding:0 14px}
+  .rk2-daily .none svg{width:19px;height:19px;vertical-align:-4px}
   /* 结算页里的静态胖达（吃饱后的满足脸），填住空旷的中间 */
   .rk2-mascot .eat-svg{width:186px;height:205px}
   .eat-svg.static,.eat-svg.static *{animation:none!important}
@@ -1719,6 +1720,9 @@ function adoptSave(s){
   if(typeof save.panda!=='number'||save.panda<0||isNaN(save.panda))save.panda=0;
   if(typeof save.hints!=='number'||save.hints<0||isNaN(save.hints))save.hints=0;
   if(typeof save.note!=='boolean')save.note=false;
+  /* 教程道具奖励改为「前 4 关全部通关后一次性发 熊猫×2、提示×5」：
+     老存档拿过第 4 关标记指引礼（noteGift）的视为已领，避免重复发；没拿过的等通关第 4 关时补发 */
+  if(typeof save.tutGift!=='boolean')save.tutGift=!!save.noteGift;
   if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
   if(!save.dailyPlays||typeof save.dailyPlays!=='object'||Array.isArray(save.dailyPlays))save.dailyPlays={};
   if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
@@ -2515,10 +2519,17 @@ function renderHUD(){
     if(i>=state.hearts)svg.classList.add('gone');
     h.append(svg);
   }
-  /* 道具计数角标：>0 显示数字；=0 时换成广告标识（可看广告时亮色，尚未接入 / 无广告位时置灰） */
-  setToolBadge('toolPanda','bdPanda',state.panda,'panda');
-  setToolBadge('toolHint','bdHint',state.hints,'hint');
+  const tutStage=isTutorialStage();
+  /* 教程关（第 1~4 关）只做演示：固定显示 99 个道具、不扣真实数量；回到普通关卡立即恢复真实数量 */
+  setToolBadge('toolPanda','bdPanda',tutStage?99:state.panda,'panda');
+  setToolBadge('toolHint','bdHint',tutStage?99:state.hints,'hint');
   renderNoteUI();
+}
+/* 当前是否在教程/指引关（第 1~4 关）：这些关卡展示 99 个道具且道具免扣 */
+function isTutorialStage(){
+  if(state.mode!=='level'||!state.level)return false;
+  const L=LEVELS[state.lvIndex];
+  return !!(L&&(L.tutorial||L.coach));
 }
 
 /* ================= 标记模式（笔记开关） =================
@@ -2942,9 +2953,10 @@ const AdBridge=(function(){
    唯一不扣的情况：数量为 0（引导看广告）或本局已结束。 */
 
 /* 道具 1：熊猫 —— 任意落一只正确的熊猫（优先落在还没被排除的格子上） */
-/* 教学关（第 2、3 关）的道具演示：效果照常生效，但不扣数量 */
+/* 教学/指引关（第 1~4 关）的道具演示：效果照常生效，但不扣数量 */
 function itemFree(){
-  return state.mode==='level'&&!!LEVELS[state.lvIndex]&&LEVELS[state.lvIndex].tutorial>=2;
+  const L=state.mode==='level'&&LEVELS[state.lvIndex];
+  return !!(L&&(L.tutorial||L.coach));
 }
 /* 道具用尽 → 点击道具或灰色广告角标：
    已接入广告（配置了广告位 ID）→ 看激励视频补 1 个，完整看完才发放，补到后自动接着用；
@@ -4196,9 +4208,11 @@ function showRank(ctx,claim,asResult){
   sc.classList.toggle('daily',noRank);
   if(noRank){
     $('rkTitle').textContent=state.mode==='daily'?'每日挑战':'教学关';
+    const noRw=state.mode==='daily'?'今日奖励已领过'
+      :'完成全部 4 个教程关后，送 '+SVG_PANDA+'×2、'+SVG_BULB+'×5';
     $('rkDaily').innerHTML=
       `<div class="rk2-mascot">${SVG_EAT.replace('class="eat-svg"','class="eat-svg static"')}</div>`+
-      (resultRw.length?`<div class="big-rw">${rwHTML(resultRw,'')}</div>`:'<div class="none">今日奖励已领过</div>');
+      (resultRw.length?`<div class="big-rw">${rwHTML(resultRw,'')}</div>`:`<div class="none">${noRw}</div>`);
     $('rkCta').textContent='继续';
   }else{
     if(claim&&claim.gain>0){
@@ -4323,10 +4337,9 @@ function showWin(){
     if(!prev||state.elapsed<prev.t)save.daily[key]={t:state.elapsed,perfect:zero&&state.usedItems===0,m,used:state.usedItems,rewarded:1};
     else save.daily[key]=Object.assign({},prev,{rewarded:1});
   }else if(isTutorialLevel()){
-    /* 教学关（第 1~3 关）：不发竹子、不进榜，每关送 1 熊猫 + 1 提示 */
-    rw.push(['panda',1],['hint',1]);
-    state.panda++;state.hints++;
+    /* 教学关（第 1~3 关）：不发竹子、不进榜，也不逐关发道具；等前 4 个教程关全部完成后再一次性发奖 */
     save.done[LEVELS[state.lvIndex].id]={s:3,t:state.elapsed};
+    grantTutorialGift().forEach(x=>rw.push(x));
   }else{
     /* 第 4 关起：竹子 + 连胜倍率 + 今日榜。只有「零失误且本局没用道具」才累加倍率，否则清零重算 */
     syncStreakDay();
@@ -4344,6 +4357,8 @@ function showWin(){
     const L=LEVELS[state.lvIndex];
     const prev=save.done[L.id];
     if(!prev||base>prev.s||(base===prev.s&&state.elapsed<prev.t))save.done[L.id]={s:base,t:state.elapsed};
+    /* 第 4 关是最后一个教程关：等它通关且前 4 关全部完成后，一次性发教程道具奖励 */
+    grantTutorialGift().forEach(x=>rw.push(x));
     if(zero&&state.usedItems===0)save.medals=(save.medals||0)+1;
     AdBridge.countWin();               /* 插屏频控：每 3 次通关最多一次 */
   }
@@ -4364,11 +4379,13 @@ function showLose(){
   setTimeout(openExit,900);
 }
 
-/* ================= 新手引导（第 1~3 关） =================
+/* ================= 新手引导（第 1~4 关） =================
    第 1 关：规则 + 可操作教学 —— 真的去点格排除 / 再点擦掉 / 拖动排除一排 / 双击落一只熊猫
    第 2 关：提示道具演示 —— 点灯泡看推理卡，再点「应用」看效果（不扣数量）
    第 3 关：熊猫道具演示 —— 点一下直接落一只熊猫（不扣数量）
-   教学关不发竹子、不进今日榜，每关送 1 熊猫 + 1 提示。 */
+   第 4 关：标记模式演示（开/关、小号 ✕、小号熊猫），并保留正常竹子/排行榜结算
+   教学关与第 4 关内道具固定显示 99 个且不扣真实数量，回到普通关卡即恢复真实数量；
+   前 4 关全部通关后一次性发 熊猫×2、提示×5，中间不再逐关发道具。 */
 const TUTORIAL={
  1:[
   {t:'规则 · 每行每列每色块一只',p:'每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。',sel:'#rules'},
@@ -4376,7 +4393,7 @@ const TUTORIAL={
   {t:'操作 · 再点擦掉',p:'再点一下<b>同一格</b>，就能把 ✕ 擦掉。',act:'untap'},
   {t:'操作 · 按住拖动',p:'按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。',act:'drag'},
   {t:'操作 · 双击放熊猫',p:'看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。',act:'panda'},
-  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>，每关送你 '+SVG_PANDA+SVG_BULB+' 各 1 个。',sel:'.hud2'}
+  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 '+SVG_PANDA+'×2、'+SVG_BULB+'×5。',sel:'.hud2'}
  ],
  2:[
   {t:'道具演示 · 提示',p:'卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。',sel:'#toolHint',demo:'hint'}
@@ -4388,7 +4405,7 @@ const TUTORIAL={
   {t:'新工具 · 标记模式',p:'最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。',sel:'#toolNote',act:'noteOn'},
   {t:'笔记 · 小号 ✕',p:'笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。',act:'noteMark'},
   {t:'笔记 · 小号熊猫',p:'双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。',act:'notePanda'},
-  {t:'笔记时道具暂停 · 领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它，完成指引送你 '+SVG_PANDA+'×3、'+SVG_BULB+'×5。',sel:'#toolNote',act:'noteOff'}
+  {t:'笔记时道具暂停 · 完成教程领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 '+SVG_PANDA+'×2、'+SVG_BULB+'×5。',sel:'#toolNote',act:'noteOff'}
  ]
 };
 let coachSteps=null,coachIdx=0,coachTarget=null,coachAdvTimer=null,coachLvId=0;
@@ -4538,14 +4555,16 @@ function demoDone(kind){
   if(!s||s.demo!==kind)return;
   setTimeout(()=>{if(coachSteps&&coachSteps[coachIdx]===s)coachNext()},900);
 }
-/* 第 4 关标记指引完成礼：熊猫 ×3、提示 ×5（每台设备只发一次） */
-function grantNoteGift(){
-  if(save.noteGift)return;
-  save.noteGift=true;
-  state.panda+=3;state.hints+=5;
-  persist();renderHUD();
-  toast('标记指引完成 · 熊猫 +3、提示 +5');
-  sfxApply();buzz(20);
+/* 教程道具奖励：前 4 个教程关全部完成后一次性发 熊猫 ×2、提示 ×5（每份存档只发一次）。
+   中间的教学关不再单独送道具，避免奖励碎片化。 */
+const TUT_LEVEL_IDS=[1,2,3,4];
+function grantTutorialGift(){
+  if(save.tutGift)return [];
+  const done=save.done||{};
+  if(!TUT_LEVEL_IDS.every(id=>!!done[id]))return [];
+  save.tutGift=true;
+  state.panda+=2;state.hints+=5;
+  return [['panda',2],['hint',5]];
 }
 function startCoach(lvId){
   const steps=TUTORIAL[lvId];
@@ -4574,7 +4593,6 @@ function endCoach(){
     save.tut=save.tut||{};save.tut[state.lvNo]=1;
     coachSteps=null;coachTarget=null;coachLvId=0;
     applyCoachTargets();
-    if(cid===4)grantNoteGift();
     persist();
   }
   if(!state.over&&!state.won&&state.level)startTimer();
@@ -4597,7 +4615,6 @@ function dismissCoach(completed){
   const cid=coachLvId;
   if(completed){
     save.tut=save.tut||{};save.tut[state.lvNo]=1;
-    if(cid===4)grantNoteGift();
     persist();
   }
   coachSteps=null;coachTarget=null;coachLvId=0;
@@ -4932,7 +4949,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-18T18:26+08:00';
+const BUILD='2026-12-19T19:20+08:00';
 (function(){
   const vl=$('verLine'),vs=$('verSub'),btn=$('actReload');
   if(vl)vl.textContent='版本 '+BUILD.slice(5,16).replace('T',' ')+' · 胖达趣味数独';
