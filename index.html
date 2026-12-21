@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-19T21:33+08:00">
+<meta name="pandoku-build" content="2026-12-21T14:04+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1518,9 +1518,7 @@ const I18N_EN={
   "心用完了 · 连胜已清零":"Out of hearts · streak reset",
   "心用完了 · 再试一次吧":"Out of hearts · give it another try",
   "教程完成":"Tutorial Complete",
-  "教学关已全部完成 · 从第 5 关开始赚取竹子和冲榜":"Tutorial complete — earn bamboo and climb the daily board from Level 5",
   "今日奖励已领过":"Today’s reward already claimed",
-  "完成全部 4 个教程关后，送 {p}×2、{b}×5":"Clear all 4 tutorial levels to get {p}×2 and {b}×5",
   "教学关":"Tutorial",
   "用时":"Time",
   "领取奖励 · +1 {k}":"Claim Reward · +1 {k}",
@@ -1605,7 +1603,7 @@ const I18N_EN={
   "操作 · 双击放熊猫":"Controls · Double-tap to place",
   "看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。":"Spot the cell that is <b>alone in its color</b> — it’s the only cell of that color, so it <b>must hold a panda</b>. Double-tap the <b>glowing cell</b> to place one (a wrong placement costs a heart).",
   "目标":"Goal",
-  "把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5，从第 5 关开始赚竹子和冲榜。":"Find every panda to clear the level. <b>Tutorial levels don’t award bamboo</b>; finish all 4 tutorial levels to get {p}×2 and {b}×5 in one go. Bamboo and the daily board start from Level 5.",
+  "把这一关的熊猫全部找出来就过关。":"Find every panda to clear the level.",
   "道具演示 · 提示":"Prop Demo · Hint",
   "卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。":"Stuck? Tap the <b>light bulb below</b>: it lights up cells you can exclude and tells you <b>why</b>. Then tap “Apply”. <b>No prop is used in this demo.</b>",
   "道具演示 · 熊猫":"Prop Demo · Panda",
@@ -1616,8 +1614,8 @@ const I18N_EN={
   "笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。":"In Note Mode, a tap adds a <b>mini ✕</b> — smaller and lighter than a real ✕, just a draft. Try tapping the <b>glowing cell</b>.",
   "笔记 · 小号熊猫":"Notes · Mini Panda",
   "双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。":"A double-tap adds a <b>mini panda</b> (see-through, dashed outline). It’s only a draft — it doesn’t count as placed or as a clear. Double-tap the <b>glowing cell</b>.",
-  "笔记时道具暂停 · 完成教程领奖励":"Props Pause in Note Mode · Finish for Rewards",
-  "标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5；从第 5 关开始正常计算竹子和今日榜。":"While Note Mode is on, <b>panda and hint props are greyed out</b>; turn it off to use them again. Tap the <b>pencil button</b> once more to switch it off. Clearing Level 4 completes the tutorial — you’ll get {p}×2 and {b}×5 in one go, and bamboo plus the daily board start from Level 5.",
+  "笔记时道具暂停":"Props Pause in Note Mode",
+  "标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。":"While Note Mode is on, <b>panda and hint props are greyed out</b>; turn it off to use them again. Tap the <b>pencil button</b> once more to switch it off.",
 };
 function urlLangParam(){try{const v=new URLSearchParams(location.search).get('lang');return v==='en'||v==='zh'?v:''}catch(e){return ''}}
 function detectLang(){
@@ -4650,13 +4648,11 @@ function showRank(ctx,claim,asResult){
   const noRank=rankRes&&(state.mode==='daily'||isTutorialStage());
   sc.classList.toggle('daily',noRank);
   if(noRank){
-    $('rkTitle').textContent=state.mode==='daily'?t('每日挑战'):(save.tutGift?t('教程完成'):t('教学关'));
-    const noRw=state.mode==='daily'?t('今日奖励已领过')
-      :(save.tutGift?t('教学关已全部完成 · 从第 5 关开始赚取竹子和冲榜')
-      :t('完成全部 4 个教程关后，送 {p}×2、{b}×5',{p:SVG_PANDA,b:SVG_BULB}));
+    $('rkTitle').textContent=state.mode==='daily'?t('每日挑战'):(resultRw.length?t('教程完成'):t('教学关'));
+    const noRw=state.mode==='daily'?t('今日奖励已领过'):'';
     $('rkDaily').innerHTML=
       `<div class="rk2-mascot">${SVG_EAT.replace('class="eat-svg"','class="eat-svg static"')}</div>`+
-      (resultRw.length?`<div class="big-rw">${rwHTML(resultRw,'')}</div>`:`<div class="none">${noRw}</div>`);
+      (resultRw.length?`<div class="big-rw">${rwHTML(resultRw,'')}</div>`:(noRw?`<div class="none">${noRw}</div>`:''));
     $('rkCta').textContent=t('继续');
   }else{
     if(claim&&claim.gain>0){
@@ -4836,24 +4832,24 @@ function showLose(){
    前 4 关全部通关后一次性发 熊猫×2、提示×5，中间不再逐关发道具；从第 5 关起才计算竹子与今日榜。 */
 const TUTORIAL={
  1:[
-  {t:t('规则 · 每行每列每色块一只'),p:t('每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。'),sel:'#rules'},
-  {t:t('操作 · 单击排除'),p:t('点一下<b>闪光的那格</b>，给它打上 ✕，表示这里不可能有熊猫。'),act:'tap'},
-  {t:t('操作 · 再点擦掉'),p:t('再点一下<b>同一格</b>，就能把 ✕ 擦掉。'),act:'untap'},
-  {t:t('操作 · 按住拖动'),p:t('按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。'),act:'drag'},
-  {t:t('操作 · 双击放熊猫'),p:t('看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。'),act:'panda'},
-  {t:'目标',p:'把这一关的熊猫全部找出来就过关。<b>教学关不发竹子</b>；完成全部 4 个教程关后，一次性送你 {p}×2、{b}×5，从第 5 关开始赚竹子和冲榜。',sel:'.hud2'}
+  {t:'规则 · 每行每列每色块一只',p:'每一行、每一列、每一块颜色里，都<b>恰好住一只熊猫</b>；两只熊猫<b>不能挨着</b>（斜角也不行）。',sel:'#rules'},
+  {t:'操作 · 单击排除',p:'点一下<b>闪光的那格</b>，给它打上 ✕，表示这里不可能有熊猫。',act:'tap'},
+  {t:'操作 · 再点擦掉',p:'再点一下<b>同一格</b>，就能把 ✕ 擦掉。',act:'untap'},
+  {t:'操作 · 按住拖动',p:'按住<b>闪光那一行</b>任意一格，横着滑过 3 格，一口气排除一整排。',act:'drag'},
+  {t:'操作 · 双击放熊猫',p:'看那格<b>独占一种颜色</b>的格子——这一整块颜色只有它一格，就<b>必定住熊猫</b>。双击<b>闪光那格</b>，放一只熊猫（放错会扣一颗心）。',act:'panda'},
+  {t:'目标',p:'把这一关的熊猫全部找出来就过关。',sel:'.hud2'}
  ],
  2:[
-  {t:t('道具演示 · 提示'),p:t('卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。'),sel:'#toolHint',demo:'hint'}
+  {t:'道具演示 · 提示',p:'卡住了就点<b>下面的灯泡</b>：它会点亮能排除的格子，并告诉你<b>为什么</b>，再点「应用」即可。<b>演示不消耗道具</b>。',sel:'#toolHint',demo:'hint'}
  ],
  3:[
-  {t:t('道具演示 · 熊猫'),p:t('现在<b>点一下下面的熊猫道具</b>：它会直接帮你落一只熊猫。<b>演示不消耗道具</b>，放心点。'),sel:'#toolPanda',demo:'panda'}
+  {t:'道具演示 · 熊猫',p:'现在<b>点一下下面的熊猫道具</b>：它会直接帮你落一只熊猫。<b>演示不消耗道具</b>，放心点。',sel:'#toolPanda',demo:'panda'}
  ],
  4:[
-  {t:t('新工具 · 标记模式'),p:t('最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。'),sel:'#toolNote',act:'noteOn'},
-  {t:t('笔记 · 小号 ✕'),p:t('笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。'),act:'noteMark'},
-  {t:t('笔记 · 小号熊猫'),p:t('双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。'),act:'notePanda'},
-  {t:'笔记时道具暂停 · 完成教程领奖励',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。通关第 4 关即完成全部教程，一次性送你 {p}×2、{b}×5；从第 5 关开始正常计算竹子和今日榜。',sel:'#toolNote',act:'noteOff'}
+  {t:'新工具 · 标记模式',p:'最左边这个<b>铅笔按钮</b>是「标记模式」：打开后单击、双击都<b>只做笔记</b>，不判对错、不扣心。点一下它打开。',sel:'#toolNote',act:'noteOn'},
+  {t:'笔记 · 小号 ✕',p:'笔记模式下，单击只会打上<b>小号 ✕</b>——比正式的 ✕ 更小、更淡，只是草稿。点一下<b>闪光那格</b>试试。',act:'noteMark'},
+  {t:'笔记 · 小号熊猫',p:'双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。',act:'notePanda'},
+  {t:'笔记时道具暂停',p:'标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。',sel:'#toolNote',act:'noteOff'}
  ]
 };
 let coachSteps=null,coachIdx=0,coachTarget=null,coachAdvTimer=null,coachLvId=0;
@@ -5413,7 +5409,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-19T21:33+08:00';
+const BUILD='2026-12-21T14:04+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
