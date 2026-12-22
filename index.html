@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-21T14:04+08:00">
+<meta name="pandoku-build" content="2026-12-22T19:01+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1043,7 +1043,7 @@
 <div class="screen" id="scrHome">
   <div class="h-top">
     <button class="h-ava" id="hAva" aria-label="我的头像"></button>
-    <div class="h-pill"><span id="hMedalIco"></span><span id="hMedal">0</span></div>
+    <div class="h-pill" title="累计竹子" aria-label="累计竹子"><span id="hMedalIco"></span><span id="hMedal">0</span></div>
     <button class="icon-btn" id="hSet" aria-label="设置">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
@@ -1351,6 +1351,7 @@ const I18N_EN={
   "分数":"Score",
   "每日挑战":"Daily Challenge",
   "今日可领":"Play Now",
+  "累计竹子":"Total bamboo",
   "广告":"Ad",
   "Banner 广告位 · 接入平台后展示":"Banner ad slot · shown once an ad platform is connected",
   "胖达正在开辟竹林…":"Panda is prepping the bamboo grove…",
@@ -1715,7 +1716,7 @@ function refreshLang(){
   try{if(state.level&&state.cells&&state.cells.length)renderBoard()}catch(e){}
   try{updateCloudUI()}catch(e){}
   if(coachSteps){try{renderCoach()}catch(e){}}
-  try{if($('scrimRank').classList.contains('show'))renderRank(undefined,true)}catch(e){}
+  try{if($('scrimRank').classList.contains('show')){renderRank(undefined,true);if(rankRes)refreshResultMove()}}catch(e){}
   try{if(typeof renderVerLine==='function')renderVerLine()}catch(e){}
   i18nDom(document.body);
   renderLangUI();
@@ -2073,7 +2074,7 @@ function dailyPuzzle(){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,tut:{},theme:'bamboo',note:false,resumes:{},lang:'',ver:3};
+const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',note:false,resumes:{},lang:'',ver:3};
 /* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
    生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2122,6 +2123,7 @@ function sdkStorage(){try{return globalThis.OpenDesignGameSDK?.storage||null}cat
 function adoptSave(s){
   if(!s||typeof s!=='object')return;
   const legacy=!s.ver;
+  const hadTotal=typeof s.totalBamboo==='number'&&isFinite(s.totalBamboo)&&s.totalBamboo>=0;
   Object.assign(save,s);
   if(legacy){
     let tutDone=0;
@@ -2130,6 +2132,12 @@ function adoptSave(s){
     save.hints=Math.max(0,Math.min(save.hints|0,tutDone));
   }
   save.ver=3;
+  /* 累计竹子（记录用，不随每日榜清零）：旧存档没有这个字段时，用今日已赚的竹子做起点 */
+  if(hadTotal)save.totalBamboo=Math.floor(s.totalBamboo);
+  else{
+    const rk=save.rank;
+    save.totalBamboo=(rk&&rk.key===dayKey(new Date())&&isFinite(Number(rk.bamboo)))?Math.max(0,Math.floor(Number(rk.bamboo))):0;
+  }
   if(typeof save.panda!=='number'||save.panda<0||isNaN(save.panda))save.panda=0;
   if(typeof save.hints!=='number'||save.hints<0||isNaN(save.hints))save.hints=0;
   if(typeof save.note!=='boolean')save.note=false;
@@ -2176,6 +2184,8 @@ function loadSave(){
   if(typeof save.streakKey!=='string')save.streakKey='';
   if(!save.tut||typeof save.tut!=='object')save.tut={};
   if(!save.rank||typeof save.rank!=='object')save.rank=null;
+  if(typeof save.totalBamboo!=='number'||!isFinite(save.totalBamboo)||save.totalBamboo<0)save.totalBamboo=0;
+  save.totalBamboo=Math.floor(save.totalBamboo);
   if(typeof save.theme!=='string')save.theme='bamboo';
   if(typeof save.ava!=='number'||save.ava<0||save.ava>=8)save.ava=0;   /* 默认 0 号 = 胖达头像 */
   if(typeof save.name!=='string')save.name='';
@@ -2277,10 +2287,13 @@ function remoteSaveWins(remote, local){
   return false;
 }
 function adoptCloudSave(remote){
-  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},ver:3,updatedAt:0};
+  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},ver:3,updatedAt:0};
+  const keepTotal=Math.max(Number(save.totalBamboo)||0,Number(remote&&remote.totalBamboo)||0);
   for(const k of Object.keys(save))delete save[k];
   Object.assign(save, fresh, remote);
   adoptSave(save);
+  /* 累计竹子是记录：云端与本机谁更高取谁，不因整份存档切换而变小 */
+  save.totalBamboo=Math.max(Number(save.totalBamboo)||0,keepTotal);
   if(typeof save.lv!=='number'||save.lv<0)save.lv=0;
   if(save.lv>=LEVELS.length)save.lv=LEVELS.length-1;
   if(!save.done||typeof save.done!=='object')save.done={};
@@ -4064,6 +4077,7 @@ function startLevel(mode,idx){
   if(resumeSaveTm){clearTimeout(resumeSaveTm);resumeSaveTm=0;snapshotResume();persist(true)}
   clearHint();
   dismissCoach();
+  stopRankLive();
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   state.mode=mode;
   if(mode==='level'){
@@ -4303,20 +4317,24 @@ function chainHTML(cur){
 }
 
 /* ================= 今日榜（每天 0 点开榜，24 点清零） =================
-   设计意图：让「再来一局」有明确理由 —— 榜上永远有一个只差几根就能超过的人。
+   设计意图：让「再来一局」有明确理由 —— 榜上一直有人在往前冲，随时可能把你挤下去；
+   但只要当天竹子攒到 300 根以上，模拟对手就追不上你了（真实玩家仍按实际竹子数排）。
    数值 rationale（全部可调，标注在常量旁）：
-   · DAILY_CAP=200：一个 bot 全天满产时的竹子数。玩家上限 = 3 根 × 倍率链（x1+x2+x4+x8+x10×N），
-     完美连胜 10 局 ≈ 225，所以榜首 bot（约 170~210）追得上、但必须靠真连胜 —— 追不上就没有冲榜动机。
-   · skill 分布：核心 60 个 bot 用 0.95 → 0.02 的幂律（指数 1.3，头部陡、尾部长）；
-     末尾再放 6 个「挂机 bot」（skill 0.004~0.012，全天 0~2 根）—— 保证新手第一局（3 根）就能超过几个人，
-     不会开局垫底。冲榜感来自「每局都有名次变化」，不是来自登顶。
-   · act 曲线：0.2 + 0.8×高斯(peak)。bot 分数随当天时间推进上涨，早间榜低、晚间榜高，
-     符合「大家都在玩」的直觉，也避免 0 点刚开榜就满榜。
-   · live 增量（表演型实时）：只在玩家打开排行榜时增长，离开页面不涨。
-     理由：真按时间涨会让离线玩家掉榜 —— 那是惩罚，不是动机。实时感只需要「你在看的时候有人在动」。
-     增长优先落在玩家上方 40 根以内（看得见的竞争区间）；上方不足 3 人时才补下方紧邻的 6 根以内，
-     偶尔让玩家被追近 1 名 —— 有紧张感，但不会无故掉一大截。 */
-const DAILY_CAP=200;
+   · BOT_CAP=295：模拟对手当天的硬上限（刻意压在 300 以下）。玩家当天竹子 > 300 后，
+     所有模拟对手最多只能追到 295，不会再被拉下去；多个真实玩家冲到前面时按实际竹子数排。
+   · 每个对手有当日目标 target = BOT_CAP × skill × 当天抖动（0.88~1.12），
+     当日上限 ceil = min(BOT_CAP, target × BOT_CEIL_MULT)；随时间按各自的活跃高峰
+     （peak，0.12~0.92）用归一化 logistic 曲线单调累加，0 点=0、24 点=target。
+   · live 增量（表演型实时，存本机 save.rank.live）：对手最多可比自然进度超前 BOT_AHEAD。
+     只在玩家看榜 / 通关结算后的小窗口里往前挤（离线不涨，避免惩罚离线玩家）：
+     紧贴玩家附近（尤其身后 ≤8 根）的对手小概率直接反超 1~3 根，达成「刚登顶又被拉下去」；
+     玩家 300+ 时大家撞到 295 上限，自然追不上。
+   · skill 分布：核心 60 个 bot 按 0.95 → 0.02 的幂律（指数 1.3，头部陡、尾部长）；
+     末尾 6 个「挂机 bot」（skill 0.004~0.012，全天 0~2 根）—— 新手第一局（3 根）就能超过几个人。
+   · 分数排序：按竹子数降序，同分时模拟对手在前 —— 想上榜必须真超过。 */
+const BOT_CAP=295;
+const BOT_AHEAD=0.18;
+const BOT_CEIL_MULT=1.12;
 const BOT_NAMES=[
   'Wolf','Niamh','Demi','Vance','Justine','Эдуард','Rowa','Flint','Tucker','Stellan',
   'Alina','Vesna','Yunse','Davis','Zhang','Momo','Kiki','Leo','Nana','Pipi',
@@ -4338,7 +4356,7 @@ const BOT_NAMES_EN=[
 const BOT_CORE=BOT_NAMES.length-6;
 const BOTS=BOT_NAMES.map((n,i)=>{
   const skill=i<BOT_CORE
-    ? +(0.95-0.93*Math.pow(i/(BOT_CORE-1),1.3)).toFixed(3)   /* 全天产能（占 DAILY_CAP 的比例） */
+    ? +(0.95-0.93*Math.pow(i/(BOT_CORE-1),1.3)).toFixed(3)   /* 全天目标（占 BOT_CAP 的比例） */
     : +(0.004+0.0016*(i-BOT_CORE)).toFixed(4);                /* 挂机 bot */
   return {n,ne:BOT_NAMES_EN[i]||n,skill,peak:+((((i*37+11)%100)/100)).toFixed(2)};  /* 活跃高峰时刻（0=0 点，1=24 点） */
 });
@@ -4361,12 +4379,29 @@ function rankState(){
   if(!save.rank.prev||typeof save.rank.prev!=='object')save.rank.prev={};
   return save.rank;
 }
-function botScore(i,progress,di,live){
+/* 某个对手当天的目标 / 进度曲线 / 当前状态（同一天同一进度分数可复现） */
+function botTarget(i,di){
   const b=BOTS[i];
-  const act=0.2+0.8*Math.exp(-Math.pow((progress-b.peak)/0.22,2));
-  const jitter=0.88+0.24*hash01(di,i);          /* 同一天同一 bot 分数固定，可复现 */
-  return Math.max(0,Math.round(DAILY_CAP*b.skill*act*jitter)+(live[i]||0));
+  const jitter=0.88+0.24*hash01(di,i);
+  return Math.min(BOT_CAP,Math.round(BOT_CAP*b.skill*jitter));
 }
+function botCurve(i,p){
+  const peak=0.12+0.8*BOTS[i].peak;
+  const w=0.12;
+  const sig=t=>1/(1+Math.exp(-(t-peak)/w));
+  const s0=sig(0),s1=sig(1);
+  return Math.max(0,Math.min(1,(sig(p)-s0)/(s1-s0)));
+}
+function botState(i,p,di,live){
+  const target=botTarget(i,di);
+  const frac=botCurve(i,p);
+  const base=Math.round(target*frac);
+  const ceil=Math.min(BOT_CAP,Math.round(target*BOT_CEIL_MULT));
+  const cap=Math.min(ceil,Math.round(target*Math.min(1,frac+BOT_AHEAD)));   /* 当前时刻最多能超前到哪 */
+  const extra=Number(live&&live[i])||0;
+  return {base,ceil,cap,score:Math.max(base,Math.min(cap,base+extra))};
+}
+function botScore(i,progress,di,live){return botState(i,progress,di,live).score}
 function rankRows(meBamboo){
   const rs=rankState();
   const di=dayIndex(rs.key),p=dayProgress();
@@ -4378,13 +4413,13 @@ function rankRows(meBamboo){
 }
 /* ================= 每日榜单结算（次日首次进入时发奖并提醒） =================
    昨天 24 点封榜：按昨天的最终竹子数（含昨天榜单表演增量）与当天机器人满日终分数排名。
-   奖励：第 1 名 熊猫×1 + 提示×3；第 2 名 熊猫×1 + 提示×2；第 3 名 提示×2；第 4~10 名 提示×1。
+   奖励：第 1 名 熊猫×1 + 提示×3；第 2 名 提示×3；第 3 名 提示×2；第 4~5 名 提示×1；其余无。
    发奖记录写入 save.rankPaid（同一日期只结算一次），待展示的奖励存 save.rankAward，进入首页时弹窗。 */
 function rankPrize(rank){
   if(rank===1)return [['panda',1],['hint',3]];
-  if(rank===2)return [['panda',1],['hint',2]];
+  if(rank===2)return [['hint',3]];
   if(rank===3)return [['hint',2]];
-  if(rank>=4&&rank<=10)return [['hint',1]];
+  if(rank===4||rank===5)return [['hint',1]];
   return [];
 }
 function settleDailyRank(){
@@ -4465,17 +4500,36 @@ function renderGoal(rows){
   const gap=Math.max(1,up.b-me.b+1);
   el.innerHTML=t('再得 <b>{gap}</b> 根 {b} 超过 <b>{name}</b>',{gap,b:SVG_BAMBOO_S,name:up.n});
 }
-/* 表演型实时：让几个对手涨分，优先落在玩家附近的竞争区间 */
+/* 表演型实时：让玩家附近的对手往前挤，紧贴身后的偶尔直接反超（仍受各自当日上限约束） */
 function worldTick(count){
   const rs=rankState();
   const me=rs.bamboo;
-  const rows=rankRows(me);
-  const above=rows.filter(r=>!r.me&&r.b>=me&&r.b<=me+40).map(r=>+r.id.slice(1));
-  const below=rows.filter(r=>!r.me&&r.b<me&&r.b>=me-6).map(r=>+r.id.slice(1));
-  const pool=above.length>=3?above:(above.concat(below).length?above.concat(below):BOTS.map((_,i)=>i));
+  const di=dayIndex(rs.key),p=dayProgress();
+  const states=BOTS.map((_,i)=>botState(i,p,di,rs.live));
   for(let k=0;k<count;k++){
-    const id=pool[Math.floor(Math.random()*pool.length)];
-    rs.live[id]=(rs.live[id]||0)+1+Math.floor(Math.random()*3);
+    /* 候选：玩家附近（-14 ~ +36 根）的对手，加上榜首附近的几位（一直有人在冲第一） */
+    const pool=[];
+    for(let i=0;i<BOTS.length;i++){
+      const room=states[i].cap-states[i].score;
+      if(room<=0)continue;
+      const gap=states[i].score-me;
+      if(gap>=-14&&gap<=36)pool.push({i,w:1});
+      else if(i<3)pool.push({i,w:0.6});
+    }
+    if(!pool.length)break;
+    let total=0;for(const c of pool)total+=c.w;
+    let r=Math.random()*total,pick=pool[0];
+    for(const c of pool){r-=c.w;if(r<=0){pick=c;break}}
+    const i=pick.i,st=states[i],room=st.cap-st.score;
+    let gain=1+Math.floor(Math.random()*3);
+    /* 紧贴玩家身后（≤8 根）的对手：小概率猛冲一把，直接反超 1~3 根 —— 刚登顶也可能被拉下去 */
+    if(st.score<=me&&me-st.score<=8&&Math.random()<0.4){
+      gain=Math.max(gain,(me-st.score)+1+Math.floor(Math.random()*3));
+    }
+    gain=Math.min(gain,room);
+    if(gain<=0)continue;
+    rs.live[i]=(Number(rs.live[i])||0)+gain;
+    st.score+=gain;
   }
   persist(true);   /* 榜单表演数据只存本机，不触发云同步 */
 }
@@ -4607,10 +4661,8 @@ function rewardIcon(k){return k==='bamboo'?SVG_BAMBOO:(k==='panda'?SVG_PANDA:SVG
 function rwHTML(list,cls){
   return list.map(([k,n])=>`<div class="${cls}">${rewardIcon(k)}<b>+${n}</b></div>`).join('');
 }
-/* 名次变化 → 结算页顶部一句话 */
-function rankMoveInfo(from,to){
-  const before=rankRows(from).findIndex(r=>r.me)+1;
-  const after=rankRows(to).findIndex(r=>r.me)+1;
+/* 名次变化 → 结算页顶部一句话（before/after 为 1 起始名次） */
+function rankMoveInfo(before,after){
   const up=before-after;
   if(up>0){
     if(after<=3&&before>3)return {text:t('厉害，你晋升榜单第 {n} 名！',{n:after}),cls:'up'};
@@ -4619,10 +4671,33 @@ function rankMoveInfo(from,to){
   if(up===0)return {text:t('你成功守住了当前位置！'),cls:'flat'};
   return {text:t('加油，你退步了 {n} 名！',{n:-up}),cls:'down'};
 }
+let rankLiveTick=null;                 /* 看榜期间对手持续往前挤的定时器 */
+let lastResultClaim=null;              /* 结算页：本局 {from,beforeRank}，对手反超后用来刷新顶部文案 */
+/* 榜单还在屏幕上时，对手继续一点点追：刚登顶也可能被身后的人挤下去 */
+function refreshResultMove(){
+  if(!lastResultClaim)return;
+  const el=$('rkMove');if(!el)return;
+  const after=rankRows(rankState().bamboo).findIndex(r=>r.me)+1;
+  const m=rankMoveInfo(lastResultClaim.beforeRank,after);
+  el.textContent=m.text;el.className='rk-move show '+m.cls;
+}
+function stopRankLive(){clearInterval(rankLiveTick);rankLiveTick=null;}
+function startRankLive(sc){
+  stopRankLive();
+  rankLiveTick=setInterval(()=>{
+    if(!sc.classList.contains('show')||sc.classList.contains('daily')||claimBusy)return;
+    if(document.visibilityState==='hidden')return;
+    if(document.querySelectorAll('.scrim.show').length>1)return;   /* 设置等弹层盖在上面时先暂停 */
+    worldTick(1+Math.floor(Math.random()*2));
+    renderRank(rankState().bamboo,true);
+    if(rankRes)refreshResultMove();
+  },3200);
+}
 
 function showRank(ctx,claim,asResult){
   if(ctx)rankCtx=ctx;
   rankRes=!!asResult;
+  stopRankLive();
   const sc=$('scrimRank');
   $('toast').classList.remove('show');
   $('scrimEat').classList.remove('show');
@@ -4631,8 +4706,12 @@ function showRank(ctx,claim,asResult){
   $('rkGain').classList.remove('show');
   /* 结算页顶部：把本局名次变化写成一行情绪反馈（只在玩完一局的结算页显示） */
   const moveEl=$('rkMove');
+  lastResultClaim=null;
   if(rankRes&&claim&&claim.gain>0){
-    const m=rankMoveInfo(claim.from,claim.to);
+    const beforeRank=rankRows(claim.from).findIndex(r=>r.me)+1;
+    const afterRank=rankRows(claim.to).findIndex(r=>r.me)+1;
+    lastResultClaim={from:claim.from,beforeRank};
+    const m=rankMoveInfo(beforeRank,afterRank);
     moveEl.textContent=m.text;
     moveEl.className='rk-move show '+m.cls;
   }else{
@@ -4662,17 +4741,24 @@ function showRank(ctx,claim,asResult){
         if(!sc.classList.contains('show'))return;
         animateClaim(claim.gain,claim.from,claim.to);
       },450);
+      /* 领奖动画结束后，附近对手也往前挤几步 —— 刚登顶也可能被挤到第 2/3 名 */
+      setTimeout(()=>{
+        if(!sc.classList.contains('show')||claimBusy)return;
+        worldTick(2+Math.floor(Math.random()*2));
+        renderRank(rankState().bamboo,true);
+        refreshResultMove();
+      },3000);
     }
     else{worldTick(3+Math.floor(Math.random()*3));renderRank();}
     $('rkCta').textContent=rankRes?t('继续'):t('继续闯关');
   }
   clearInterval(rankTick);
-  /* 榜单只在两个时刻刷新：一局结束拿到名次变化时、玩家点进排行榜时。
-     停留在页面上不刷新 —— 对手的名次在眼皮底下乱跳只会让人分心，只有倒计时在走。 */
+  /* 榜单打开期间每秒只刷新倒计时；对手的分数推进由 startRankLive 每 3.2 秒做一小步 */
   rankTick=setInterval(()=>{
     if(!sc.classList.contains('show'))return;
     $('rkTime').textContent=fmtHMS(toMidnightSec());
   },1000);
+  if(!noRank)startRankLive(sc);
 }
 
 /* ================= 通关结算 =================
@@ -4793,6 +4879,7 @@ function showWin(){
     const rs=rankState();
     const from=rs.bamboo;
     rs.bamboo=from+gain;
+    save.totalBamboo=(Number(save.totalBamboo)||0)+gain;   /* 累计竹子：只增不减，跨天保留（后续总榜用） */
     claim={from,to:rs.bamboo,gain};
     rw.push(['bamboo',gain]);
     const L=LEVELS[state.lvIndex];
@@ -5129,7 +5216,8 @@ function renderHome(){
   {const s0=save.streak,k0=save.streakKey;syncStreakDay();if(save.streak!==s0||save.streakKey!==k0)persist(true)}
   $('hAva').innerHTML=meAva();
   $('hMedalIco').innerHTML=SVG_BAMBOO;
-  $('hMedal').textContent=rankState().bamboo;
+  /* 首页胶囊显示「累计竹子」记录（跨天保留）；每日冲榜与奖励仍看今日竹子（今日榜里显示） */
+  $('hMedal').textContent=Math.max(0,Math.floor(Number(save.totalBamboo)||0));
   $('hRankIco').innerHTML=SVG_CLOCK;
   const capEl=$('hRankCap');if(capEl)capEl.innerHTML=t('今日{b}榜',{b:SVG_BAMBOO_S});
   $('hRankTm').textContent=fmtHMS(toMidnightSec());
@@ -5174,7 +5262,7 @@ function renderLevels(){
   });
 }
 function goHome(){
-  stopTimer();clearHint();clearInterval(rankTick);
+  stopTimer();clearHint();clearInterval(rankTick);stopRankLive();
   dismissCoach();                     /* 中途回首页：收起未完成的引导，下次进关还能重看 */
   flushResumeSave();                   /* 返回首页：把当前进度（含用时）落盘，下次进关续上 */
   syncSaveFromLocal();                 /* 其它标签页可能有更新的进度 / 连胜，回首页前同步 */
@@ -5338,7 +5426,7 @@ $('lvClose').onclick=()=>{
 
 /* 排行榜 / 结算 */
 $('rkBack').onclick=()=>{
-  clearInterval(rankTick);
+  clearInterval(rankTick);stopRankLive();
   $('scrimRank').classList.remove('show');
   if(!$('scrGame').classList.contains('on'))renderHome();
 };
@@ -5350,7 +5438,7 @@ $('awardOk').onclick=()=>{
   try{sfxCoin(0)}catch(e){}
 };
 $('rkCta').onclick=()=>{
-  clearInterval(rankTick);
+  clearInterval(rankTick);stopRankLive();
   $('scrimRank').classList.remove('show');
   const next=()=>{
     if(!rankRes){ if(rankCtx==='daily'&&dailyUnlocked())startDaily();else goHome(); return }
@@ -5409,7 +5497,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-21T14:04+08:00';
+const BUILD='2026-12-22T19:01+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
