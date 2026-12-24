@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-23T09:58+08:00">
+<meta name="pandoku-build" content="2026-12-24T09:14+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1048,6 +1048,23 @@
   .award-rw>div{display:flex;flex-direction:column;align-items:center;gap:3px}
   .award-rw svg{width:46px;height:46px;display:block}
   .award-rw b{font-size:18px;font-weight:900;color:#2FA14E}
+  .award-acts{display:flex;flex-direction:column;gap:9px}
+  .award-acts .btn{width:100%;padding:12px;font-size:15px;box-shadow:none}
+  /* 广告双倍领取：未接入广告 SDK 时置灰禁用（原生 disabled） */
+  .btn.ad-dbl{
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    background:linear-gradient(180deg,#FFE08A,#F7B23B);color:#6B3F00;box-shadow:0 3px 0 #D98C16;
+  }
+  .btn.ad-dbl .ad-dbl-tag{
+    font-size:9px;font-weight:900;letter-spacing:.5px;line-height:1.5;
+    padding:1px 5px;border-radius:5px;background:#6B3F00;color:#FFE9A8;
+  }
+  .btn.ad-dbl:disabled{
+    background:#E7DFD5;color:#A79C8E;box-shadow:none;cursor:not-allowed;
+    filter:grayscale(1);opacity:.82;
+  }
+  .btn.ad-dbl:disabled .ad-dbl-tag{background:#B9AFA2;color:#F4EFE8}
+  .btn.ad-dbl:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #D98C16}
   #scrimPriv .sheet{max-width:420px;max-height:84vh;overflow:auto}
   .priv{font-size:13px;line-height:1.75;color:#5A4A3D;text-align:left}
   .priv h4{margin:12px 0 3px;font-size:13px;font-weight:900;color:var(--ink)}
@@ -1311,7 +1328,10 @@
     <h3 id="awardTitle">昨日榜单奖励</h3>
     <p class="award-sub" id="awardSub"></p>
     <div class="award-rw" id="awardRw"></div>
-    <div class="acts"><button class="btn gold" id="awardOk" style="flex:1">收下奖励</button></div>
+    <div class="award-acts">
+      <button class="btn ad-dbl" id="awardDbl" disabled><span class="ad-dbl-tag">AD</span><span id="awardDblTxt">看广告 · 双倍领取</span></button>
+      <button class="btn gold" id="awardOk">收下奖励</button>
+    </div>
   </div>
 </div>
 
@@ -1410,6 +1430,12 @@ const I18N_EN={
   "保存":"Save",
   "昨日榜单奖励":"Yesterday’s Board Reward",
   "收下奖励":"Claim Reward",
+  "看广告 · 双倍领取":"Watch ad · Double reward",
+  "广告加载中…":"Loading ad…",
+  "观看完整激励视频，再领一份相同奖励":"Watch the full rewarded video to get one more copy of this reward",
+  "广告暂未接入，敬请期待":"Ads aren’t connected yet — stay tuned",
+  "看一段视频，奖励翻倍":"Watch a short video to double your reward",
+  "领取双倍奖励":"Claim double reward",
   "我知道了":"Got it",
   "演示广告":"Demo Ad",
   "3 秒后可领取":"Reward in 3s",
@@ -1756,6 +1782,7 @@ function refreshLang(){
   try{if($('scrimRank').classList.contains('show')){renderRank(undefined,true);if(rankRes)refreshResultMove()}}catch(e){}
   try{if(typeof renderVerLine==='function')renderVerLine()}catch(e){}
   i18nDom(document.body);
+  try{if($('scrimAward').classList.contains('show'))renderAwardUI()}catch(e){}
   renderLangUI();
 }
 function setLang(l){
@@ -3428,10 +3455,12 @@ $board.addEventListener('contextmenu',e=>e.preventDefault());
    - 微信/抖音小游戏：官方流量主 SDK，把 AD_UNITS 里的广告位 ID 填上即生效；
    - 当前 H5 独立版尚未接入任何广告 SDK：道具为 0 时徽标置灰，点道具只提示暂未接入；
    - 海外 H5 门户（CrazyGames / Poki / GameDistribution…）：把门户 SDK 的
-     rewarded / commercialBreak / banner 调用接到同一组方法里，游戏逻辑不用改。 */
+     rewarded / commercialBreak / banner 调用接到同一组方法里，游戏逻辑不用改。
+   - rewarded 位：panda / hint（道具用尽）、daily（每日挑战再玩）、award（昨日榜奖励双倍领取）。
+     任一位置为空串时对应按钮置灰不可用（如 award 未接入前的双倍领取按钮）。 */
 const AD_UNITS={
-  wx:{rewarded:{panda:'',hint:'',daily:''},interstitial:'',banner:''},
-  tt:{rewarded:{panda:'',hint:'',daily:''},interstitial:'',banner:''}
+  wx:{rewarded:{panda:'',hint:'',daily:'',award:''},interstitial:'',banner:''},
+  tt:{rewarded:{panda:'',hint:'',daily:'',award:''},interstitial:'',banner:''}
 };
 const AdBridge=(function(){
   const META_KEY='pandoku_ad_v1';
@@ -3479,9 +3508,10 @@ const AdBridge=(function(){
   function demoRewarded(placement){
     const mask=$('adMask');if(!mask)return Promise.resolve(false);
     const claim=$('adClaim'),count=$('adCountTime'),body=$('adBody');
+    const isAwd=placement==='award';
     body.innerHTML=(placement==='panda'?SVG_PANDA:SVG_BULB)+
-      '<div>'+t(placement==='panda'?'看一段视频，补 1 只熊猫':'看一段视频，补 1 次提示')+'</div>';
-    claim.textContent=t('领取奖励 · +1 {k}',{k:t(placement==='panda'?'道具·熊猫':'道具·提示')});
+      '<div>'+t(isAwd?'看一段视频，奖励翻倍':placement==='panda'?'看一段视频，补 1 只熊猫':'看一段视频，补 1 次提示')+'</div>';
+    claim.textContent=isAwd?t('领取双倍奖励'):t('领取奖励 · +1 {k}',{k:t(placement==='panda'?'道具·熊猫':'道具·提示')});
     claim.disabled=true;
     let left=3,over=false;
     count.textContent=t('{n} 秒后可领取',{n:left});
@@ -4609,6 +4639,13 @@ function rankPrize(rank){
   if(rank===4||rank===5)return [['hint',1]];
   return [];
 }
+/* 把一组奖励 [[kind,n],…] 立刻发到道具上（榜单结算原奖励 & 广告双倍补发共用） */
+function grantRankReward(list){
+  let pn=0,hn=0;
+  (list||[]).forEach(([k,n])=>{if(k==='panda')pn+=n;else hn+=n});
+  if(pn)state.panda=(state.panda||0)+pn;
+  if(hn)state.hints=(state.hints||0)+hn;
+}
 function settleDailyRank(){
   try{
     const today=dayKey(new Date());
@@ -4629,31 +4666,67 @@ function settleDailyRank(){
     while(keys.length>14)delete save.rankPaid[keys.shift()];
     save.rank=null;
     if(rw.length){
-      let pn=0,hn=0;
-      rw.forEach(([k,n])=>{if(k==='panda')pn+=n;else hn+=n});
-      if(pn)state.panda=(state.panda||0)+pn;
-      if(hn)state.hints=(state.hints||0)+hn;
+      grantRankReward(rw);
       save.rankAward={key:r.key,rank,rw,at:Date.now()};
     }
     persist();
   }catch(e){}
 }
+let awardDblBusy=false;
+/* 渲染弹窗内容与双倍按钮状态（不负责显示/音效）：
+   未接入广告（AdBridge.canReward('award') 为 false）时「看广告 · 双倍领取」置灰禁用；
+   已用广告双倍领取（a.dbl=1）时隐藏该按钮并把奖励数字显示为双倍。 */
+function renderAwardUI(){
+  const a=save.rankAward;
+  if(!a||typeof a!=='object'||!Array.isArray(a.rw)||!a.rw.length)return false;
+  $('awardIco').innerHTML=SVG_PANDA;
+  $('awardTitle').textContent=t('昨日榜单奖励');
+  const m=String(a.key||'').match(/^\d{4}-(\d{2})-(\d{2})$/);
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const label=m?(LANG==='en'?(MON[+m[1]-1]+' '+(+m[2])):((+m[1])+'月'+(+m[2])+'日')):t('昨日');
+  $('awardSub').innerHTML=t('你在 {d} 的今日{b}榜中获得 <b>第 {r} 名</b>，这是你的榜单奖励：',{d:label,b:SVG_BAMBOO_S,r:a.rank});
+  const doubled=!!a.dbl;
+  $('awardRw').innerHTML=rwHTML(doubled?a.rw.map(([k,n])=>[k,n*2]):a.rw,'');
+  const dbl=$('awardDbl');
+  const can=AdBridge.canReward('award');
+  if(doubled){
+    dbl.style.display='none';
+  }else{
+    dbl.style.display='';
+    dbl.disabled=awardDblBusy||!can;
+    dbl.title=can?t('观看完整激励视频，再领一份相同奖励'):t('广告暂未接入，敬请期待');
+    $('awardDblTxt').textContent=awardDblBusy?t('广告加载中…'):t('看广告 · 双倍领取');
+  }
+  $('awardOk').className='btn '+((can&&!doubled)?'line':'gold');
+  $('awardOk').textContent=t('收下奖励');
+  return true;
+}
 function showRankAwardIfAny(){
   try{
-    const a=save.rankAward;
-    if(!a||typeof a!=='object'||!Array.isArray(a.rw)||!a.rw.length)return false;
+    if(!renderAwardUI())return false;
     const sc=$('scrimAward');if(!sc)return false;
-    $('awardIco').innerHTML=SVG_PANDA;
-    $('awardTitle').textContent=t('昨日榜单奖励');
-    const m=String(a.key||'').match(/^\d{4}-(\d{2})-(\d{2})$/);
-    const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const label=m?(LANG==='en'?(MON[+m[1]-1]+' '+(+m[2])):((+m[1])+'月'+(+m[2])+'日')):t('昨日');
-    $('awardSub').innerHTML=t('你在 {d} 的今日{b}榜中获得 <b>第 {r} 名</b>，这是你的榜单奖励：',{d:label,b:SVG_BAMBOO_S,r:a.rank});
-    $('awardRw').innerHTML=rwHTML(a.rw,'');
     sc.classList.add('show');
     try{sfxPodium()}catch(e){}
     return true;
   }catch(e){return false}
+}
+/* 看激励视频双倍领取：完整看完才补发一份相同奖励（原奖励结算时已到账）；
+   未接入广告时按钮 disabled，不会走到这里；中途关闭/失败只恢复按钮，不发奖。 */
+function awardDblClaim(){
+  const a=save.rankAward;
+  if(!a||a.dbl||awardDblBusy||!AdBridge.canReward('award'))return;
+  awardDblBusy=true;
+  renderAwardUI();
+  AdBridge.rewarded('award').then(ok=>{
+    awardDblBusy=false;
+    if(ok&&save.rankAward===a&&!a.dbl){
+      a.dbl=1;
+      grantRankReward(a.rw);
+      persist();
+      try{sfxCoin(0)}catch(e){}
+    }
+    renderAwardUI();
+  });
 }
 function toMidnightSec(){
   const d=new Date(),e=new Date(d);
@@ -5620,9 +5693,11 @@ $('rkBack').onclick=()=>{
   if(!$('scrGame').classList.contains('on'))renderHome();
 };
 $('rkInfo').onclick=()=>toast(t('按今日获得的 {b} 数量排名 · 每天 0 点开榜，次日结算发奖',{b:SVG_BAMBOO_S}));
+$('awardDbl').onclick=awardDblClaim;
 $('awardOk').onclick=()=>{
   $('scrimAward').classList.remove('show');
   save.rankAward=null;
+  awardDblBusy=false;
   persist();
   try{sfxCoin(0)}catch(e){}
 };
@@ -5686,7 +5761,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-23T09:58+08:00';
+const BUILD='2026-12-24T09:14+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
