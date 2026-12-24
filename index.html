@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-24T09:14+08:00">
+<meta name="pandoku-build" content="2026-12-24T09:17+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4512,31 +4512,40 @@ function chainHTML(cur){
 }
 
 /* ================= 今日榜（每天 0 点开榜，24 点清零） =================
-   设计意图：榜上的真实玩家永远按当天实际竹子数实时排序；模拟对手只在 0~1 点「夜猫子时段」
-   刷几把，1 点过后全部封盘睡觉（分数冻结、看榜也不再往前挤），白天榜单的变化全部来自真实玩家。
+   设计意图：榜上的真实玩家永远按当天实际竹子数实时排序；模拟对手按「起床作息」全天缓慢增长
+   （凌晨几乎不动，8 点后明显加快，24 点收在 295 以下），且头部几人之间保留肉眼可见的分差。
    数值 rationale（全部可调，标注在常量旁）：
-   · 分时段上限 BOT_TIME_CAP：只在 0~1 点上升 —— 0 点 0 根，0:15 4，0:30 12（≈3 把），
-     0:45 26，1 点 45（≈夜猫子连玩 4~5 把零失误无道具）；1 点以后整张表持平 45，永不增加。
-   · 每个对手的份额 share = skill × 当天抖动（0.88~1.12，上限 1）；
-     自然进度 base = 时段上限 × share × (BOT_RISE_MIN + (1-BOT_RISE_MIN) × 个体活跃曲线 frac)，
-     frac 按各自活跃高峰（peak，0.12~0.92）用归一化 logistic 计算；botState 把进度 p 截断在 1/24
-     （凌晨 1 点），所以 1 点以后 base 恒定（1 点前活跃的「夜猫子型」bot 拿到的多，熬夜榜首领跑的是它们）。
-   · live 增量（表演型实时，存本机 save.rank.live）：只在 1 点前看榜/结算后的表演窗口里往前挤（worldTick
-     1 点后直接跳过），且封顶在 min(全天最终顶 ceil, 时段上限 × share × (1+BOT_LIVE_EXTRA))；
-     1 点前产生的 live 保留在冻结分里 —— 1 点后看榜期间谁都不会再动，真实玩家照常按实际竹子排名。
-   · skill 分布：核心 60 个 bot 按 0.95 → 0.02 的幂律（指数 1.3，头部陡、尾部长）；
-     末尾 6 个「挂机 bot」（skill 0.004~0.012，全天 0~1 根）—— 新手第一局（3 根）就能超过几个人。
+   · 分时段上限 BOT_TIME_CAP：按「该时段连续零失误无道具能刷到的极限」设定：0~9 点每半小时一档
+     （0 点 0 根 → 1 点 3 → 4 点 15 → 5 点 26 → 6 点 44 → 7 点 62 → 8 点 84 → 9 点 105 = 零失误 6 连
+     3+6+12+24+30+30），9 点后白天每小时一档（10 点 124 → 18 点 210 → 22 点 264）→ 24 点 295。
+     8 点后增速最明显（8→12 点每小时 +13~21），凌晨 1~4 点只缓慢冒头。
+     任何对手在时刻 t 的分数都不会超过该时段上限。
+   · 每个对手有份额 share = skill × 当天抖动（0.96~1.04，上限 1）；skill 曲线把头部拉开：
+     i=0 约 0.99、第 2 名约 0.94、第 3 名约 0.90、第 4 名约 0.88…（0.99 - 0.97 × (i/59)^0.72），
+     所以榜单前三分差不再挤在一起（9 点约差 5~8 根，24 点约差 12~24 根）。
+   · 自然进度 base = 时段上限 × share × (BOT_RISE_MIN + (1-BOT_RISE_MIN) × 个体活跃曲线 frac)，
+     frac 按各自活跃高峰（peak，0.12~0.92）用归一化 logistic 从 0 单调走到 1 —— 夜猫子早晨分数低、
+     晚上追上来，0 点=0、24 点≈final。
+   · live 增量（表演型实时，存本机 save.rank.live）：看榜/结算后的表演窗口里，玩家附近与榜首几位
+     往前挤 1~3 根（每次看榜 2~4 步），封顶在 min(全天最终顶 ceil, 时段上限 × share × (1+BOT_LIVE_EXTRA))；
+     紧贴玩家身后 ≤8 根的对手小概率直接反超。停留页面不自动刷新（只在进入榜单/结算后推进一次）。
+     玩家 300+ 时撞到 295 的全天上限，真实玩家竹子不必 300 也能按实际超过前面的人。
+   · skill 分布：核心 60 个 bot 按 0.99 → 0.02 的幂律（指数 0.72，头部更陡、尾部长）；
+     末尾 6 个「挂机 bot」（skill 0.004~0.012，全天 0~2 根）—— 新手第一局（3 根）就能超过几个人。
    · 分数排序：按竹子数降序，同分时模拟对手在前 —— 想上榜必须真超过。 */
 const BOT_CAP=295;                        /* 全天硬上限（刻意压在 300 以下） */
-const BOT_RISE_MIN=0.5;                   /* 个体活跃曲线最低占比：每个对手至少拿到时段上限 × 份额的 50% */
+const BOT_RISE_MIN=0.5;                   /* 个体活跃曲线最低占比：夜猫子/早起型的日内节奏差 */
 const BOT_LIVE_EXTRA=0.10;                /* 看榜表演最多比自然进度超前时段上限的 10% */
 const BOT_CEIL_MULT=1.12;                 /* 全天最终顶 = final × 1.12（不超过 BOT_CAP） */
-/* 分时段上限 [小时, 竹子上限]：只有 0~1 点夜猫子时段在涨，1 点后封盘持平
-   3 根 ≈ 一把零失误无道具；1 点 45 ≈ 4~5 把（3+6+12+24=45） */
+/* 分时段上限 [小时, 竹子上限]：0~9 点每半小时一档（凌晨缓慢冒头，8 点后明显加速），
+   9 点 105 = 零失误 6 连（3+6+12+24+30+30=105），白天每小时一档，24 点 295 */
 const BOT_TIME_CAP=[
-  [0,0],[0.25,4],[0.5,12],[0.75,26],[1,45],[24,45]
+  [0,0],[0.5,1],[1,3],[1.5,5],[2,7],[2.5,9],[3,11],[3.5,13],[4,15],[4.5,20],
+  [5,26],[5.5,34],[6,44],[6.5,52],[7,62],[7.5,72],[8,84],[8.5,94],[9,105],
+  [9.5,114],[10,124],[11,137],[12,150],[13,160],[14,170],[15,180],[16,190],
+  [17,200],[18,210],[19,223],[20,236],[21,250],[22,264],[23,286],[23.5,291],[24,295]
 ];
-function botTimeCap(p){                    /* p∈[0,1] → 该时刻的榜单头部天花板（线性插值，1 点后持平） */
+function botTimeCap(p){                    /* p∈[0,1] → 当前时刻的榜单头部天花板（线性插值，单调不降） */
   const h=Math.max(0,Math.min(24,p*24));
   for(let k=1;k<BOT_TIME_CAP.length;k++){
     if(h<=BOT_TIME_CAP[k][0]){
@@ -4567,7 +4576,7 @@ const BOT_NAMES_EN=[
 const BOT_CORE=BOT_NAMES.length-6;
 const BOTS=BOT_NAMES.map((n,i)=>{
   const skill=i<BOT_CORE
-    ? +(0.95-0.93*Math.pow(i/(BOT_CORE-1),1.3)).toFixed(3)   /* 全天目标（占 BOT_CAP 的比例） */
+    ? +(0.99-0.97*Math.pow(i/(BOT_CORE-1),0.72)).toFixed(3)   /* 全天目标（占 BOT_CAP 的比例），头部拉开分差 */
     : +(0.004+0.0016*(i-BOT_CORE)).toFixed(4);                /* 挂机 bot */
   return {n,ne:BOT_NAMES_EN[i]||n,skill,peak:+((((i*37+11)%100)/100)).toFixed(2)};  /* 活跃高峰时刻（0=0 点，1=24 点） */
 });
@@ -4590,9 +4599,9 @@ function rankState(){
   if(!save.rank.prev||typeof save.rank.prev!=='object')save.rank.prev={};
   return save.rank;
 }
-/* 某个对手当天的份额（0~1）：skill × 当天抖动 0.88~1.12 */
+/* 某个对手当天的份额（0~1）：skill × 当天小抖动 0.96~1.04（抖动收窄，避免头部分数被抹平） */
 function botShare(i,di){
-  const jitter=0.88+0.24*hash01(di,i);
+  const jitter=0.96+0.08*hash01(di,i);
   return Math.min(1,BOTS[i].skill*jitter);
 }
 /* 某个对手当天的最终自然分数（24 点整） */
@@ -4607,15 +4616,14 @@ function botCurve(i,p){
   return Math.max(0,Math.min(1,(sig(p)-s0)/(s1-s0)));
 }
 function botState(i,p,di,live){
-  const bp=Math.min(p,1/24);                /* 凌晨 1 点后虚拟用户封盘：进度冻结在 1 点这一档 */
-  const share=botShare(i,di), tc=botTimeCap(bp), frac=botCurve(i,bp);
-  /* 自然进度：时段上限 × 份额 × 个体节奏（0.5~1，随活跃曲线单调上升） */
+  const share=botShare(i,di), tc=botTimeCap(p), frac=botCurve(i,p);
+  /* 自然进度：时段上限 × 份额 × 个体节奏（0.5~1，随活跃曲线单调上升），全天随时段缓慢增长 */
   const base=Math.round(tc*share*(BOT_RISE_MIN+(1-BOT_RISE_MIN)*frac));
   const target=botTarget(i,di);
   const ceil=Math.min(BOT_CAP,Math.round(target*BOT_CEIL_MULT));
   /* 当前时刻最多能到哪：全天最终顶与「时段上限 × 份额 × (1+表演超前)」取小，且不低于自然进度 */
   const cap=Math.max(base,Math.min(ceil,Math.round(tc*Math.min(1,share*(1+BOT_LIVE_EXTRA)))));
-  const extra=Number(live&&live[i])||0;     /* 1 点后 worldTick 不再写入，这里只保留 1 点前攒下的量 */
+  const extra=Number(live&&live[i])||0;     /* 看榜/结算后表演攒下的增量（受当前时段 cap 约束） */
   return {base,ceil,cap,score:Math.max(base,Math.min(cap,base+extra))};
 }
 function botScore(i,progress,di,live){return botState(i,progress,di,live).score}
@@ -4629,7 +4637,7 @@ function rankRows(meBamboo){
   return rows;
 }
 /* ================= 每日榜单结算（次日首次进入时发奖并提醒） =================
-   昨天 24 点封榜：按昨天的最终竹子数（含昨天榜单表演增量）与机器人 1 点封盘后的冻结分数排名。
+   昨天 24 点封榜：按昨天的最终竹子数（含昨天榜单表演增量）与当天机器人满日终分数排名。
    奖励：第 1 名 熊猫×1 + 提示×3；第 2 名 提示×3；第 3 名 提示×2；第 4~5 名 提示×1；其余无。
    发奖记录写入 save.rankPaid（同一日期只结算一次），待展示的奖励存 save.rankAward，进入首页时弹窗。 */
 function rankPrize(rank){
@@ -4760,9 +4768,8 @@ function renderGoal(rows){
   const gap=Math.max(1,up.b-me.b+1);
   el.innerHTML=t('再得 <b>{gap}</b> 根 {b} 超过 <b>{name}</b>',{gap,b:SVG_BAMBOO_S,name:up.n});
 }
-/* 表演型实时：让玩家附近的对手往前挤，紧贴身后的偶尔直接反超（仅限 0~1 点夜猫子时段，且受时段上限约束） */
+/* 表演型实时：看榜后让玩家附近的对手往前挤，紧贴身后的偶尔直接反超（全天各时段都会缓慢动，受时段上限约束） */
 function worldTick(count){
-  if(dayProgress()>=1/24)return;   /* 凌晨 1 点后虚拟用户封盘不再增长；真实玩家照常按实际竹子排名 */
   const rs=rankState();
   const me=rs.bamboo;
   const di=dayIndex(rs.key),p=dayProgress();
@@ -5761,7 +5768,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-24T09:14+08:00';
+const BUILD='2026-12-24T09:17+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
