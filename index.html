@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-25T10:42+08:00">
+<meta name="pandoku-build" content="2026-12-25T11:22+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -532,6 +532,8 @@
   .lv-ch-h b{font-size:15px;font-weight:900}
   .lv-ch-h span{font-size:12px;color:var(--ink-2);font-weight:700}
   .lv-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .lv-more{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;padding:10px 4px 2px;font-size:12px;font-weight:800;color:var(--ink-3)}
+  .lv-more b{font-size:13px;font-weight:900;color:#8B4A2B;letter-spacing:.3px}
   .lv-cell{
     aspect-ratio:1/1;border-radius:13px;border:none;background:#fff;
     box-shadow:var(--shadow);font-size:17px;font-weight:900;color:var(--ink);
@@ -1575,7 +1577,8 @@ const I18N_EN={
   "昨日":"yesterday",
   "你在 {d} 的今日{b}榜中获得 <b>第 {r} 名</b>，这是你的榜单奖励：":"You finished <b>#{r}</b> on the {b} board for {d}. Here are your rewards:",
   "按今日获得的 {b} 数量排名 · 每天 0 点开榜，次日结算发奖":"Ranked by {b} earned today · boards reset at midnight, rewards settle the next day",
-  "全部通关啦，去挑战每日挑战吧":"All levels cleared! Go try the Daily Challenge!",
+  "无限挑战":"Endless Mode",
+  "第 61 关起自动续关，关卡不封顶":"Auto-generated from Level 61 — no cap",
   "心用完了 · 连胜已清零":"Out of hearts · streak reset",
   "心用完了 · 再试一次吧":"Out of hearts · give it another try",
   "教程完成":"Tutorial Complete",
@@ -2081,6 +2084,44 @@ const LEVELS=LEVEL_PLAN.map(([n,star,bi,sym,tag],i)=>{
 /* 第 idx 关用哪道题（题库下标 + 对称变换），已写在 LEVEL_PLAN 里，确定性 */
 function levelPick(L){return {bi:L.bi,sym:L.sym};}
 
+/* ================= 无限挑战（第 61 关起，关卡不封顶） =================
+   前 60 关是手写的精选主线（LEVEL_PLAN）；第 61 关起即时生成、确定性可复现：
+   每 10 关为一段，规格看齐第 6 段 —— 8×8 3★×1、9×9 3★×2、10×10 4★×2、9×9 4★×4、10×10 5★×1（困难关）。
+   题目从 LEVEL_BANK 里「同尺寸 + 同难度分档」的题中按段号轮换取（d 分档：3★ <7.2、4★ 7.2~11、5★ ≥11），
+   再做对称变换 + 换配色：同一关号永远同一题（重进/续玩可复现），相邻段不撞同一题；
+   全服统计只对 60 关精选有数据，61 关起 levelStat 返回 null（不显示占比/徽章/用时评价）。 */
+const LV_CAP=9999;   /* 关卡号上限，只用于拦截脏存档 */
+const GEN_SPEC=[[9,3],[9,3],[8,3],[10,4],[9,4],[9,4],[10,4],[9,4],[9,4],[10,5]];
+const GEN_POOL={};
+function genPool(n,star){
+  const key=n+'_'+star;
+  if(GEN_POOL[key])return GEN_POOL[key];
+  const bank=LEVEL_BANK[n]||[];
+  const lo=star===5?11:(star===4?7.2:0),hi=star===5?1e9:(star===4?11:7.2);
+  let idx=[];
+  for(let i=0;i<bank.length;i++){const sc=(bank[i].d||0)/100;if(sc>=lo&&sc<hi)idx.push(i)}
+  if(!idx.length)for(let i=0;i<bank.length;i++)idx.push(i);
+  if(!idx.length)idx=[-1];
+  GEN_POOL[key]=idx;
+  return idx;
+}
+function genLevel(i){
+  const id=i+1,k=i-LEVEL_COUNT,b=Math.floor(k/10),p=k%10;
+  let n=GEN_SPEC[p][0],star=GEN_SPEC[p][1];
+  let pool=genPool(n,star);
+  if(pool[0]===-1){n=9;pool=genPool(n,star)}
+  const bi=pool[(b*3+p*2+((b/7)|0))%pool.length];
+  const ent=LEVEL_BANK[n][bi]||{d:0};
+  return {id,i,n,star,hard:star===5,tutorial:0,coach:0,bi,sym:(b*3+p*5+2)%8,
+    seed:id*7919+13,score:ent.d?Math.round(ent.d)/100:0,gen:true};
+}
+/* 关卡下标 → 关卡描述：0~59 取 LEVELS，60 起即时生成（同一个下标永远得到同一关） */
+function getLevel(i){
+  i=(typeof i==='number'&&isFinite(i))?Math.floor(i):0;
+  i=Math.max(0,Math.min(LV_CAP-1,i));
+  return i<LEVELS.length?LEVELS[i]:genLevel(i);
+}
+
 /* 正方形 8 种等距变换（点坐标） */
 function xf(n,r,c,k){
   switch(k){
@@ -2132,7 +2173,7 @@ const TUTORIAL_PUZZLES={
 };
 /* 取第 idx 关的谜题（确定性） */
 function levelPuzzle(idx){
-  const L=LEVELS[idx];
+  const L=getLevel(idx);
   if(L.tutorial&&TUTORIAL_PUZZLES[L.tutorial]){
     const p=TUTORIAL_PUZZLES[L.tutorial];
     return {n:p.n,sol:p.sol.slice(),region:p.region.map(r=>r.slice()),unique:true,fromBank:false};
@@ -2197,7 +2238,7 @@ const LV_STAT_BAND={
 const LV_SCORE_RANGE={3:[0,8],4:[7.2,11],5:[11,17.6]};
 const LV_STAT_CACHE={};
 function levelStat(L){
-  if(!L||!L.id||L.tutorial||L.coach)return null;   /* 教学关（第 1~4 关）不显示全服数据 */
+  if(!L||!L.id||L.tutorial||L.coach||L.gen)return null;   /* 教学关（第 1~4 关）与第 61 关起的无限挑战不显示全服数据 */
   if(LV_STAT_CACHE[L.id])return LV_STAT_CACHE[L.id];
   const st=Math.max(3,Math.min(5,L.star||3));
   const band=LV_STAT_BAND[st],rg=LV_SCORE_RANGE[st];
@@ -2356,7 +2397,7 @@ function loadSave(){
     }catch(e){}
   }
   if(typeof save.lv!=='number'||save.lv<0)save.lv=0;
-  if(save.lv>=LEVELS.length)save.lv=LEVELS.length-1;
+  if(save.lv>=LV_CAP)save.lv=LV_CAP-1;
   if(!save.done||typeof save.done!=='object')save.done={};
   if(!save.daily||typeof save.daily!=='object')save.daily={};
   if(!save.dailyPlays||typeof save.dailyPlays!=='object'||Array.isArray(save.dailyPlays))save.dailyPlays={};
@@ -2477,7 +2518,7 @@ function adoptCloudSave(remote){
   /* 累计竹子是记录：云端与本机谁更高取谁，不因整份存档切换而变小 */
   save.totalBamboo=Math.max(Number(save.totalBamboo)||0,keepTotal);
   if(typeof save.lv!=='number'||save.lv<0)save.lv=0;
-  if(save.lv>=LEVELS.length)save.lv=LEVELS.length-1;
+  if(save.lv>=LV_CAP)save.lv=LV_CAP-1;
   if(!save.done||typeof save.done!=='object')save.done={};
   if(!save.daily||typeof save.daily!=='object')save.daily={};
   if(!save.dailyPlays||typeof save.dailyPlays!=='object'||Array.isArray(save.dailyPlays))save.dailyPlays={};
@@ -3132,7 +3173,7 @@ function renderHUD(){
   const lvs=$('lvStars');
   if(lvs){
     if(state.mode==='level'&&state.level){
-      const st=LEVELS[state.lvIndex]&&LEVELS[state.lvIndex].star||3;
+      const st=getLevel(state.lvIndex).star||3;
       lvs.textContent=starStr(st);
       lvs.classList.toggle('s5',st>=5);
     }else{
@@ -3156,7 +3197,7 @@ function renderHUD(){
 /* 当前是否在教程/指引关（第 1~4 关）：这些关卡展示 99 个道具且道具免扣 */
 function isTutorialStage(){
   if(state.mode!=='level'||!state.level)return false;
-  const L=LEVELS[state.lvIndex];
+  const L=getLevel(state.lvIndex);
   return !!(L&&(L.tutorial||L.coach));
 }
 
@@ -3586,7 +3627,7 @@ const AdBridge=(function(){
 /* 道具 1：熊猫 —— 任意落一只正确的熊猫（优先落在还没被排除的格子上） */
 /* 教学/指引关（第 1~4 关）的道具演示：效果照常生效，但不扣数量 */
 function itemFree(){
-  const L=state.mode==='level'&&LEVELS[state.lvIndex];
+  const L=state.mode==='level'&&getLevel(state.lvIndex);
   return !!(L&&(L.tutorial||L.coach));
 }
 /* 道具用尽 → 点击道具或灰色广告角标：
@@ -4159,7 +4200,7 @@ function snapshotResume(){
     if(!state.level||!state.cells||!state.cells.length)return;
     if(state.over||state.won)return;
     if(state.mode==='level'){
-      const L=LEVELS[state.lvIndex];
+      const L=getLevel(state.lvIndex);
       if(!L||L.tutorial)return;
     }
     const k=resumeKeyFor(state.mode);if(!k)return;
@@ -4203,7 +4244,7 @@ function flushResumeSave(){
 }
 function readResume(mode,lv,idx){
   try{
-    if(mode==='level'){const L=LEVELS[idx];if(!L||L.tutorial)return null}
+    if(mode==='level'){const L=getLevel(idx);if(!L||L.tutorial)return null}
     const k=resumeKeyFor(mode);
     const rs=save.resumes&&save.resumes[k];
     if(!rs||rs.mode!==mode||rs.n!==lv.n)return null;
@@ -4249,7 +4290,7 @@ function latestLevelResume(){
     for(const k of Object.keys(rs)){
       const s=rs[k];
       if(!s||s.mode!=='level'||typeof s.lvIndex!=='number')continue;
-      const L=LEVELS[s.lvIndex];
+      const L=getLevel(s.lvIndex);
       if(!L||L.tutorial||k!=='l:'+s.lvIndex)continue;
       if(!best||(s.at||0)>(best.at||0))best=s;
     }
@@ -4288,8 +4329,8 @@ function startLevel(mode,idx){
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   state.mode=mode;
   if(mode==='level'){
-    state.lvIndex=Math.max(0,Math.min(LEVELS.length-1,idx));
-    state.lvNo=LEVELS[state.lvIndex].id;
+    state.lvIndex=Math.max(0,Math.min(LV_CAP-1,idx|0));
+    state.lvNo=getLevel(state.lvIndex).id;
   }
   showScreen('scrGame');
   $('loading').classList.add('show');
@@ -4304,8 +4345,8 @@ function startLevel(mode,idx){
     }
     state.level=lv;
     state.n=lv.n;
-    state.regionColor=colorRegions(lv.n,mode==='daily'?dayIndex(dailyInfo().key)*31+7:LEVELS[state.lvIndex].seed);
-    const L=mode==='level'?LEVELS[state.lvIndex]:null;
+    state.regionColor=colorRegions(lv.n,mode==='daily'?dayIndex(dailyInfo().key)*31+7:getLevel(state.lvIndex).seed);
+    const L=mode==='level'?getLevel(state.lvIndex):null;
     const saved=readResume(mode,lv,state.lvIndex);
     state.cells=saved?saved.cells:buildCells(state.n,lv.region);
     state.hearts=saved?saved.hearts:3;
@@ -5119,7 +5160,7 @@ function showRank(ctx,claim,asResult){
    结果页不写任何战绩文字 —— 用时、失误、连胜这些信息在游戏里已经讲过，
    规则也早已内置在开局提示里。结果页只做一件事：把名次变化演给你看。 */
 function isTutorialLevel(){
-  return state.mode==='level'&&!!LEVELS[state.lvIndex]&&!!LEVELS[state.lvIndex].tutorial;
+  return state.mode==='level'&&!!getLevel(state.lvIndex).tutorial;
 }
 const EAT_MS=2600;
 const BITE_MS=[340,740,1140,1540];     /* 与 CSS eatSlide / e-seg 关键帧对齐：每咬一口的起点 */
@@ -5220,7 +5261,7 @@ function showWin(){
   }else if(isTutorialStage()){
     /* 教学关（第 1~4 关）：不发竹子、不进今日榜、不影响连胜与奖牌；
        前 4 关全部通关后一次性发道具奖励；从第 5 关起才开始算竹子、冲榜 */
-    save.done[LEVELS[state.lvIndex].id]={s:3,t:state.elapsed};
+    save.done[getLevel(state.lvIndex).id]={s:3,t:state.elapsed};
     grantTutorialGift().forEach(x=>rw.push(x));
   }else{
     /* 第 5 关起：竹子 + 连胜倍率 + 今日榜。只有「零失误且本局没用道具」才累加倍率，否则清零重算 */
@@ -5237,7 +5278,7 @@ function showWin(){
     save.totalBamboo=(Number(save.totalBamboo)||0)+gain;   /* 累计竹子：只增不减，跨天保留（后续总榜用） */
     claim={from,to:rs.bamboo,gain};
     rw.push(['bamboo',gain]);
-    const L=LEVELS[state.lvIndex];
+    const L=getLevel(state.lvIndex);
     const prev=save.done[L.id];
     if(!prev||base>prev.s||(base===prev.s&&state.elapsed<prev.t))save.done[L.id]={s:base,t:state.elapsed};
     /* 兼容旧存档：前 4 关已全部标记完成、但还没有领过教程道具奖励时，在这里补发一次 */
@@ -5249,7 +5290,7 @@ function showWin(){
   resultRw=rw;
   {
     /* 全服数据成就：只对本局真实做到的事（无道具 / 零失误）给一句具体的肯定；教学关与每日挑战不显示 */
-    const LR=(state.mode==='level'&&!isTutorialStage())?LEVELS[state.lvIndex]:null;
+    const LR=(state.mode==='level'&&!isTutorialStage())?getLevel(state.lvIndex):null;
     resultStat=LR?statBadgeHTML(LR,zero,state.usedItems===0):'';
     resultSpeed=LR?speedHTML(LR,state.elapsed):'';
   }
@@ -5529,7 +5570,7 @@ const DAILY_UNLOCK=10;
 function dailyUnlocked(){return Object.keys(save.done).length>=DAILY_UNLOCK}
 function unlockedUpTo(){
   let i=0;
-  while(i<LEVELS.length-1&&save.done[LEVELS[i].id])i++;
+  while(i<LV_CAP-1&&save.done[i+1])i++;
   return i;
 }
 /* 首页 / 其它标签页可能已写入更新的存档（微信挂起页面恢复、多标签页同时打开）：
@@ -5583,7 +5624,7 @@ function renderHome(){
   const capEl=$('hRankCap');if(capEl)capEl.innerHTML=t('今日{b}榜',{b:SVG_BAMBOO_S});
   $('hRankTm').textContent=fmtHMS(toMidnightSec());
   const rl=latestLevelResume();
-  const L=LEVELS[rl?rl.lvIndex:save.lv]||LEVELS[0];
+  const L=getLevel(rl?rl.lvIndex:save.lv);
   $('hTab').innerHTML=`<span class="tabstar">${starStr(L.star||3)}</span>`+t(L.hard?'困难关 · 找 {n} 只熊猫':'{n}×{n} 找 {n} 只熊猫',{n:L.n});
   $('hTab').classList.toggle('hard',!!L.hard);
   $('hPlay').classList.toggle('hard',!!L.hard);
@@ -5604,16 +5645,22 @@ function renderHome(){
 }
 function renderLevels(){
   const up=unlockedUpTo();
-  $('lvBody').innerHTML='<div class="lv-grid">'+LEVELS.map((L,i)=>{
+  /* 60 关精选 + 第 61 关起已解锁的无限挑战（最多渲染到 600 关，防止脏存档卡死列表） */
+  const total=Math.min(600,Math.max(LEVEL_COUNT,up+1));
+  let html='<div class="lv-grid">';
+  for(let i=0;i<total;i++){
+    if(i===LEVEL_COUNT)html+=`<div class="lv-more"><b>${t('无限挑战')}</b><span>${t('第 61 关起自动续关，关卡不封顶')}</span></div>`;
+    const L=getLevel(i);
     const d=save.done[L.id];
     const lock=i>up;
     const cls=(lock?'lock':'')+(i===save.lv?' cur':'')+(d?' done':'')+(L.hard?' hard':'');
     const stars=d?'★'.repeat(d.s)+'☆'.repeat(3-d.s):'';
     const dfc=(L.star>=5?' s5':'');
-    return `<button class="lv-cell ${cls}" data-i="${i}">
+    html+=`<button class="lv-cell ${cls}" data-i="${i}">
       <span>${L.id}</span><span class="sz">${L.n}×${L.n}</span><span class="df${dfc}" title="${t('难度')}">${starStr(L.star||3)}</span><span class="st">${stars}</span>
     </button>`;
-  }).join('')+'</div>';
+  }
+  $('lvBody').innerHTML=html+'</div>';
   $('lvBody').querySelectorAll('.lv-cell').forEach(b=>{
     b.onclick=()=>{
       const i=+b.dataset.i;
@@ -5808,8 +5855,8 @@ $('rkCta').onclick=()=>{
     if(!rankRes){ if(rankCtx==='daily'&&dailyUnlocked())startDaily();else goHome(); return }
     /* 结算页的「继续」：每日挑战回首页，关卡直接进下一关 */
     if(state.mode==='daily'){goHome();return}
-    if(state.lvIndex+1<LEVELS.length)startLevel('level',state.lvIndex+1);
-    else{toast(t('全部通关啦，去挑战每日挑战吧'));goHome()}
+    if(state.lvIndex+1<LV_CAP)startLevel('level',state.lvIndex+1);
+    else goHome();
   };
   if(rankRes)AdBridge.maybeInterstitial().then(next);else next();
 };
@@ -5861,7 +5908,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-25T10:42+08:00';
+const BUILD='2026-12-25T11:22+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
