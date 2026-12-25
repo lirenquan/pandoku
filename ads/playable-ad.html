@@ -134,6 +134,8 @@
   .cue{position:absolute;left:0;top:0;z-index:13;pointer-events:none;background:#2C211A;color:#FFE9B8;font-size:12.5px;font-weight:800;padding:5px 11px;border-radius:999px;box-shadow:0 4px 12px rgba(40,30,24,.28);white-space:nowrap;opacity:0;transition:opacity .18s,left .18s}
   .cue::after{content:"";position:absolute;left:50%;bottom:-3px;width:9px;height:9px;background:#2C211A;transform:translateX(-50%) rotate(45deg);border-radius:2px}
   .cue.show{opacity:1}
+  .cue.wig{animation:cueWig .34s ease}
+  @keyframes cueWig{0%,100%{transform:scale(1)}40%{transform:scale(1.14) rotate(-2deg)}70%{transform:scale(1.06)}}
 
   /* ---------- 下方：进度 / 吉祥物 / 常驻 CTA ---------- */
   .progress{position:absolute;top:586px;left:0;right:0;text-align:center;font-size:13px;font-weight:800;color:#7A6250;letter-spacing:.2px;z-index:6}
@@ -275,13 +277,13 @@ var STR={
     brandSub:'胖达趣味数独',
     rule:'每行、每列、每个色区各有 <b>1</b> 只熊猫<br>熊猫之间不能相邻（含斜角）',
     lv:'第 {i} 关',lastTag:'最后一关',
-    cue:'点这里',
+    cue:'双击这里',
     progress:'已找到 {k} / {n} 只熊猫',
     heartAria:'爱心',
     bannerClear:'太棒了！',
     bannerNextSub:'{n}×{n} · {n} 只熊猫',
     bannerLastSub:'7×7 · 限时 {s} 秒',
-    mascot:['帮我找齐熊猫吧！','色区变多了，加油！','最后一关，别慌～'],
+    mascot:['双击格子放熊猫，单击打叉！','色区变多了，加油！','最后一关，别慌～'],
     endWin:'三关全清！',endHearts:'差一点点！',endTime:'时间到！',
     endTipWin:'无限关卡，越玩越上头',
     endTipFail:'再试一次，熊猫在等你',
@@ -296,13 +298,13 @@ var STR={
     brandSub:'Panda Sudoku',
     rule:'Each row, column & color block holds <b>1</b> panda<br>Pandas can\'t touch — even diagonally',
     lv:'Level {i}',lastTag:'Final Level',
-    cue:'Tap here',
+    cue:'Double-tap here',
     progress:'Found {k} / {n} pandas',
     heartAria:'Lives',
     bannerClear:'Great!',
     bannerNextSub:'{n}×{n} · {n} pandas',
     bannerLastSub:'7×7 · {s} seconds',
-    mascot:['Help me find all the pandas!','More blocks now — keep going!','Last level — you got this!'],
+    mascot:['Double-tap to place a panda!','More blocks now — keep going!','Last level — you got this!'],
     endWin:'All 3 Cleared!',endHearts:'So Close!',endTime:'Time\'s Up!',
     endTipWin:'Endless levels — keep going!',
     endTipFail:'One more try — the pandas believe in you',
@@ -427,6 +429,8 @@ var SFX={
   place:function(k){var f=1+0.07*(k||0);tone(523.25*f,.12,{type:'sine',gain:.2});tone(783.99*f,.16,{type:'sine',gain:.18,delay:.07});tone(1046.5*f,.2,{type:'triangle',gain:.08,delay:.13});},
   wrong:function(){tone(196,.18,{type:'sawtooth',gain:.08,slide:130});tone(146,.2,{type:'square',gain:.045,slide:98,delay:.05});},
   tick:function(){tone(1100,.04,{type:'triangle',gain:.08});},
+  mark:function(){tone(780,.045,{type:'triangle',gain:.07});},
+  unmark:function(){tone(560,.05,{type:'triangle',gain:.06});},
   clear:function(){[523.25,659.25,783.99,1046.5].forEach(function(f,i){tone(f,.22,{type:'triangle',gain:.16,delay:i*.085})});tone(1318.5,.3,{type:'sine',gain:.1,delay:.34});},
   win:function(){[523.25,659.25,783.99,1046.5,1318.5,1567.98].forEach(function(f,i){tone(f,.26,{type:'triangle',gain:.15,delay:i*.09})});tone(1046.5,.5,{type:'sine',gain:.1,delay:.55});tone(1318.5,.5,{type:'sine',gain:.08,delay:.55});},
   fail:function(){tone(392,.22,{type:'triangle',gain:.12});tone(311.13,.26,{type:'triangle',gain:.12,delay:.16});tone(261.63,.34,{type:'triangle',gain:.1,delay:.32});},
@@ -527,6 +531,8 @@ window.addEventListener('focus',function(){setPaused('blur',false)});
 var li=0,L=null,n=0,REG=null,cellState=[],givenSet={},solSet={},solvedLeft=[];
 var hearts=3,phase='idle',timeLeft=0,timeMax=0,lastTickSec=-1;
 var endShown=false,firstInput=false,liGuard=0;
+/* 单击 = 打叉排除（延迟判定，等第二击）；双击 = 落熊猫 —— 与正片操作一致 */
+var DOUBLE_TAP_MS=320,lastTap=null,tapTimer=null,autoX=[];
 
 /* ---------- 小工具 ---------- */
 function shade(hex,amt){
@@ -578,6 +584,7 @@ function excludeAround(r,c,opt){
     rr=out[i][0];cc=out[i][1];
     if(cellState[rr][cc]!==0)continue;
     cellState[rr][cc]=1;
+    if(autoX[rr])autoX[rr][cc]=true;
     if(opt.quiet)continue;
     (function(rr,cc,d){
       function paint(){
@@ -722,8 +729,10 @@ function loadLevel(i,instant){
   givenSet={};solSet={};
   L.sol.forEach(function(p){solSet[p[0]+','+p[1]]=true});
   L.givens.forEach(function(p){givenSet[p[0]+','+p[1]]=true});
-  cellState=[];
-  for(var r=0;r<n;r++){var row=[];for(var c=0;c<n;c++)row.push(0);cellState.push(row)}
+  if(tapTimer){clearTimeout(tapTimer);tapTimer=null;}
+  lastTap=null;
+  cellState=[];autoX=[];
+  for(var r=0;r<n;r++){var row=[],ax=[];for(var c=0;c<n;c++){row.push(0);ax.push(false)}cellState.push(row);autoX.push(ax)}
   L.givens.forEach(function(p){cellState[p[0]][p[1]]=2});
   L.givens.forEach(function(p){excludeAround(p[0],p[1],{quiet:true})});
   solvedLeft=L.sol.filter(function(p){return !givenSet[p[0]+','+p[1]]}).map(function(p){return p[0]+','+p[1]});
@@ -751,7 +760,7 @@ function loadLevel(i,instant){
   }
 }
 
-/* 引导节奏：先出现手势；玩家不动则自动帮他点一下（没耐心的观众也能看到通关） */
+/* 引导节奏：先出现手势；玩家不动则自动替他双击目标格（没耐心的观众也能看到通关） */
 function scheduleHand(delayShow,first){
   cancelHandTasks();
   var g=liGuard;
@@ -771,6 +780,10 @@ function scheduleHand(delayShow,first){
     var t=nextTarget();if(!t)return;
     if(!handEl.classList.contains('show')||!target||target.r!==t.r||target.c!==t.c)showHand(t.r,t.c);
     rippleOnce(t.r,t.c);
+    after(120,function(){
+      if(g!==liGuard||phase!=='play'||paused)return;
+      rippleOnce(t.r,t.c);
+    });
     after(150,function(){
       if(g!==liGuard||phase!=='play')return;
       handleTap(t.r,t.c,true);
@@ -780,23 +793,30 @@ function scheduleHand(delayShow,first){
 
 function bump(el){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
 
-function handleTap(r,c,auto){
-  if(phase!=='play'||paused||endShown)return;
-  var st=cellState[r][c],el=cellEl(r,c);
-  if(st!==0){if(el)bump(el);return;}
-  /* 空白格上的真实操作：确认输入、收起手势、取消自动演示 */
-  if(!auto&&!firstInput){firstInput=true;track('first_input',{level:li+1})}
-  cancelHandTasks();hideHand();
-  var g=liGuard;
-  if(isSol(r,c)){
-    if(auto)track('auto_step',{level:li+1});
-    placePanda(r,c,auto);
-    return;
+function bumpCue(){cueEl.classList.remove('wig');void cueEl.offsetWidth;cueEl.classList.add('wig')}
+
+/* 单击打叉 / 再点一下擦掉（不扣心）；已被熊猫自动排除的格子不再响应 */
+function setXMark(r,c,on){
+  var el=cellEl(r,c);
+  cellState[r][c]=on?1:0;
+  if(!el)return;
+  el.classList.remove('bad','shake','bump');
+  if(on){
+    el.classList.remove('x','xpop');void el.offsetWidth;
+    el.classList.add('x','xpop');el.innerHTML=SVG_X;
+    sfx('mark');
+  }else{
+    el.classList.remove('x','xpop');el.innerHTML='';
+    sfx('unmark');
   }
-  /* 放错了：变红叉、扣一颗心 */
+}
+
+/* 双击放错位置：红叉 + 扣一颗心 */
+function placeWrong(r,c){
+  var el=cellEl(r,c),g=liGuard;
   cellState[r][c]=1;
   if(el){
-    el.classList.remove('bump','x');void el.offsetWidth;
+    el.classList.remove('bump','xpop','x');void el.offsetWidth;
     el.classList.add('x','bad','shake');
     el.innerHTML=SVG_X;
     setTimeout(function(){if(el)el.classList.remove('shake')},420);
@@ -814,6 +834,42 @@ function handleTap(r,c,auto){
       scheduleHand(0,false);
     });
   }
+}
+
+function handleTap(r,c,auto){
+  if(phase!=='play'||paused||endShown)return;
+  var st=cellState[r][c],el=cellEl(r,c);
+  if(auto){
+    /* 无人操作时自动演示：替玩家双击目标格，落下熊猫 */
+    cancelHandTasks();hideHand();
+    track('auto_step',{level:li+1});
+    placePanda(r,c,true);
+    return;
+  }
+  if(st===2||autoX[r]&&autoX[r][c]){if(el)bump(el);return;}
+  var now=performance.now();
+  if(lastTap&&lastTap.r===r&&lastTap.c===c&&(now-lastTap.t)<DOUBLE_TAP_MS){
+    /* 第二击落在同一格：双击生效 */
+    clearTimeout(tapTimer);tapTimer=null;lastTap=null;
+    if(el)bump(el);
+    if(!firstInput){firstInput=true;track('first_input',{level:li+1})}
+    cancelHandTasks();hideHand();
+    if(isSol(r,c))placePanda(r,c,false);
+    else placeWrong(r,c);
+    return;
+  }
+  lastTap={r:r,c:c,t:now};
+  clearTimeout(tapTimer);
+  tapTimer=setTimeout(function(){
+    tapTimer=null;
+    if(lastTap&&lastTap.r===r&&lastTap.c===c)lastTap=null;
+    if(phase!=='play'||paused)return;
+    if(isSol(r,c)){bumpCue();return}        /* 正确格被单击：不打叉，抖一下「双击这里」提示 */
+    if(!firstInput){firstInput=true;track('first_input',{level:li+1})}
+    var on=cellState[r][c]!==1;
+    setXMark(r,c,on);
+    track(on?'mark':'unmark',{level:li+1});
+  },DOUBLE_TAP_MS);
 }
 
 function placePanda(r,c,auto){
