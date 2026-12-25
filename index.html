@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-25T10:13+08:00">
+<meta name="pandoku-build" content="2026-12-25T10:32+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2219,16 +2219,22 @@ function levelStat(L){
   return out;
 }
 function pct2(v){return (Math.round(v*100)/100).toFixed(2)+'%'}
-/* 进关提示条：四类全服数据按关卡号轮流展示（每关固定一种），困难关带前缀 */
+/* 进关提示条：只在「稀有」时出现 ——
+   若本关有 30% 以上的玩家能零失误且不用道具通关（perfect ≥ 30），说明这关不算难，
+   提示占比再高也没情绪价值，直接不提示；
+   反之从「低于 30%」的类别里按关卡号轮换挑一条，文案统一用「本关仅 {p} 的玩家…」；困难关带前缀。 */
 function statTipHTML(L){
   const st=levelStat(L);if(!st)return '';
-  const key=['noItem','noError','perfect','firstTry'][(L.id-1)%4];
-  const v=st[key],P=pct2(v),low=v<45;
+  if(st.perfect>=30)return '';
+  const keys=['noItem','noError','perfect','firstTry'].filter(k=>st[k]<30);
+  if(!keys.length)return '';
+  const key=keys[(L.id-1)%keys.length];
+  const P=pct2(st[key]);
   let s='';
-  if(key==='noItem')s=low?t('本关仅 {p} 的玩家能无道具通关',{p:P}):t('本关 {p} 的玩家能无道具通关',{p:P});
-  else if(key==='noError')s=low?t('本关仅 {p} 的玩家能零失误通关',{p:P}):t('本关 {p} 的玩家能零失误通关',{p:P});
-  else if(key==='perfect')s=low?t('本关仅 {p} 的玩家能不用道具且零失误通关',{p:P}):t('本关 {p} 的玩家能不用道具且零失误通关',{p:P});
-  else s=low?t('本关仅 {p} 的玩家首次挑战就通关',{p:P}):t('本关 {p} 的玩家首次挑战就通关',{p:P});
+  if(key==='noItem')s=t('本关仅 {p} 的玩家能无道具通关',{p:P});
+  else if(key==='noError')s=t('本关仅 {p} 的玩家能零失误通关',{p:P});
+  else if(key==='perfect')s=t('本关仅 {p} 的玩家能不用道具且零失误通关',{p:P});
+  else s=t('本关仅 {p} 的玩家首次挑战就通关',{p:P});
   return (L.hard?`<em>${t('困难关')}</em> · `:'')+s;
 }
 /* 通关成就徽章：只肯定这一局真实做到的事（无道具 / 零失误 / 两者都做到） */
@@ -5850,7 +5856,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-25T10:13+08:00';
+const BUILD='2026-12-25T10:32+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
