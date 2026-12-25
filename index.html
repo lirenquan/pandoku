@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-25T14:23+08:00">
+<meta name="pandoku-build" content="2026-12-25T18:53+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4571,7 +4571,11 @@ function chainHTML(cur){
    · 玩的人少时榜顶控制：平常全天 TOP ≤ BOT_CAP=285；BOT_TIME_CAP 仍按分时段刷新，
      整条曲线按 285/460 等比压到 285：0 点 0 → 5 点 16 → 7 点 38 → 9 点 65 → 12 点 110 →
      18 点 195 → 22 点 253 → 24 点 285。普通对手在时刻 t 的分数都不会超过该时段上限，且全天 ≤285。
-   · 缠斗（仅当真实玩家竹子数 > 285）：当天最高分 bot 成为缠斗对手，上冲贴身跟着玩家一起涨
+   · 人群跟随（玩家在任何名次往上升时都生效，见 botCrowd）：玩家结算涨分后，榜上其他对手也在打 ——
+     本该被超过的对手里约一半跟着涨到玩家新分上方 1~3 根，玩家只上升原本名次涨幅的约一半
+     （例：34 名 +12 根：别人不动会到 24 名/升 10 位 → 一半人跟着涨 → 实际到 29 名/升 5 位）。
+     被抬高的对手以绝对分记入 save.rank.live（仍封顶 BOT_CAP=285，平时榜顶仍 ≤285）。
+   · 缠斗宿敌（玩家竹子数 > 285 后接力）：当天最高分 bot 成为缠斗对手，上冲贴身跟着玩家一起涨
      （目标 = min(玩家分 - lag, 375)）；到 375 后上冲减速，步长恢复为每次刷新 +2/+3，
      玩家继续赢就能甩开它（详见下方 botChase）。
    · 每个对手有份额 share = skill × 当天抖动（0.96~1.04，上限 1）；skill 曲线把头部拉开：
@@ -4580,10 +4584,11 @@ function chainHTML(cur){
    · 自然进度 base = 时段上限 × share × (BOT_RISE_MIN + (1-BOT_RISE_MIN) × 个体活跃曲线 frac)，
      frac 按各自活跃高峰（peak，0.12~0.92）用归一化 logistic 从 0 单调走到 1 —— 夜猫子早晨分数低、
      晚上追上来，0 点=0、24 点≈final。
-   · live 增量（表演型实时，存本机 save.rank.live）：看榜/结算后的表演窗口里，玩家附近与榜首几位
-     往前挤，每次只走「+3 根（80%）或 +2 根（20%）」—— 榜单前面的人不会出现只涨 1 根的情况
-     （每次看榜 2~4 步），封顶在 min(全天最终顶 ceil, 时段上限 × share × (1+BOT_LIVE_EXTRA))；
-     紧贴玩家身后 ≤8 根的对手小概率直接反超（同样按 +3/+2 的步长越过玩家）。
+   · live 绝对分（表演型实时，存本机 save.rank.live，v2 起记绝对分）：看榜/结算后的表演窗口里，
+     玩家附近与榜首几位往前挤，每次只走「+3 根（80%）或 +2 根（20%）」—— 榜单前面的人不会出现
+     只涨 1 根的情况（每次看榜 2~4 步）；没被「人群跟随」抬高过的对手封顶在
+     min(全天最终顶 ceil, 时段上限 × share × (1+BOT_LIVE_EXTRA))；被抬高的可保持在玩家上方（≤285）。
+     看榜时紧贴玩家身后 ≤8 根的对手小概率直接反超（结算涨分那一轮不触发，名次交给 botCrowd 控）。
      停留页面不自动刷新（只在进入榜单/结算后推进一次）。
    · skill 分布：核心 60 个 bot 按 0.99 → 0.02 的幂律（指数 0.72，头部更陡、尾部长）；
      末尾 6 个「挂机 bot」（skill 0.004~0.012，全天 0~3 根）—— 新手第一局（3 根）就能超过几个人。
@@ -4654,6 +4659,7 @@ function rankState(){
   }
   if(!save.rank.live||typeof save.rank.live!=='object')save.rank.live={};
   if(!save.rank.prev||typeof save.rank.prev!=='object')save.rank.prev={};
+  if(save.rank.v!==2){save.rank.live={};save.rank.chase=null;save.rank.v=2;}   /* 旧版 live 是增量，v2 起记绝对分：当天旧的一份表演增量直接清掉 */
   return save.rank;
 }
 /* 某个对手当天的份额（0~1）：skill × 当天小抖动 0.96~1.04（抖动收窄，避免头部分数被抹平） */
@@ -4684,9 +4690,12 @@ function botState(i,p,di,live,lift){
        保证冲到 375 后分数只按每次刷新 +2/+3 增长，不会被动漂高；绝对上限 460 */
     return {base,ceil,cap:BOT_HARD_CAP,score:Math.max(base,Math.min(BOT_HARD_CAP,raw>0?raw:base))};
   }
-  /* 普通对手：当前时刻最多能到哪 = 全天最终顶与「时段上限 × 份额 × (1+表演超前)」取小，且不低于自然进度；全天 ≤285 */
-  const cap=Math.max(base,Math.min(ceil,Math.round(tc*Math.min(1,share*(1+BOT_LIVE_EXTRA)))));
-  return {base,ceil,cap,score:Math.max(base,Math.min(cap,base+raw))};
+  /* 普通对手：自然上限 = 全天最终顶与「时段上限 × 份额 × (1+表演超前)」取小，且不低于自然进度；全天 ≤285。
+     live[i] 是绝对分：被「人群跟随」抬到自然上限之上的，可以一直保持在那个分（≤BOT_CAP），
+     没被抬过的仍然被自然上限压着 —— 平时榜顶 ≤285 不变。 */
+  const natCap=Math.max(base,Math.min(ceil,Math.round(tc*Math.min(1,share*(1+BOT_LIVE_EXTRA)))));
+  const lim=Math.max(natCap,Math.min(BOT_CAP,raw));
+  return {base,ceil,cap:natCap,score:Math.max(base,Math.min(lim,raw>0?raw:base))};
 }
 function botScore(i,progress,di,live,lift){return botState(i,progress,di,live,lift).score}
 /* 当天追兵的下标（没有则为 -1）：rankRows / worldTick / 昨日结算共用同一口径，保证各处看到的分一致 */
@@ -4731,7 +4740,7 @@ function settleDailyRank(){
     if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
     if(save.rankPaid[r.key]){save.rank=null;return}
     const di=dayIndex(r.key);
-    const live=(r.live&&typeof r.live==='object')?r.live:{};
+    const live=(r.v===2&&r.live&&typeof r.live==='object')?r.live:{};
     const lift=botLift(r);
     const rows=BOTS.map((b,i)=>({id:'b'+i,b:botScore(i,1,di,live,lift)}));
     rows.push({id:'me',b:Math.max(0,Number(r.bamboo)||0)});
@@ -4845,10 +4854,43 @@ function renderGoal(rows){
 }
 /* 看榜/结算后的表演推进步长：榜单前面的人不会只涨 1 根 —— 80% 涨 3 根、20% 涨 2 根 */
 function botStepGain(){return Math.random()<0.8?3:2}
-/* ================= 缠斗对手（Chaser）：玩家超过榜顶 285 后的「宿敌」 =================
+/* ================= 人群跟随（Crowd）：玩家每往上升，榜上其他人也在涨 =================
+   问题：玩的人少、真实玩家只剩你一个在动 —— 你涨 12 根就一口气窜 10 个名次，别人全静止，
+   榜看起来像只有你一个人，很假。
+   做法：玩家结算涨分（worldTick 带 pace=本局 gain）且新分 ≤ BOT_CAP-3 时，算出「别人不动时」
+   会超过的对手（分数落在 [旧分, 新分) 的 bot），只让其中约一半（分数最高的那几 个，涨得最少最自然）
+   也「打一把」跟着涨到玩家新分上方 1~3 根；另一半原地不动被超过 —— 玩家只上升原本涨幅的一半：
+     例：34 名 +12 根 → 静态会到 24 名（升 10 位）→ 5 个人跟着涨 → 实际到 29 名（升 5 位）。
+   这些 bot 的新分写进 save.rank.live（绝对分），允许高于自身自然上限，但封顶 BOT_CAP=285。
+   玩家新分超过 285 后交给下方 botChase（宿敌）接力。只改分数、立刻可见（FLIP 滑动）。 */
+function botCrowd(rs,states,oldMe,me){
+  if(me>BOT_CAP-3)return;                 /* 快摸到/超过榜顶 285：不再抬人，交给缠斗宿敌 */
+  if(!(oldMe>=0)||me<=oldMe)return;
+  const passed=[];
+  for(let i=0;i<states.length;i++){
+    const sc=states[i].score;
+    if(sc>=oldMe&&sc<me)passed.push(i);    /* 静态下会被玩家超过的对手（旧分起算，含旧分同分） */
+  }
+  const up=passed.length;
+  if(up<2)return;                          /* 本来只升得动 0~1 名：没啥可缠的，正常涨就行 */
+  const keep=Math.ceil(up/2);              /* 实际让玩家升的名次：约一半（5 升 3、10 升 5、2 升 1） */
+  let block=up-keep;                       /* 需要跟着涨、把玩家留在身后的对手数 */
+  if(block<=0)return;
+  passed.sort((a,b)=>states[b].score-states[a].score||a-b);   /* 分数最高的先抬：涨幅最小、最像真的 */
+  for(let k=0;k<passed.length&&block>0;k++){
+    const i=passed[k],cur=states[i].score;
+    const ns=Math.min(BOT_CAP,me+1+Math.floor(Math.random()*3));   /* 玩家新分上方 1~3 根，仍 ≤285 */
+    if(ns<=cur)continue;
+    rs.live[i]=ns;                         /* 绝对分：之后一直保持（botState 的 lim 放行到 BOT_CAP） */
+    states[i].score=ns;
+    block--;
+  }
+}
+/* ================= 缠斗宿敌（Chaser）：玩家超过榜顶 285 后接力的「宿敌」 =================
    背景：玩的人少，平时全天榜顶控制在 ≤ BOT_CAP(285)（BOT_TIME_CAP 仍分时段刷新，只是整条曲线压到 285）。
-   只有真实玩家竹子数超过 285（榜顶）时，才会出现「缠斗」：
-   · 触发（worldTick）：rs.bamboo > 285 时，当天分最高的 bot 成为缠斗对手（存 rs.chase={i,n,t}）；
+   285 以下的名次上升由上面的 botCrowd（人群跟随）负责；真实玩家竹子数超过 285（越过榜顶）后，
+   普通 bot 已被 285 封顶跟不上，改由宿敌接力（两段衔接成一条「一直有人缠着」的线）：
+   · 触发（worldTick）：rs.bamboo > 285 时，当天分最高的 bot 成为缠斗宿敌（存 rs.chase={i,n,t}）；
      rs.live[i] 从此记「绝对分」（botState 的 lift 分支不再叠加随时段上涨的 base），
      所以它在 375 之后不会随时间漂高。看榜与结算都会触发/推进。
    · 上冲阶段（对手分 < 375）：每次刷新都朝「玩家分 - lag」贴身追（lag 每天固定 2~8 根），
@@ -4907,11 +4949,13 @@ function botChase(rs,states,di,p,lift){
 function worldTick(count,pace){
   const rs=rankState();
   const me=rs.bamboo;
+  const gainPace=Number(pace)>0?Number(pace):0;           /* 结算涨分这一轮传本局 gain；纯看榜不传 */
   const di=dayIndex(rs.key),p=dayProgress();
   const lift=botLift(rs);
   const states=BOTS.map((_,i)=>botState(i,p,di,rs.live,lift));
+  if(gainPace&&me>=gainPace)botCrowd(rs,states,me-gainPace,me);   /* 玩家往上升：榜上其他人也跟着涨，只让出一半名次 */
   let chaseIdx=-1;
-  if(me>BOT_CAP)chaseIdx=botChase(rs,states,di,p,lift);   /* 只有超过榜顶 285 才会出现缠斗；对手每轮单独走一步 */
+  if(me>BOT_CAP)chaseIdx=botChase(rs,states,di,p,lift);   /* 超过榜顶 285 后：缠斗宿敌每轮单独走一步 */
   /* 当前榜单前三（按实际分数，不按固定 id —— 早起的和夜猫子在不同时段轮流坐前三） */
   const top3=new Set(states.map((s,i)=>[s.score,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(x=>x[1]));
   for(let k=0;k<count;k++){
@@ -4931,14 +4975,14 @@ function worldTick(count,pace){
     for(const c of pool){r-=c.w;if(r<=0){pick=c;break}}
     const i=pick.i,st=states[i],room=st.cap-st.score;
     let gain=botStepGain();
-    /* 紧贴玩家身后（≤8 根）的普通对手：小概率猛冲一把，直接反超 2~3 根 —— 刚登顶也可能被拉下去
-       （缠斗对手不走候选池，由 botChase 单独推进：<375 上冲、≥375 每次刷新 +2/3） */
-    if(st.score<=me&&me-st.score<=8&&Math.random()<0.4){
+    /* 看榜时紧贴玩家身后（≤8 根）的普通对手：小概率猛冲一把，直接反超 2~3 根 —— 刚登顶也可能被拉下去
+       （结算涨分那一轮不触发：该轮名次由 botCrowd 按「约一半」控；缠斗对手不走候选池，由 botChase 单独推进） */
+    if(!gainPace&&st.score<=me&&me-st.score<=8&&Math.random()<0.4){
       gain=Math.max(gain,(me-st.score)+botStepGain());
     }
     gain=Math.min(gain,room);
     if(gain<=0)continue;
-    rs.live[i]=(Number(rs.live[i])||0)+gain;
+    rs.live[i]=st.score+gain;              /* live 记绝对分（botState 以它为上限/实际值） */
     st.score+=gain;
   }
   persist(true);   /* 榜单表演数据只存本机，不触发云同步 */
@@ -5151,6 +5195,9 @@ function showRank(ctx,claim,asResult){
         worldTick(2+Math.floor(Math.random()*2),claim.gain);
         renderRank(rankState().bamboo,true);
         refreshResultMove();
+        /* 人群跟随/追兵会把玩家往后挤几名：列表跟着滑回「你」所在的位置，别把人挤出视口 */
+        const lk=$('rkList'),y=meScrollTarget(lk);
+        if(Math.abs(y-lk.scrollTop)>2)lk.scrollTo({top:y,behavior:'smooth'});
       };
       setTimeout(afterClaim,3000);
     }
@@ -5917,7 +5964,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-25T14:23+08:00';
+const BUILD='2026-12-25T18:53+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
