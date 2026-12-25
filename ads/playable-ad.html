@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="pandoku-ad-build" content="2026-12-25T11:05+08:00">
+<meta name="pandoku-ad-build" content="2026-12-25T11:51+08:00">
 <title>胖达趣味数独 Pandoku · 试玩广告</title>
 <style>
   /* ============================================================
@@ -73,7 +73,7 @@
   .rule b{color:#E5484D;font-weight:900}
 
   /* 最后一关的限时条（其他关隐藏但占位，不引起布局跳动） */
-  .timewrap{position:absolute;top:197px;left:23px;width:344px;height:8px;border-radius:4px;background:linear-gradient(180deg,#E7DACA,#EFE4D6);box-shadow:inset 0 1px 2px rgba(74,55,40,.12);overflow:hidden;opacity:0;transition:opacity .25s;z-index:5}
+  .timewrap{position:absolute;top:571px;left:23px;width:344px;height:8px;border-radius:4px;background:linear-gradient(180deg,#E7DACA,#EFE4D6);box-shadow:inset 0 1px 2px rgba(74,55,40,.12);overflow:hidden;opacity:0;transition:opacity .25s;z-index:5}
   .timewrap.on{opacity:1}
   #timeFill{height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#A8DD6C,#2FA14E)}
   .timewrap.low #timeFill{background:linear-gradient(90deg,#FFB24D,#E5484D)}
@@ -83,18 +83,26 @@
   .boardCard{position:absolute;left:17px;top:0;padding:6px;border-radius:20px;background:#FFFDF9;box-shadow:0 12px 30px rgba(74,55,40,.18),0 3px 8px rgba(74,55,40,.09),inset 0 1px 0 #fff}
   .boardCard.in{animation:cardIn .42s cubic-bezier(.34,1.4,.64,1)}
   @keyframes cardIn{0%{transform:scale(.9);opacity:.35}100%{transform:scale(1);opacity:1}}
-  .board{position:relative;width:344px;height:344px;display:grid;gap:3px}
+  .board{position:relative;width:344px;height:344px;display:grid;gap:3px;touch-action:none}
   .cell{
     position:relative;border-radius:var(--r,9px);display:grid;place-items:center;overflow:hidden;padding:0;
     background:var(--c,#ddd);background:linear-gradient(160deg,var(--cl,#eee) 0%,var(--c,#ddd) 48%,var(--cd,#bbb) 100%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 0 rgba(0,0,0,.09);
-    touch-action:manipulation;transition:transform .08s;
+    touch-action:none;transition:transform .08s;
   }
   .cell:active{transform:scale(.96)}
   .cell .panda{width:86%;height:86%;pointer-events:none}
   .cell .x{width:42%;height:42%;pointer-events:none;opacity:.92;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.30))}
   .cell.xpop .x{animation:xPop .26s cubic-bezier(.34,1.56,.64,1)}
   @keyframes xPop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:.92}}
+  /* 落子后待玩家自己排除的格子：虚线闪光环（不再自动打叉） */
+  .cell.todo::after{
+    content:"";position:absolute;inset:3px;border-radius:calc(var(--r,9px) - 2px);
+    border:2.5px dashed rgba(255,255,255,.96);pointer-events:none;
+    box-shadow:inset 0 0 12px rgba(255,255,255,.4),0 0 0 1px rgba(60,40,20,.08);
+    animation:todoBlink 1s ease-in-out infinite;
+  }
+  @keyframes todoBlink{0%,100%{opacity:.5;transform:scale(.94)}50%{opacity:1;transform:scale(1)}}
   .cell.bad{box-shadow:inset 0 0 0 3px #FF5353,inset 0 0 14px rgba(229,72,77,.5)}
   .cell.bad .x{filter:drop-shadow(0 0 4px rgba(229,72,77,.9))}
   .cell.shake{animation:shake .38s}
@@ -134,6 +142,7 @@
   .cue{position:absolute;left:0;top:0;z-index:13;pointer-events:none;background:#2C211A;color:#FFE9B8;font-size:12.5px;font-weight:800;padding:5px 11px;border-radius:999px;box-shadow:0 4px 12px rgba(40,30,24,.28);white-space:nowrap;opacity:0;transition:opacity .18s,left .18s}
   .cue::after{content:"";position:absolute;left:50%;bottom:-3px;width:9px;height:9px;background:#2C211A;transform:translateX(-50%) rotate(45deg);border-radius:2px}
   .cue.show{opacity:1}
+  .cue.noarrow::after{display:none}
   .cue.wig{animation:cueWig .34s ease}
   @keyframes cueWig{0%,100%{transform:scale(1)}40%{transform:scale(1.14) rotate(-2deg)}70%{transform:scale(1.06)}}
 
@@ -278,12 +287,14 @@ var STR={
     rule:'每行、每列、每个色区各有 <b>1</b> 只熊猫<br>熊猫之间不能相邻（含斜角）',
     lv:'第 {i} 关',lastTag:'最后一关',
     cue:'双击这里',
+    markCue:'拖动或单击，排除闪光格 {n}',
+    markBubble:'把闪光格都打叉排除掉！',
     progress:'已找到 {k} / {n} 只熊猫',
     heartAria:'爱心',
     bannerClear:'太棒了！',
     bannerNextSub:'{n}×{n} · {n} 只熊猫',
     bannerLastSub:'7×7 · 限时 {s} 秒',
-    mascot:['双击格子放熊猫，单击打叉！','色区变多了，加油！','最后一关，别慌～'],
+    mascot:['双击放熊猫，拖动或单击打叉！','色区变多了，加油！','最后一关，别慌～'],
     endWin:'三关全清！',endHearts:'差一点点！',endTime:'时间到！',
     endTipWin:'无限关卡，越玩越上头',
     endTipFail:'再试一次，熊猫在等你',
@@ -299,12 +310,14 @@ var STR={
     rule:'Each row, column & color block holds <b>1</b> panda<br>Pandas can\'t touch — even diagonally',
     lv:'Level {i}',lastTag:'Final Level',
     cue:'Double-tap here',
+    markCue:'Swipe or tap to mark the {n} glowing cells',
+    markBubble:'Mark the glowing cells with a swipe or tap!',
     progress:'Found {k} / {n} pandas',
     heartAria:'Lives',
     bannerClear:'Great!',
     bannerNextSub:'{n}×{n} · {n} pandas',
     bannerLastSub:'7×7 · {s} seconds',
-    mascot:['Double-tap to place a panda!','More blocks now — keep going!','Last level — you got this!'],
+    mascot:['Double-tap to place, swipe or tap to mark!','More blocks now — keep going!','Last level — you got this!'],
     endWin:'All 3 Cleared!',endHearts:'So Close!',endTime:'Time\'s Up!',
     endTipWin:'Endless levels — keep going!',
     endTipFail:'One more try — the pandas believe in you',
@@ -533,6 +546,8 @@ var hearts=3,phase='idle',timeLeft=0,timeMax=0,lastTickSec=-1;
 var endShown=false,firstInput=false,liGuard=0;
 /* 单击 = 打叉排除（延迟判定，等第二击）；双击 = 落熊猫 —— 与正片操作一致 */
 var DOUBLE_TAP_MS=320,lastTap=null,tapTimer=null,autoX=[];
+var DRAG_THD=8,pointerStart=null,dragging=false,dragCells={},dragChanged=false;
+var needSet={},todoCount=0,bubbleMarking=false,autoActive=false;
 
 /* ---------- 小工具 ---------- */
 function shade(hex,amt){
@@ -686,8 +701,8 @@ function nextTarget(){
 function hideHand(){
   handEl.classList.remove('show');
   ripEl.classList.remove('show','once');
-  cueEl.classList.remove('show');
   target=null;
+  refreshCue();
 }
 function showHand(r,c){
   var el=cellEl(r,c);if(!el)return;
@@ -700,13 +715,31 @@ function showHand(r,c){
   handEl.style.left=(cx-18.5*hs/60+2)+'px';
   handEl.style.top=(cy-9.5*hh/70+2)+'px';
   ripEl.style.left=(cx-22)+'px';ripEl.style.top=(cy-22)+'px';
-  cueEl.textContent=T.cue;
-  cueEl.classList.add('show');
-  var cw=cueEl.offsetWidth||64;
-  cueEl.style.left=Math.max(8,Math.min(390-cw-8,cx-cw/2))+'px';
-  cueEl.style.top='-30px';
   handEl.classList.add('show');
   ripEl.classList.remove('once');ripEl.classList.add('show');
+  refreshCue();
+}
+/* 棋盘上方的提示气泡：有待排除的闪光格时提示「拖动或单击」；否则指向下一只熊猫的「双击这里」 */
+function refreshCue(){
+  if(todoCount>0){
+    cueEl.textContent=fmt(T.markCue,{n:todoCount});
+    cueEl.classList.add('show','noarrow');
+    var cw=cueEl.offsetWidth||140;
+    cueEl.style.left=Math.max(8,Math.round((390-cw)/2))+'px';
+    cueEl.style.top='-27px';
+  }else if(target){
+    var el=cellEl(target.r,target.c);
+    if(!el){cueEl.classList.remove('show');return}
+    var p=posIn(el,boardWrap),cx=p.x+el.offsetWidth/2;
+    cueEl.textContent=T.cue;
+    cueEl.classList.remove('noarrow');
+    cueEl.classList.add('show');
+    var cw2=cueEl.offsetWidth||64;
+    cueEl.style.left=Math.max(8,Math.min(390-cw2-8,cx-cw2/2))+'px';
+    cueEl.style.top='-27px';
+  }else{
+    cueEl.classList.remove('show');
+  }
 }
 function rippleOnce(r,c){
   var el=cellEl(r,c);if(!el)return;
@@ -724,7 +757,9 @@ function rippleOnce(r,c){
 function loadLevel(i,instant){
   li=i;liGuard++;
   L=LEVELS[i];n=L.n;REG=L.reg;
-  tasks=[];hideBanner();hideHand();
+  tasks=[];hideBanner();
+  todoCount=0;bubbleMarking=false;needSet={};autoActive=false;pointerStart=null;dragging=false;
+  hideHand();
   if(bannerTimer){clearTimeout(bannerTimer);bannerTimer=null;}
   givenSet={};solSet={};
   L.sol.forEach(function(p){solSet[p[0]+','+p[1]]=true});
@@ -746,7 +781,7 @@ function loadLevel(i,instant){
   track('level_start',{level:i+1});
   if(instant){
     phase='play';
-    scheduleHand(60,true);
+    armAuto(60,3000);
   }else{
     phase='intro';
     if(L.timeLimit)showBanner(T.lastTag,fmt(T.bannerLastSub,{s:L.timeLimit}));
@@ -755,60 +790,140 @@ function loadLevel(i,instant){
     after(820,function(){
       if(g!==liGuard)return;
       hideBanner();phase='play';
-      scheduleHand(120,true);
+      armAuto(60,3000);
     });
   }
 }
 
-/* 引导节奏：先出现手势；玩家不动则自动替他双击目标格（没耐心的观众也能看到通关） */
-function scheduleHand(delayShow,first){
+/* 引导节奏：先出现手势；玩家不动则自动替他完成下一步（单击闪光格打叉 / 双击放熊猫） */
+function nextAuto(){
+  var pend=pendingList();
+  if(pend.length)return {kind:'mark',r:pend[0].r,c:pend[0].c};
+  var t=nextTarget();
+  return t?{kind:'place',r:t.r,c:t.c}:null;
+}
+function armAuto(showDelay,actDelay){
   cancelHandTasks();
   var g=liGuard;
-  var gap=first?3200:2900;
-  if(delayShow>0||first){
-    after(Math.max(0,delayShow-40),function(){
-      if(g!==liGuard||phase!=='play')return;
-      var t=nextTarget();if(!t)return;
-      if(!handEl.classList.contains('show')||!target||target.r!==t.r||target.c!==t.c)showHand(t.r,t.c);
-    },'hand');
-  }else{
-    var t0=nextTarget();
-    if(t0)showHand(t0.r,t0.c);
-  }
-  after(delayShow+gap,function(){
-    if(g!==liGuard||phase!=='play'||paused)return;
-    var t=nextTarget();if(!t)return;
-    if(!handEl.classList.contains('show')||!target||target.r!==t.r||target.c!==t.c)showHand(t.r,t.c);
-    rippleOnce(t.r,t.c);
-    after(120,function(){
-      if(g!==liGuard||phase!=='play'||paused)return;
-      rippleOnce(t.r,t.c);
-    });
-    after(150,function(){
-      if(g!==liGuard||phase!=='play')return;
-      handleTap(t.r,t.c,true);
-    });
+  after(Math.max(0,showDelay),function(){
+    if(g!==liGuard||phase!=='play')return;
+    var a=nextAuto();if(!a)return;
+    if(!handEl.classList.contains('show')||!target||target.r!==a.r||target.c!==a.c)showHand(a.r,a.c);
+  },'hand');
+  after(Math.max(0,showDelay+actDelay),function(){
+    if(g!==liGuard||phase!=='play')return;
+    var a=nextAuto();if(!a)return;
+    rippleOnce(a.r,a.c);
+    if(a.kind==='place'){
+      after(120,function(){if(g===liGuard&&phase==='play')rippleOnce(a.r,a.c)},'auto');
+      after(150,function(){if(g!==liGuard||phase!=='play')return;autoStep()},'auto');
+    }else{
+      after(140,function(){if(g!==liGuard||phase!=='play')return;autoStep()},'auto');
+    }
   },'auto');
+}
+/* 玩家每次操作后重置“发呆计时”；autoActive=true 表示已进入无人值守的自动连演，节奏更快 */
+function autoPlan(delay,afterPlace){
+  cancelHandTasks();
+  var g=liGuard;
+  after(Math.max(0,delay),function(){
+    if(g!==liGuard||phase!=='play')return;
+    if(todoCount>0){
+      if(autoActive)armAuto(afterPlace?700:130,afterPlace?1200:820);
+      else armAuto(afterPlace?1500:1100,1800);
+    }else{
+      armAuto(autoActive?280:700,autoActive?1500:2600);
+    }
+  },'hand');
+}
+function autoStep(){
+  if(phase!=='play')return;
+  var a=nextAuto();if(!a)return;
+  cancelHandTasks();hideHand();
+  autoActive=true;
+  if(a.kind==='mark'){
+    if(cellState[a.r][a.c]!==0)return;
+    track('auto_step',{level:li+1,act:'mark'});
+    setXMark(a.r,a.c,true);
+    autoPlan(0,'mark');
+  }else{
+    track('auto_step',{level:li+1,act:'place'});
+    placePanda(a.r,a.c,true);
+  }
 }
 
 function bump(el){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
 
 function bumpCue(){cueEl.classList.remove('wig');void cueEl.offsetWidth;cueEl.classList.add('wig')}
 
-/* 单击打叉 / 再点一下擦掉（不扣心）；已被熊猫自动排除的格子不再响应 */
+/* ---------- 待排除格：落子后不再替玩家自动打叉，只高亮 + 提示让玩家自己排除 ---------- */
+function pendingList(){
+  var out=[];
+  for(var k in needSet){
+    if(!Object.prototype.hasOwnProperty.call(needSet,k))continue;
+    var p=k.split(','),r=+p[0],c=+p[1];
+    if(cellState[r]&&cellState[r][c]===0)out.push({r:r,c:c});
+  }
+  out.sort(function(a,b){return a.r-b.r||a.c-b.c});
+  return out;
+}
+function addZoneNeeds(r,c){
+  var R=REG[r][c],i,rr,cc;
+  for(i=0;i<n;i++){
+    if(cellState[r][i]===0)needSet[r+','+i]=true;
+    if(cellState[i][c]===0)needSet[i+','+c]=true;
+  }
+  for(rr=0;rr<n;rr++)for(cc=0;cc<n;cc++)if(REG[rr][cc]===R&&cellState[rr][cc]===0)needSet[rr+','+cc]=true;
+  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+    rr=r+dr;cc=c+dc;
+    if(rr>=0&&rr<n&&cc>=0&&cc<n&&cellState[rr][cc]===0)needSet[rr+','+cc]=true;
+  }
+  delete needSet[r+','+c];
+}
+function inAnyZone(r,c){
+  for(var rr=0;rr<n;rr++)for(var cc=0;cc<n;cc++){
+    if(cellState[rr][cc]!==2)continue;
+    if(rr===r||cc===c||REG[rr][cc]===REG[r][c]||(Math.abs(rr-r)<=1&&Math.abs(cc-c)<=1))return true;
+  }
+  return false;
+}
+function updateTodo(){
+  var pend=pendingList(),map={},i;
+  for(i=0;i<pend.length;i++)map[pend[i].r+','+pend[i].c]=1;
+  var cells=board.children;
+  for(i=0;i<cells.length;i++){
+    var e=cells[i];
+    if(!e.dataset||e.dataset.r===undefined)continue;
+    e.classList.toggle('todo',!!map[e.dataset.r+','+e.dataset.c]);
+  }
+  todoCount=pend.length;
+  if(todoCount>0){
+    if(!bubbleMarking){bubbleMarking=true;setBubble(T.markBubble);}
+  }else if(bubbleMarking){
+    bubbleMarking=false;setBubble(T.mascot[Math.min(li,T.mascot.length-1)]);
+  }
+  refreshCue();
+}
+
+/* 单击打叉 / 再点一下擦掉（不扣心）；给定熊猫周围预排除的锁定叉不再响应 */
 function setXMark(r,c,on){
+  if(cellState[r][c]===2)return;
   var el=cellEl(r,c);
   cellState[r][c]=on?1:0;
-  if(!el)return;
-  el.classList.remove('bad','shake','bump');
-  if(on){
-    el.classList.remove('x','xpop');void el.offsetWidth;
-    el.classList.add('x','xpop');el.innerHTML=SVG_X;
-    sfx('mark');
-  }else{
-    el.classList.remove('x','xpop');el.innerHTML='';
-    sfx('unmark');
+  var key=r+','+c;
+  if(on){delete needSet[key];}
+  else if(n&&inAnyZone(r,c)){needSet[key]=true;}
+  if(el){
+    el.classList.remove('bad','shake','bump');
+    if(on){
+      el.classList.remove('x','xpop');void el.offsetWidth;
+      el.classList.add('x','xpop');el.innerHTML=SVG_X;
+    }else{
+      el.classList.remove('x','xpop');el.innerHTML='';
+    }
   }
+  sfx(on?'mark':'unmark');
+  updateTodo();
 }
 
 /* 双击放错位置：红叉 + 扣一颗心 */
@@ -826,33 +941,25 @@ function placeWrong(r,c){
   loseHeart();
   track('wrong',{level:li+1});
   if(hearts<=0){
-    phase='clear';
+    phase='clear';cancelHandTasks();hideHand();
     after(650,function(){if(g===liGuard&&phase==='clear')finish('fail','hearts')});
   }else{
-    after(2000,function(){
-      if(g!==liGuard||phase!=='play')return;
-      scheduleHand(0,false);
-    });
+    autoActive=false;
+    autoPlan(1700);
   }
 }
 
-function handleTap(r,c,auto){
-  if(phase!=='play'||paused||endShown)return;
+function onTap(r,c){
+  if(phase!=='play'||endShown)return;
   var st=cellState[r][c],el=cellEl(r,c);
-  if(auto){
-    /* 无人操作时自动演示：替玩家双击目标格，落下熊猫 */
-    cancelHandTasks();hideHand();
-    track('auto_step',{level:li+1});
-    placePanda(r,c,true);
-    return;
-  }
-  if(st===2||autoX[r]&&autoX[r][c]){if(el)bump(el);return;}
+  if(st===2||(autoX[r]&&autoX[r][c])){if(el)bump(el);return;}
   var now=performance.now();
   if(lastTap&&lastTap.r===r&&lastTap.c===c&&(now-lastTap.t)<DOUBLE_TAP_MS){
     /* 第二击落在同一格：双击生效 */
     clearTimeout(tapTimer);tapTimer=null;lastTap=null;
     if(el)bump(el);
     if(!firstInput){firstInput=true;track('first_input',{level:li+1})}
+    autoActive=false;
     cancelHandTasks();hideHand();
     if(isSol(r,c))placePanda(r,c,false);
     else placeWrong(r,c);
@@ -864,19 +971,108 @@ function handleTap(r,c,auto){
     tapTimer=null;
     if(lastTap&&lastTap.r===r&&lastTap.c===c)lastTap=null;
     if(phase!=='play'||paused)return;
-    if(isSol(r,c)){bumpCue();return}        /* 正确格被单击：不打叉，抖一下「双击这里」提示 */
+    var cur=cellState[r][c],e2=cellEl(r,c);
+    if(cur===2||(autoX[r]&&autoX[r][c])){if(e2)bump(e2);return;}
+    if(isSol(r,c)&&cur===0){bumpCue();return}   /* 正确格被单击：不打叉，抖一下「双击这里」提示 */
     if(!firstInput){firstInput=true;track('first_input',{level:li+1})}
-    var on=cellState[r][c]!==1;
+    autoActive=false;
+    cancelHandTasks();hideHand();
+    var on=cur!==1;
     setXMark(r,c,on);
     track(on?'mark':'unmark',{level:li+1});
+    autoPlan(0,'mark');
   },DOUBLE_TAP_MS);
+}
+
+/* ---------- 指针事件：单击打叉 / 按住拖动连续打叉（从手画的叉上起拖则擦除）/ 双击放熊猫 ---------- */
+function cellFromPoint(x,y){
+  var el=document.elementFromPoint(x,y);
+  var t=el&&el.closest?el.closest('.cell'):null;
+  return (t&&board.contains(t))?t:null;
+}
+function dragModeFor(r,c){
+  return (cellState[r][c]===1&&!(autoX[r]&&autoX[r][c]))?'erase':'mark';
+}
+function dragHit(r,c,mode){
+  if(cellState[r][c]===2)return;
+  if(autoX[r]&&autoX[r][c])return;
+  var key=r+','+c;
+  if(dragCells[key])return;
+  if(mode==='erase'){
+    if(cellState[r][c]!==1)return;
+    dragCells[key]=1;dragChanged=true;setXMark(r,c,false);
+  }else{
+    if(cellState[r][c]!==0)return;
+    dragCells[key]=1;dragChanged=true;setXMark(r,c,true);
+  }
+}
+function dragTo(r,c){
+  if(!pointerStart)return;
+  var key=r+','+c;
+  if(pointerStart.lastKey===key)return;
+  pointerStart.lastKey=key;
+  dragHit(r,c,pointerStart.mode);
+}
+function onPointerDown(e){
+  if(e.button!==undefined&&e.button!==0)return;
+  if(phase!=='play'||endShown||paused)return;
+  var t=e.target&&e.target.closest?e.target.closest('.cell'):null;
+  if(!t||!board.contains(t))return;
+  unlockAudio();
+  if(e.cancelable)e.preventDefault();
+  var r=+t.dataset.r,c=+t.dataset.c;
+  pointerStart={x:e.clientX,y:e.clientY,r:r,c:c,id:e.pointerId,mode:dragModeFor(r,c),lastKey:null};
+  dragging=false;dragCells={};dragChanged=false;
+  try{board.setPointerCapture(e.pointerId)}catch(_){}
+}
+function onPointerMove(e){
+  if(!pointerStart||e.pointerId!==pointerStart.id||phase!=='play')return;
+  var dx=e.clientX-pointerStart.x,dy=e.clientY-pointerStart.y;
+  if(!dragging&&dx*dx+dy*dy>DRAG_THD*DRAG_THD){
+    dragging=true;
+    dragHit(pointerStart.r,pointerStart.c,pointerStart.mode);
+    pointerStart.lastKey=pointerStart.r+','+pointerStart.c;
+  }
+  if(!dragging)return;
+  var pts=(typeof e.getCoalescedEvents==='function')?e.getCoalescedEvents():null;
+  if(pts&&pts.length){
+    for(var i=0;i<pts.length;i++){
+      var el=cellFromPoint(pts[i].clientX,pts[i].clientY);
+      if(el)dragTo(+el.dataset.r,+el.dataset.c);
+    }
+  }else{
+    var el2=cellFromPoint(e.clientX,e.clientY);
+    if(el2)dragTo(+el2.dataset.r,+el2.dataset.c);
+  }
+}
+function onPointerEnd(e,cancel){
+  if(!pointerStart)return;
+  if(e&&e.pointerId!==undefined&&e.pointerId!==pointerStart.id)return;
+  var ps=pointerStart;pointerStart=null;
+  if(dragging){
+    dragging=false;lastTap=null;
+    clearTimeout(tapTimer);tapTimer=null;
+    var nChanged=Object.keys(dragCells).length;
+    dragCells={};dragChanged=false;
+    if(nChanged&&phase==='play'&&!cancel){
+      if(!firstInput){firstInput=true;track('first_input',{level:li+1})}
+      autoActive=false;
+      track('drag_mark',{level:li+1,n:nChanged,mode:ps.mode});
+      cancelHandTasks();hideHand();
+      autoPlan(0,'mark');
+    }
+    return;
+  }
+  if(cancel)return;
+  onTap(ps.r,ps.c);
 }
 
 function placePanda(r,c,auto){
   var el=cellEl(r,c);
   cellState[r][c]=2;
+  delete needSet[r+','+c];
   if(el){
-    el.classList.remove('x','bad','bump');
+    el.classList.remove('x','xpop','bad','bump','todo','shake');
     el.classList.add('has','placed');
     el.innerHTML=SVG_PANDA;
     var panda=el.firstElementChild;
@@ -887,14 +1083,16 @@ function placePanda(r,c,auto){
   sfx('place',k);
   solvedLeft=solvedLeft.filter(function(x){return x!==(r+','+c)});
   updateProgress();
-  excludeAround(r,c,{stagger:true});
+  /* 不自动帮玩家排除：把这一行/列/色区/相邻的空格标成闪光待排除，并提示玩家拖动或单击打叉 */
+  addZoneNeeds(r,c);
+  updateTodo();
   track('place',{level:li+1,auto:!!auto});
   if(!solvedLeft.length){
     phase='clear';
     cancelHandTasks();hideHand();
     levelClear();
   }else{
-    scheduleHand(1450,false);
+    autoPlan(0,'place');
   }
 }
 
@@ -995,12 +1193,10 @@ replayBtn.addEventListener('click',function(){restart()});
 
 /* ---------- 棋盘点击（事件委托） ---------- */
 document.addEventListener('pointerdown',function(){unlockAudio()},true);
-board.addEventListener('click',function(e){
-  var el=e.target&&e.target.closest?e.target.closest('.cell'):null;
-  if(!el||!board.contains(el))return;
-  unlockAudio();
-  handleTap(+el.dataset.r,+el.dataset.c,false);
-});
+board.addEventListener('pointerdown',onPointerDown);
+board.addEventListener('pointermove',onPointerMove);
+board.addEventListener('pointerup',function(e){onPointerEnd(e,false)});
+window.addEventListener('pointercancel',function(e){onPointerEnd(e,true)});
 
 /* ============================================================
    主循环
@@ -1038,6 +1234,7 @@ window.__adState=function(){
     lang:LANG,level:li+1,phase:phase,hearts:hearts,paused:paused,muted:muted,
     endShown:endShown,handShown:handEl.classList.contains('show'),
     left:solvedLeft.slice(),timeLeft:Math.round(timeLeft/1000),
+    todo:todoCount,pending:pendingList().map(function(p){return p.r+','+p.c}),autoActive:autoActive,
     store:storeUrl(),events:adEvents.slice(-40)
   };
 };
