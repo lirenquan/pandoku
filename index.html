@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-25T10:32+08:00">
+<meta name="pandoku-build" content="2026-12-25T10:38+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -163,9 +163,10 @@
   .tipbar{
     position:absolute;left:50%;top:0;transform:translate(-50%,-100%);
     width:max-content;max-width:calc(100% + 24px);
-    background:rgba(40,30,24,.88);color:#fff;
-    padding:8px 14px;border-radius:12px;text-align:center;font-size:13px;font-weight:700;
-    box-shadow:0 4px 14px rgba(40,30,24,.22);
+    background:rgba(40,30,24,.9);color:#fff;
+    padding:10px 18px;border-radius:14px;text-align:center;
+    font-size:16px;line-height:1.35;font-weight:800;letter-spacing:.2px;
+    box-shadow:0 6px 18px rgba(40,30,24,.28);
     opacity:0;pointer-events:none;transition:opacity .35s;z-index:5;
   }
   .tipbar.show{opacity:1}
@@ -839,7 +840,7 @@
   .rk-goal .up{font-weight:900}
   @keyframes goalFlash{from{transform:scale(.92);opacity:.4}to{transform:scale(1);opacity:1}}
   .rk-goal.top b{color:#B86E00}
-  .tipbar svg{width:16px;height:16px;vertical-align:-3px}
+  .tipbar svg{width:18px;height:18px;vertical-align:-4px}
   .coach-card p svg{width:17px;height:17px;vertical-align:-3px}
   #hRankCap{display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
   #hRankCap svg{width:15px;height:15px;display:block}
@@ -4132,13 +4133,23 @@ function applyHint(){
 
 /* ================= 提示条 ================= */
 let tipTimer;
+/* 大字号的 4 档排版：[字号, 内边距, 与棋盘上沿的间距]
+   常规手机（≥约 390×800）直接用 16px；矮屏/小屏放不下时逐档收小，尽量不压到规则卡 */
+const TIP_FIT=[['16px','10px 18px',8],['15px','8px 15px',6],['14px','7px 13px',6],['13px','6px 11px',4]];
 function showTip(html){
   const t=$('tipbar');t.innerHTML=html;
   /* 贴在棋盘上沿之外（棋盘与关卡信息条之间的空隙），绝不盖住格子 */
-  const b=$('board');
-  if(b&&b.offsetParent){t.style.top=Math.max(0,b.offsetTop-8)+'px';}
+  const b=$('board'),rules=$('rules');
+  if(b&&b.offsetParent){
+    const rb=rules?rules.getBoundingClientRect().bottom:0;
+    for(const [fs,pad,gap] of TIP_FIT){
+      t.style.fontSize=fs;t.style.padding=pad;
+      t.style.top=Math.max(0,b.offsetTop-gap)+'px';
+      if(!rb||t.getBoundingClientRect().top>=rb-1)break;
+    }
+  }else{t.style.fontSize='';t.style.padding='';}
   t.classList.add('show');
-  clearTimeout(tipTimer);tipTimer=setTimeout(()=>t.classList.remove('show'),2600);
+  clearTimeout(tipTimer);tipTimer=setTimeout(()=>t.classList.remove('show'),3200);
 }
 
 /* ================= 进行中的对局快照（返回后再次进入可续玩） =================
@@ -5856,7 +5867,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-25T10:32+08:00';
+const BUILD='2026-12-25T10:38+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
