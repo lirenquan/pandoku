@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-25T10:38+08:00">
+<meta name="pandoku-build" content="2026-12-25T10:42+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1480,13 +1480,9 @@ const I18N_EN={
   "难度":"Difficulty",
   /* ---- 全服数据：进关提示条 + 通关成就徽章 ---- */
   "本关仅 {p} 的玩家能无道具通关":"Only {p} of players clear this level without props",
-  "本关 {p} 的玩家能无道具通关":"{p} of players clear this level without props",
   "本关仅 {p} 的玩家能零失误通关":"Only {p} of players clear this level without a single mistake",
-  "本关 {p} 的玩家能零失误通关":"{p} of players clear this level without a single mistake",
   "本关仅 {p} 的玩家能不用道具且零失误通关":"Only {p} of players clear this level with no props and no mistakes",
-  "本关 {p} 的玩家能不用道具且零失误通关":"{p} of players clear this level with no props and no mistakes",
   "本关仅 {p} 的玩家首次挑战就通关":"Only {p} of players clear this level on their first try",
-  "本关 {p} 的玩家首次挑战就通关":"{p} of players clear this level on their first try",
   "零失误 + 无道具通关":"No mistakes + no props",
   "零失误通关":"No-mistake clear",
   "无道具通关":"No-prop clear",
@@ -1562,7 +1558,6 @@ const I18N_EN={
   "已消耗 1 次提示":"Used 1 hint",
   "已排除 {n} 格":["Excluded {n} cell","Excluded {n} cells"],
   "已擦掉标错的排除":"Erased the wrong ✕ marks",
-  "已续上上次进度 · 接着往下推":"Picked up where you left off — keep going!",
   "<em>困难关</em> · 10 只熊猫，推理更深":"<em>Hard Level</em> · 10 pandas, deeper logic",
   "每日挑战 <em>12×12</em> · 零失误得 {p}{b} 各 1 个":"Daily Challenge <em>12×12</em> · a flawless clear earns 1 {p} + 1 {b}",
   "此尺寸解不唯一，仍按隐藏解校验":"This size has multiple solutions; validated against the hidden one",
@@ -4333,13 +4328,12 @@ function startLevel(mode,idx){
       /* 第 1~3 关与第 4 关（标记开关）：进入关卡后先做引导（引导期间计时暂停） */
       if(L&&(L.tutorial||L.coach))startCoach(L.coach||L.id);
       if(!lv.unique)toast(t('此尺寸解不唯一，仍按隐藏解校验'));
-      if(saved){
-        setTimeout(()=>showTip(t('已续上上次进度 · 接着往下推')),500);
-      }else if(mode==='level'){
-        /* 教学关（第 1~4 关）的说明都在引导卡里；普通关开局用一句「全服数据」当挑战目标 */
+      if(!saved&&mode==='level'){
+        /* 教学关（第 1~4 关）的说明都在引导卡里；普通关开局用一句「全服数据」当挑战目标。
+           续玩（saved）不弹任何提示 —— 棋盘上已经摆着上次的进度，用户一眼就知道，不用提醒 */
         const tip=statTipHTML(L);
         if(tip)setTimeout(()=>showTip(tip),500);
-      }else{
+      }else if(!saved){
         setTimeout(()=>showTip(t('每日挑战 <em>12×12</em> · 零失误得 {p}{b} 各 1 个',{p:SVG_PANDA,b:SVG_BULB})),500);
       }
     });
@@ -5867,7 +5861,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-25T10:38+08:00';
+const BUILD='2026-12-25T10:42+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
