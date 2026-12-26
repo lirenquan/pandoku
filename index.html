@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-25T19:45+08:00">
+<meta name="pandoku-build" content="2026-12-26T19:38+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -5142,16 +5142,16 @@ function tweenCount(el,a,b,ms,tick){
   };
   requestAnimationFrame(step);
 }
-let claimBusy=false;
-/* 领奖动画：竹子从倍率链飞进「你」那一行 → 数值滚动上涨 → 名次变化 → 列表按实际升降滑动，
-   最终停在「你」自己的位置；前三名由顶部的领奖台全程展示（换人时整组弹一下）。 */
-function animateClaim(gain,from,to){
+/* 领奖动画：竹子从倍率链飞进「你」那一行 → 数值滚动上涨 → 名次一步升到最终位置
+   （这一把的人群跟随/缠斗/附近对手变化已在 showRank 里先算完，所以只动一次，不会先升后掉）；
+   前三名由顶部的领奖台全程展示（换人时整组弹一下）。 */
+function animateClaim(gain,from,to,rankBefore,rankAfter){
   const list=$('rkList');
   const meEl=list.querySelector('.rk2-row.me');
   if(!meEl||gain<=0)return;
-  claimBusy=true;
-  const rankBefore=rankRows(from).findIndex(r=>r.me)+1;
-  const rankAfter=rankRows(to).findIndex(r=>r.me)+1;
+  /* 名次由 showRank 在榜单变化全部算完后传入（一次性升到最终名次）；缺省时才现算 */
+  if(!(rankBefore>0))rankBefore=rankRows(from).findIndex(r=>r.me)+1;
+  if(!(rankAfter>0))rankAfter=rankRows(to).findIndex(r=>r.me)+1;
   const target=meEl.querySelector('.rk2-coin').getBoundingClientRect();
   const src=$('rkChain').getBoundingClientRect();
   const sx=src.left+src.width/2-13,sy=src.top+src.height/2-13;
@@ -5178,12 +5178,11 @@ function animateClaim(gain,from,to){
       const c=me2.querySelector('.rk2-count');
       if(c)tweenCount(c,from,to,700,sfxTick);
       me2.classList.add('rise');
-      sfxRankUp(rankBefore-rankAfter);
+      if(rankBefore-rankAfter>0)sfxRankUp(rankBefore-rankAfter);   /* 真的升了才响上升琶音（名次已一次到位，不会先升后掉） */
       /* 按实际名次变化滑动：升了就往上滚（露出更高名次），没升就不动 */
       const y=meScrollTarget(list);
       if(Math.abs(y-list.scrollTop)>2)list.scrollTo({top:y,behavior:'smooth'});
     }
-    setTimeout(()=>{claimBusy=false},900);
   },60+n*70+680);
 }
 let rankCtx='level';
@@ -5229,20 +5228,12 @@ function showRank(ctx,claim,asResult){
   $('scrimLevels').classList.remove('show');
   sc.classList.toggle('res',rankRes);
   $('rkGain').classList.remove('show');
-  /* 结算页顶部：把本局名次变化写成一行情绪反馈（只在玩完一局的结算页显示） */
+  /* 结算页顶部：把本局名次变化写成一行情绪反馈（只在玩完一局的结算页显示）。
+     文案等这一把引起的榜单变化全部算完后再写（见下方 claim 分支）—— 写的就是最终名次，不会先报升得多再改口 */
   const moveEl=$('rkMove');
   lastResultClaim=null;
-  if(rankRes&&claim&&claim.gain>0){
-    const beforeRank=rankRows(claim.from).findIndex(r=>r.me)+1;
-    const afterRank=rankRows(claim.to).findIndex(r=>r.me)+1;
-    lastResultClaim={from:claim.from,beforeRank};
-    const m=rankMoveInfo(beforeRank,afterRank);
-    moveEl.textContent=m.text;
-    moveEl.className='rk-move show '+m.cls;
-  }else{
-    moveEl.textContent='';
-    moveEl.className='rk-move';
-  }
+  moveEl.textContent='';
+  moveEl.className='rk-move';
   /* 必须先显示再渲染：榜单隐藏时所有 offsetHeight/offsetTop 都是 0，
      「先把自己定位到当前名次」会算成 0，列表停在榜首而不是自己的位置 */
   sc.classList.add('show');
@@ -5260,25 +5251,30 @@ function showRank(ctx,claim,asResult){
     $('rkCta').textContent=t('继续');
   }else{
     if(claim&&claim.gain>0){
-      /* 第一步：先把自己定位到当前名次，再开始发奖 —— 玩家得先看到「我在这儿」 */
-      renderRank(claim.from);
+      const from=claim.from,to=claim.to;
+      const beforeRank=rankRows(from).findIndex(r=>r.me)+1;
+      /* 第一步：先摆出「玩之前」的榜单、定位到自己当前名次 —— 玩家得先看到「我在这儿」 */
+      renderRank(from);
+      /* 这一把引起的榜单变化一次性算完，再演领奖动画：
+         人群跟随（别人也跟着涨）/ 缠斗宿敌上冲（>285）/ 附近对手往前挤几步，全都算进「最终名次」。
+         动画里玩家从旧名次一步升到最终名次，不会先冲到更前、过几秒又掉回来（两个动作）。 */
+      worldTick(2+Math.floor(Math.random()*2),claim.gain);
+      const afterRank=rankRows(to).findIndex(r=>r.me)+1;
+      if(rankRes){
+        lastResultClaim={from,beforeRank};
+        const m=rankMoveInfo(beforeRank,afterRank);
+        moveEl.textContent=m.text;
+        moveEl.className='rk-move show '+m.cls;
+      }
       setTimeout(()=>{
         if(!sc.classList.contains('show'))return;
-        animateClaim(claim.gain,claim.from,claim.to);
+        animateClaim(claim.gain,from,to,beforeRank,afterRank);
       },450);
-      /* 领奖动画结束后：缠斗对手（玩家 >285 时）上冲/贴身 + 附近对手往前挤几步 + 追兵跟着走一步 —— 刚登顶也可能被挤到第 2/3 名。
-         动画还没收尾（大额奖励时 n=8 飞竹要 2.6s+）就等它结束再走，别把这一把的缠斗/追兵步漏掉 */
-      const afterClaim=()=>{
+      /* 动画收尾后只校核文案与视口：分数与名次在这一把里已经定型，不再二次推进榜单 */
+      setTimeout(()=>{
         if(!sc.classList.contains('show'))return;
-        if(claimBusy){setTimeout(afterClaim,400);return;}
-        worldTick(2+Math.floor(Math.random()*2),claim.gain);
-        renderRank(rankState().bamboo,true);
         refreshResultMove();
-        /* 人群跟随/追兵会把玩家往后挤几名：列表跟着滑回「你」所在的位置，别把人挤出视口 */
-        const lk=$('rkList'),y=meScrollTarget(lk);
-        if(Math.abs(y-lk.scrollTop)>2)lk.scrollTo({top:y,behavior:'smooth'});
-      };
-      setTimeout(afterClaim,3000);
+      },3600);
     }
     else{worldTick(Math.min(5,2+Math.floor(crowdHeat(new Date())*3.2)));renderRank();}   /* 纯看榜：活跃时段附近对手多走几步（深夜 2、白天 4、晚高峰 5） */
     $('rkCta').textContent=rankRes?t('继续'):t('继续闯关');
@@ -6043,7 +6039,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-25T19:45+08:00';
+const BUILD='2026-12-26T19:38+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
