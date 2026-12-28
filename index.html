@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-26T20:16+08:00">
+<meta name="pandoku-build" content="2026-12-28T09:51+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -962,6 +962,11 @@
   /* ================= 结算页 = 今日榜（参考 Meowdoku：只有名次，没有战绩小作文） ================= */
   .rk2-mid{position:relative;display:flex;justify-content:center;margin-top:12px;flex-shrink:0}
   .rk2-mid .rk2-time{margin-top:0}
+  /* 今日参赛人数（随时间增长）：倒计时左侧的小字 */
+  .rk2-join{
+    position:absolute;left:2px;top:50%;transform:translateY(-50%);
+    font-size:11px;font-weight:800;color:#9A8467;letter-spacing:.2px;white-space:nowrap;
+  }
   .rk2-gain{
     position:absolute;right:4px;top:50%;display:flex;align-items:center;gap:4px;
     font-size:21px;font-weight:900;color:#E08A00;opacity:0;transform:translateY(-50%) scale(.4);
@@ -1222,6 +1227,7 @@
     <div class="rk-move" id="rkMove"></div>
     <div class="rk2-mid">
       <div class="rk2-time"><span id="rkTimeIco"></span><span id="rkTime">00:00:00</span></div>
+      <div class="rk2-join" id="rkJoin"></div>
       <div class="rk2-gain" id="rkGain"></div>
     </div>
     <div class="chain" id="rkChain"></div>
@@ -1388,6 +1394,7 @@ const I18N_EN={
   "今日":"Today’s",
   "榜":"Board",
   "今日{b}榜":"Today’s {b} Board",
+  "{n} 人参赛":["{n} player","{n} players"],
   "第 {n} 关":"Level {n}",
   "关卡":"Level",
   "分数":"Score",
@@ -4688,9 +4695,13 @@ function chainHTML(cur){
    · 缠斗宿敌（玩家竹子数 > 285 后接力）：当天最高分 bot 成为缠斗对手，上冲贴身跟着玩家一起涨
      （目标 = min(玩家分 - lag, 375)）；到 375 后上冲减速，步长恢复为每次刷新 +2/+3，
      玩家继续赢就能甩开它（详见下方 botChase）。
-   · 每个对手有份额 share = skill × 当天抖动（0.96~1.04，上限 1）；skill 曲线把头部拉开：
-     i=0 约 0.99、第 2 名约 0.94、第 3 名约 0.90、第 4 名约 0.88…（0.99 - 0.97 × (i/59)^0.72），
-     所以榜单前三分差不再挤在一起。
+   · 每个对手当天份额 share = 当天实力 × 当天抖动（0.96~1.04，上限 1）。实力曲线仍是 0.99 → 0.02
+     （0.99 - 0.97 × (j/59)^0.72），但 j 是「当天的实力座位」而不是固定身份：60 个核心 bot 分成
+     6 档（每档 10 人），每天在档内重排（见 botBandRank）→ 头部 10 人轮流坐庄，第 1 名不再固定是
+     Wolf，前三分差约 12 根；同一档内的人不会掉出本档。
+   · 参与人数随时间增长（见 botJoinAt）：0 点开榜 0 人 → 9 点约 19 人 → 12 点约 29 人 → 18 点约 47 人
+     → 21 点约 57 人 → 24 点 66 人；到达顺序每天重排，没到点的人不上榜（榜长随时间变长，
+     标在倒计时左侧「N 人参赛」）。
    · 自然进度 base = 时段上限 × share × (BOT_RISE_MIN + (1-BOT_RISE_MIN) × 个体活跃曲线 frac)，
      frac 按各自活跃高峰（peak，0.12~0.92）用归一化 logistic 从 0 单调走到 1 —— 夜猫子早晨分数低、
      晚上追上来，0 点=0、24 点≈final。
@@ -4748,10 +4759,63 @@ const BOT_NAMES_EN=[
 const BOT_CORE=BOT_NAMES.length-6;
 const BOTS=BOT_NAMES.map((n,i)=>{
   const skill=i<BOT_CORE
-    ? +(0.99-0.97*Math.pow(i/(BOT_CORE-1),0.72)).toFixed(3)   /* 全天目标（占 BOT_CAP 的比例），头部拉开分差 */
+    ? +(0.99-0.97*Math.pow(i/(BOT_CORE-1),0.72)).toFixed(3)   /* 实力座位 j 的份额（0.99→0.02），头部拉开分差 */
     : +(0.004+0.0016*(i-BOT_CORE)).toFixed(4);                /* 挂机 bot */
   return {n,ne:BOT_NAMES_EN[i]||n,skill,peak:+((((i*37+11)%100)/100)).toFixed(2)};  /* 活跃高峰时刻（0=0 点，1=24 点） */
 });
+/* ===== 每天头部轮换：实力档内洗牌 =====
+   问题：以前 skill 固定绑在身份上 → 头部名次天天一样（Wolf 永远第一），像假号。
+   做法：把 60 个核心 bot 按实力分成 6 档（每档 10 人），每天用当天哈希在档内重排座位：
+   每个 bot 当天的实力座位 j = 档内新位置，再套原 skill 曲线（0.99 → 0.02）→ 榜形不变、名字轮换。
+   效果：第 1 名每天从头部 10 人里随机产生（每人约 1/10 天数），前三分差约 12 根，天天换人；
+   同档内的人不会跌出本档（不会「昨天第一今天垫底」）；挂机 6 个（末尾）不参与，永远垫底。 */
+const BOT_BAND=10;
+let _bandDay=-1,_bandRank=null;
+function botBandRank(di){
+  if(_bandDay===di&&_bandRank)return _bandRank;
+  const r=new Array(BOTS.length).fill(0);
+  for(let s=0;s<BOT_CORE;s+=BOT_BAND){
+    const idx=[];
+    for(let i=s;i<Math.min(BOT_CORE,s+BOT_BAND);i++)idx.push(i);
+    idx.sort((a,b)=>hash01(di*9173+7,a)-hash01(di*9173+7,b)||a-b);
+    idx.forEach((i,j)=>r[i]=s+j);
+  }
+  for(let i=BOT_CORE;i<BOTS.length;i++)r[i]=i;
+  _bandDay=di;_bandRank=r;
+  return r;
+}
+/* ===== 参与人数随时间增长 =====
+   以前：0 点一开榜，66 个对手全在榜上（全是 0 分）→ 不符合「越晚越热闹」。
+   现在：每个 bot 有一个「今天到榜时间」（0~1 天），到点才出现在榜上；到达顺序每天按哈希重排。
+   到达人数曲线：0 点 0 → 0.5 点 1 → 1 点 3 → 3 点 6 → 6 点 11 → 9 点 19 → 12 点 29 →
+   15 点 38 → 18 点 47 → 21 点 57 → 23 点 63 → 24 点 66（单调不降，24 点全员到齐）。 */
+const BOT_JOIN_CURVE=[
+  [0,0],[0.5,1],[1,3],[2,4],[3,6],[4,7],[5,9],[6,11],[7,13],[8,16],[9,19],[10,22],[11,25],
+  [12,29],[13,32],[14,35],[15,38],[16,41],[17,44],[18,47],[19,50],[20,53],[21,57],[22,60],
+  [23,63],[24,66]
+];
+function joinTimeAt(k){                      /* 第 k 个到榜的人（1 起）在当天哪个时刻到（0~1，单位天） */
+  const C=BOT_JOIN_CURVE;
+  for(let j=1;j<C.length;j++){
+    if(k<=C[j][1]){
+      const a=C[j-1],b=C[j];
+      return (a[0]+(b[0]-a[0])*(k-a[1])/Math.max(1,b[1]-a[1]))/24;
+    }
+  }
+  return 1;
+}
+let _joinDay=-1,_joinAt=null;
+function botJoinAt(di){
+  if(_joinDay===di&&_joinAt)return _joinAt;
+  const n=BOTS.length,ord=[];
+  for(let i=0;i<n;i++)ord.push(i);
+  ord.sort((a,b)=>hash01(di*7349+29,a)-hash01(di*7349+29,b)||a-b);
+  const at=new Array(n).fill(1);
+  for(let k=0;k<n;k++)at[ord[k]]=joinTimeAt(k+1);
+  _joinDay=di;_joinAt=at;
+  return at;
+}
+function botJoined(i,di,p){return p>=botJoinAt(di)[i]}
 function dayProgress(){
   const d=new Date();
   return (d.getHours()*3600+d.getMinutes()*60+d.getSeconds())/86400;
@@ -4772,10 +4836,11 @@ function rankState(){
   if(save.rank.v!==2){save.rank.live={};save.rank.chase=null;save.rank.v=2;}   /* 旧版 live 是增量，v2 起记绝对分：当天旧的一份表演增量直接清掉 */
   return save.rank;
 }
-/* 某个对手当天的份额（0~1）：skill × 当天小抖动 0.96~1.04（抖动收窄，避免头部分数被抹平） */
+/* 某个对手当天的份额（0~1）：当天实力（档内洗牌后的实力座位 skill）× 当天小抖动 0.96~1.04 */
 function botShare(i,di){
   const jitter=0.96+0.08*hash01(di,i);
-  return Math.min(1,BOTS[i].skill*jitter);
+  const seat=i<BOT_CORE?botBandRank(di)[i]:i;
+  return Math.min(1,BOTS[seat].skill*jitter);
 }
 /* 某个对手当天的最终自然分数（24 点整） */
 function botTarget(i,di){
@@ -4790,6 +4855,7 @@ function botCurve(i,p){
 }
 function botState(i,p,di,live,lift){
   const share=botShare(i,di), tc=botTimeCap(p), frac=botCurve(i,p);
+  const joined=p>=botJoinAt(di)[i];           /* 还没到今天的到榜时间：不上榜、不参与推进（见 botJoinAt） */
   /* 自然进度：时段上限 × 份额 × 个体节奏（0.5~1，随活跃曲线单调上升），全天随时段缓慢增长 */
   const base=Math.round(tc*share*(BOT_RISE_MIN+(1-BOT_RISE_MIN)*frac));
   const target=botTarget(i,di);
@@ -4798,14 +4864,14 @@ function botState(i,p,di,live,lift){
   if(lift===i){
     /* 缠斗对手：live[i] 记「绝对分」（见 botChase），不叠加随时间上涨的 base，
        保证冲到 375 后分数只按每次刷新 +2/+3 增长，不会被动漂高；绝对上限 460 */
-    return {base,ceil,cap:BOT_HARD_CAP,score:Math.max(base,Math.min(BOT_HARD_CAP,raw>0?raw:base))};
+    return {base,ceil,cap:BOT_HARD_CAP,joined:true,score:Math.max(base,Math.min(BOT_HARD_CAP,raw>0?raw:base))};
   }
   /* 普通对手：自然上限 = 全天最终顶与「时段上限 × 份额 × (1+表演超前)」取小，且不低于自然进度；全天 ≤285。
      live[i] 是绝对分：被「人群跟随」抬到自然上限之上的，可以一直保持在那个分（≤BOT_CAP），
      没被抬过的仍然被自然上限压着 —— 平时榜顶 ≤285 不变。 */
   const natCap=Math.max(base,Math.min(ceil,Math.round(tc*Math.min(1,share*(1+BOT_LIVE_EXTRA)))));
   const lim=Math.max(natCap,Math.min(BOT_CAP,raw));
-  return {base,ceil,cap:natCap,score:Math.max(base,Math.min(lim,raw>0?raw:base))};
+  return {base,ceil,cap:natCap,joined,score:Math.max(base,Math.min(lim,raw>0?raw:base))};
 }
 function botScore(i,progress,di,live,lift){return botState(i,progress,di,live,lift).score}
 /* 当天追兵的下标（没有则为 -1）：rankRows / worldTick / 昨日结算共用同一口径，保证各处看到的分一致 */
@@ -4818,7 +4884,13 @@ function rankRows(meBamboo){
   const di=dayIndex(rs.key),p=dayProgress();
   const me=meBamboo===undefined?rs.bamboo:meBamboo;
   const lift=botLift(rs);
-  const rows=BOTS.map((b,i)=>({id:'b'+i,n:LANG==='en'?b.ne:b.n,ava:i,b:botScore(i,p,di,rs.live,lift)}));
+  const at=botJoinAt(di);
+  const rows=[];
+  for(let i=0;i<BOTS.length;i++){
+    if(p<at[i]&&i!==lift)continue;       /* 还没到今天的到榜时间：不上榜（人数随时间增长；缠斗对手除外） */
+    const b=BOTS[i];
+    rows.push({id:'b'+i,n:LANG==='en'?b.ne:b.n,ava:i,b:botScore(i,p,di,rs.live,lift)});
+  }
   rows.push({id:'me',n:meName(),ava:-1,b:me,me:true});
   rows.sort((a,b)=>(b.b-a.b)||(a.id<b.id?-1:1));   /* 同分时 bot 在前 —— 想上榜必须真超过 */
   return rows;
@@ -5002,6 +5074,7 @@ function botCrowd(rs,states,oldMe,me,d){
   if(!(oldMe>=0)||me<=oldMe)return;
   const passed=[];
   for(let i=0;i<states.length;i++){
+    if(!states[i].joined)continue;          /* 还没上榜的人不跟着涨 */
     const sc=states[i].score;
     if(sc>=oldMe&&sc<me)passed.push(i);    /* 静态下会被玩家超过的对手（旧分起算，含旧分同分） */
   }
@@ -5043,8 +5116,13 @@ function botChase(rs,states,di,p,lift,d){
   const me=rs.bamboo;
   const ch=rs.chase&&typeof rs.chase==='object'?rs.chase:null;
   let i=botLift(rs);
-  if(i<0){                                   /* 玩家超过 285 后：挑当前分最高的 bot 当今天的缠斗对手 */
-    i=0;for(let k=1;k<states.length;k++)if(states[k].score>states[i].score)i=k;
+  if(i<0){                                   /* 玩家超过 285 后：挑当前分最高（且已上榜）的 bot 当今天的缠斗对手 */
+    i=-1;
+    for(let k=0;k<states.length;k++){
+      if(!states[k].joined)continue;
+      if(i<0||states[k].score>states[i].score)i=k;
+    }
+    if(i<0)return -1;                        /* 榜上还没人（极罕见）：下一轮再说 */
     rs.chase={i,n:0,t:0};
     rs.live[i]=states[i].score;              /* 从此刻起 live[i] 记绝对分 */
     states[i]=botState(i,p,di,rs.live,i);
@@ -5096,12 +5174,13 @@ function worldTick(count,pace){
   if(gainPace&&me>=gainPace)botCrowd(rs,states,me-gainPace,me,nowD);   /* 玩家往上升：榜上其他人也跟着涨（人数比例随时段浮动） */
   let chaseIdx=-1;
   if(me>BOT_CAP)chaseIdx=botChase(rs,states,di,p,lift,nowD);   /* 超过榜顶 285 后：缠斗宿敌每轮单独走一步 */
-  /* 当前榜单前三（按实际分数，不按固定 id —— 早起的和夜猫子在不同时段轮流坐前三） */
-  const top3=new Set(states.map((s,i)=>[s.score,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(x=>x[1]));
+  /* 当前榜单前三（只看已上榜的人；按实际分数，不按固定 id —— 早起的和夜猫子在不同时段轮流坐前三） */
+  const top3=new Set(states.map((s,i)=>[s,i]).filter(([s])=>s.joined).sort((a,b)=>b[0].score-a[0].score).slice(0,3).map(x=>x[1]));
   for(let k=0;k<count;k++){
     /* 候选：玩家附近（-14 ~ +36 根）的对手，加上榜首附近的几位（一直有人在冲第一） */
     const pool=[];
     for(let i=0;i<BOTS.length;i++){
+      if(!states[i].joined)continue;  /* 还没上榜的人不推进（到点出现时从自己的自然进度起步） */
       if(i===chaseIdx)continue;    /* 缠斗对手这一轮已经走过，不再叠加普通推进 */
       const room=states[i].cap-states[i].score;
       if(room<2)continue;          /* 剩余空间不足 2 根的顶到上限了，本轮不推它，保证步长始终是 +2 / +3 */
@@ -5148,6 +5227,7 @@ function renderRank(meScore,keepScroll){
 
   $('rkTitle').innerHTML=t('今日{b}榜',{b:SVG_BAMBOO_S});
   $('rkTime').textContent=fmtHMS(toMidnightSec());
+  const jn=$('rkJoin');if(jn)jn.textContent=t('{n} 人参赛',{n:rows.length});   /* 参赛人数：随白天/晚上逐渐变多 */
   $('rkChain').innerHTML=chainHTML(streakMult(syncStreakDay()));
 
   /* 前三名领奖台：2 / 1 / 3 排布，永久占据榜单顶部 —— 无论列表滚到哪都能看到前三 */
@@ -5170,7 +5250,10 @@ function renderRank(meScore,keepScroll){
   pod._sig=sig;
 
   const prev=rs.prev||{};
-  list.innerHTML=rows.map((d,i)=>rankRowHTML(d,i+1,prev[d.id]?(prev[d.id]-(i+1)):0)).join('');
+  /* 榜单人数变了（新到榜的人把后面的人整体往下挤）：不给 bot 画一排「▼29」的箭头，
+     只保留「你」自己的真实名次变化；人数没变时才显示 bot 的上下箭头 */
+  const botDelta=(rs.prevN===rows.length);
+  list.innerHTML=rows.map((d,i)=>rankRowHTML(d,i+1,(d.me||botDelta)&&prev[d.id]?(prev[d.id]-(i+1)):0)).join('');
   /* 先按纯 layout 位置算出「你」该在哪（此刻还没有 transform），再放 FLIP */
   const meEl=list.querySelector('.rk2-row.me');
   const centerTop=(meEl&&!keepScroll)?meScrollTarget(list):null;
@@ -5187,6 +5270,7 @@ function renderRank(meScore,keepScroll){
   const np={};
   rows.forEach((d,i)=>np[d.id]=i+1);
   rs.prev=np;
+  rs.prevN=rows.length;
   renderGoal(rows);
   if(centerTop!==null)list.scrollTop=Math.max(0,centerTop);
   else list.scrollTop=keepTop;
@@ -6100,7 +6184,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-26T20:16+08:00';
+const BUILD='2026-12-28T09:51+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
