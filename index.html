@@ -4815,7 +4815,6 @@ function botJoinAt(di){
   _joinDay=di;_joinAt=at;
   return at;
 }
-function botJoined(i,di,p){return p>=botJoinAt(di)[i]}
 function dayProgress(){
   const d=new Date();
   return (d.getHours()*3600+d.getMinutes()*60+d.getSeconds())/86400;
