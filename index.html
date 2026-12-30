@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-29T10:02+08:00">
+<meta name="pandoku-build" content="2026-12-30T09:46+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -391,6 +391,9 @@
   .lang-seg{display:flex;gap:6px;align-items:center;flex-shrink:0}
   .lang-seg .btn{padding:7px 14px;font-size:13px;box-shadow:none;white-space:nowrap}
   .lang-seg .btn.line.on{background:var(--green);color:#fff;box-shadow:0 3px 0 #1F7A39}
+  .bgm-sel{background:#EFE6DB;color:var(--ink);border:none;border-radius:999px;font-size:13px;font-weight:800;padding:8px 10px;max-width:162px;cursor:pointer;font-family:inherit}
+  .bgm-sel:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  .bgm-credit{margin:9px 4px 0;font-size:11px;font-weight:600;line-height:1.45;color:var(--ink-3)}
   html[lang="en"] #scrimPriv p.en{display:none}
   html[lang="en"] .h-rank .cap{letter-spacing:.3px}
   html[lang="en"] .h-rank .cap svg{vertical-align:-2px}
@@ -1277,6 +1280,17 @@
       </span>
     </div>
     <div class="opt"><span>音效</span><button class="sw on" id="swSound"></button></div>
+    <div class="opt" id="bgmRow"><span>背景音乐</span>
+      <select class="bgm-sel" id="bgmSel" aria-label="背景音乐">
+        <option value="0">关闭</option>
+        <option value="2">温馨谜题 1</option>
+        <option value="3">竹林听风</option>
+        <option value="4">暖暖壁炉</option>
+        <option value="5">麦田思绪</option>
+        <option value="6">热苹果酒</option>
+      </select>
+    </div>
+    <div class="bgm-credit" id="bgmCredit">音乐来自 OpenGameArt：Bamboo Forest by marcelofg55、A Warm Fireplace by MouthlessGames（CC-BY 3.0）；其余为 CC0</div>
     <div class="opt"><span>震动</span><button class="sw on" id="swVib"></button></div>
     <div class="opt"><span>高亮提示</span><button class="sw on" id="swHint"></button></div>
     <div class="opt" id="cloudRow">
@@ -1357,8 +1371,10 @@
       <p>接入平台广告（微信/抖音小游戏流量主或海外 H5 广告平台）后，广告服务方会按其隐私政策收集设备信息、广告展示与点击数据，用于广告投放、频控与反作弊。当前 H5 独立版尚未接入广告 SDK，不加载任何第三方广告，也不收集数据（道具用尽时仅显示置灰的广告标识）。</p>
       <h4>权限与未成年人</h4>
       <p>游戏不申请通讯录、位置、相册等权限；未成年人请在监护人指导下使用。</p>
+      <h4>背景音乐</h4>
+      <p>背景音乐来自 OpenGameArt，均为可商用许可：Bamboo Forest by marcelofg55、A Warm Fireplace by MouthlessGames（CC-BY 3.0，已在此署名）；Cozy Puzzle In-Game 1 by MintoDog、Meadow Thoughts by Écrivain、Apple Cider by Zane Little Music（CC0）。音乐为按需加载的静态音频文件，不收集任何数据；可在设置中随时关闭或切换曲目。</p>
       <h4>English</h4>
-      <p class="en">Without signing in, progress, items and profile stay in your browser's localStorage and are never uploaded. If you choose "Sign in to sync" with your WorkBuddy account, the same save data is stored in WorkBuddy Cloud (isolated per account, readable only by you) so you can resume on another device. Signing out keeps both the cloud copy and the local copy. Cloud sync is available only on the WorkBuddy-hosted link. When platform ads are enabled, the ad provider may collect device and ad-interaction data under its own privacy policy. This standalone build has no ad SDK integrated yet; with no props left it only shows a greyed-out ad mark.</p>
+      <p class="en">Without signing in, progress, items and profile stay in your browser's localStorage and are never uploaded. If you choose "Sign in to sync" with your WorkBuddy account, the same save data is stored in WorkBuddy Cloud (isolated per account, readable only by you) so you can resume on another device. Signing out keeps both the cloud copy and the local copy. Cloud sync is available only on the WorkBuddy-hosted link. When platform ads are enabled, the ad provider may collect device and ad-interaction data under its own privacy policy. This standalone build has no ad SDK integrated yet; with no props left it only shows a greyed-out ad mark. Background music comes from OpenGameArt under commercial-friendly licenses: "Bamboo Forest" by marcelofg55 and "A Warm Fireplace" by MouthlessGames (CC-BY 3.0, credited here); Cozy Puzzle In-Game 1 by MintoDog, Meadow Thoughts by Écrivain and Apple Cider by Zane Little Music (CC0). Tracks are static files loaded on demand, collect no data, and can be switched off in Settings.</p>
     </div>
     <div class="acts"><button class="btn gold" id="privClose" style="flex:1">我知道了</button></div>
   </div>
@@ -1432,6 +1448,7 @@ const I18N_EN={
   "歇口气，随时回来继续闯关":"Take a breather — jump back in anytime.",
   "继续游戏":"Resume",
   "重新开始":"Restart",
+  "已重试本关 · 本关不计连胜翻倍":"Level restarted · no streak multiplier for this level",
   "返回首页":"Back to Home",
   "我的档案":"My Profile",
   "头像":"Avatar",
@@ -1687,6 +1704,14 @@ const I18N_EN={
   "双击则标一只<b>小号熊猫</b>（半透明、带虚线框），只是草稿，不算落子也不算通关。双击<b>闪光那格</b>试试。":"A double-tap adds a <b>mini panda</b> (see-through, dashed outline). It’s only a draft — it doesn’t count as placed or as a clear. Double-tap the <b>glowing cell</b>.",
   "笔记时道具暂停":"Props Pause in Note Mode",
   "标记模式开着时，<b>熊猫和提示道具会变灰不可用</b>，关掉就恢复。再点一下<b>铅笔按钮</b>关掉它。":"While Note Mode is on, <b>panda and hint props are greyed out</b>; turn it off to use them again. Tap the <b>pencil button</b> once more to switch it off.",
+  /* ---- 背景音乐 ---- */
+  "背景音乐":"Music",
+  "温馨谜题 1":"Cozy Puzzle 1",
+  "竹林听风":"Bamboo Forest",
+  "暖暖壁炉":"A Warm Fireplace",
+  "麦田思绪":"Meadow Thoughts",
+  "热苹果酒":"Apple Cider",
+  "音乐来自 OpenGameArt：Bamboo Forest by marcelofg55、A Warm Fireplace by MouthlessGames（CC-BY 3.0）；其余为 CC0":"Music from OpenGameArt: \"Bamboo Forest\" by marcelofg55, \"A Warm Fireplace\" by MouthlessGames (CC-BY 3.0); others CC0",
 };
 function urlLangParam(){try{const v=new URLSearchParams(location.search).get('lang');return v==='en'||v==='zh'?v:''}catch(e){return ''}}
 function detectLang(){
@@ -2511,7 +2536,7 @@ function speedHTML(L,elapsed){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',note:false,resumes:{},lang:'',ver:3};
+const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',note:false,resumes:{},bgm:5,lang:'',ver:3};
 /* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
    生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2588,6 +2613,7 @@ function adoptSave(s){
   state.note=!!save.note;
   const ql=urlLangParam();if(ql)save.lang=ql;
   if(save.lang!=='zh'&&save.lang!=='en')save.lang=detectLang();
+  if(typeof save.bgm!=='number'||!(save.bgm===0||save.bgm===2||save.bgm===3||save.bgm===4||save.bgm===5||save.bgm===6))save.bgm=5;
   LANG=save.lang;
 }
 function loadSave(){
@@ -2724,7 +2750,7 @@ function remoteSaveWins(remote, local){
   return false;
 }
 function adoptCloudSave(remote){
-  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},ver:3,updatedAt:0};
+  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},bgm:5,ver:3,updatedAt:0};
   const keepTotal=Math.max(Number(save.totalBamboo)||0,Number(remote&&remote.totalBamboo)||0);
   for(const k of Object.keys(save))delete save[k];
   Object.assign(save, fresh, remote);
@@ -2751,6 +2777,7 @@ function adoptCloudSave(remote){
   state.panda=save.panda;state.hints=save.hints;state.lvIndex=save.lv;
   try{applyTheme(save.theme||'bamboo',true)}catch(e){}
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}
+  try{bgmSync()}catch(e){}
   if(langChanged){try{refreshLang()}catch(e){}}
   try{renderHome()}catch(e){}
   try{renderHUD()}catch(e){}
@@ -3075,6 +3102,45 @@ const SVG_EAT=`
   <g transform="translate(100 12) scale(1.3)"><path class="e-heart" style="animation-delay:1.3s" d="M0 3.5C-4-1-9 .5-9 4.5-9 8-4.5 11 0 13.5 4.5 11 9 8 9 4.5 9 .5 4-1 0 3.5Z" fill="#FF6B8E"/></g>
 </svg>`;
 
+/* ================= 背景音乐（外部音频文件，独立开关，按需加载） =================
+   整曲 64k mp3 放在 audio/bgm/（来源与许可见 audio/bgm-candidates/SOURCES.md）。
+   save.bgm：0 = 关闭；2/3/4/5/6 = 曲目编号（默认 5 麦田思绪）。只加载选中的那一首。 */
+const BGM_DEFAULT=5;
+const BGM_VOL=.34;
+const BGM_TRACKS=[
+  {id:2,file:'02-cozy-puzzle.mp3'},
+  {id:3,file:'03-bamboo-forest.mp3'},
+  {id:4,file:'04-warm-fireplace.mp3'},
+  {id:5,file:'05-meadow-thoughts.mp3'},
+  {id:6,file:'06-apple-cider.mp3'},
+];
+let bgmAudio=null,bgmCur=-1;
+function bgmId(){
+  const v=save.bgm;
+  return (v===0||BGM_TRACKS.some(x=>x.id===v))?v:BGM_DEFAULT;
+}
+function bgmAudioEl(){
+  if(!bgmAudio){
+    bgmAudio=new Audio();
+    bgmAudio.loop=true;bgmAudio.preload='auto';bgmAudio.volume=BGM_VOL;
+    bgmAudio.addEventListener('error',()=>{bgmCur=-1;});
+  }
+  return bgmAudio;
+}
+/* 应用当前选择：0 关闭；切歌时换 src；页面在后台时不播（回来再续播） */
+function bgmApply(){
+  const id=bgmId();
+  if(id===0){ if(bgmAudio)try{bgmAudio.pause()}catch(e){} bgmCur=0; return; }
+  const a=bgmAudioEl();
+  if(bgmCur!==id){ bgmCur=id; a.src='audio/bgm/'+BGM_TRACKS.find(x=>x.id===id).file; }
+  if(document.visibilityState==='hidden')return;
+  try{const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+}
+function bgmPause(){ if(bgmAudio)try{bgmAudio.pause()}catch(e){} }
+function renderBgmUI(){ const sel=$('bgmSel'); if(sel)sel.value=String(bgmId()); }
+/* 存档切换（云同步 / 其它标签页）后调用：同步下拉框，曲目变了就换 */
+function bgmSync(){ renderBgmUI(); if(bgmId()!==bgmCur)bgmApply(); }
+
 /* ================= 状态 ================= */const state={
   n:10, level:null, regionColor:[],
   cells:[], hearts:3, score:0, mistakes:0,
@@ -3085,6 +3151,7 @@ const SVG_EAT=`
   mode:'level',            /* 'level' 关卡模式 | 'daily' 每日挑战 */
   lvIndex:0,               /* 当前关卡下标 */
   usedItems:0,             /* 本局用掉的道具数（用于每日挑战奖励判定） */
+  retried:false,           /* 本局是否重试过（重新开始/重玩本关）：重试后本局通关不计连胜翻倍 */
   note:false               /* 标记模式开关（不是道具）：打开后单击/双击只做笔记，不判对错 */
 };
 function buildCells(n,region){
@@ -3130,7 +3197,7 @@ function ensureAC(){
 function ac(){ return state.sound ? ensureAC() : null; }
 /* 首次交互解锁音频（移动端 WebView 要求用户手势才能出声） */
 ['pointerdown','touchstart','keydown'].forEach(ev=>
-  window.addEventListener(ev,()=>{ensureAC()},{once:true,passive:true}));
+  window.addEventListener(ev,()=>{ensureAC();bgmApply()},{once:true,passive:true}));
 
 /* 钟铃：基频 + 三个泛音，高泛音衰减更快 */
 function bell(freq,at,vol,dur){
@@ -4405,7 +4472,7 @@ function showTip(html){
 /* ================= 进行中的对局快照（返回后再次进入可续玩） =================
    - 每次落子 / 标记 / 用道具 / 每隔 5 秒用时，都把当前这一局写进 save.resumes[键]；
    - 键：关卡 'l:关卡下标'、每日挑战 'd:日期'；保留最近 8 份，随存档一起云同步；
-   - 通关 / 失败 / 点「重新开始（重玩本关）」都会清掉对应快照；
+   - 通关 / 失败 / 点「重新开始（重玩本关）」都会清掉对应快照；重试本关会停止连胜翻倍（retried 写进快照）；
    - 教学关（1~3）不存快照：引导步骤需要从头完整走一遍。 */
 function dailyTodayKey(){try{return dailyInfo().key}catch(e){return ''}}
 function resumeKeyFor(mode){return mode==='daily'?('d:'+dailyTodayKey()):('l:'+state.lvIndex)}
@@ -4429,7 +4496,7 @@ function snapshotResume(){
     save.resumes[k]={
       mode:state.mode,lvIndex:state.lvIndex,day:state.mode==='daily'?dailyTodayKey():'',
       n:state.n,rows,hearts:state.hearts,score:state.score,mistakes:state.mistakes,
-      elapsed:state.elapsed||0,usedItems:state.usedItems||0,at:Date.now()
+      elapsed:state.elapsed||0,usedItems:state.usedItems||0,retried:state.retried?1:0,at:Date.now()
     };
     const keys=Object.keys(save.resumes);
     if(keys.length>8){
@@ -4494,7 +4561,8 @@ function readResume(mode,lv,idx){
       score:Math.max(0,rs.score|0),
       mistakes:Math.max(0,rs.mistakes|0),
       elapsed:Math.max(0,rs.elapsed|0),
-      usedItems:Math.max(0,rs.usedItems|0)};
+      usedItems:Math.max(0,rs.usedItems|0),
+      retried:!!rs.retried};
   }catch(e){return null}
 }
 function latestLevelResume(){
@@ -4568,6 +4636,7 @@ function startLevel(mode,idx){
     state.mistakes=saved?saved.mistakes:0;
     state.usedItems=saved?saved.usedItems:0;
     state.elapsed=saved?saved.elapsed:0;
+    state.retried=saved?!!saved.retried:false;
     state.over=false;state.won=false;
     /* 教学关 / 第 4 关标记指引：进入时强制退出标记模式，保证引导从干净状态开始 */
     if(L&&(L.tutorial||L.coach)&&state.note){state.note=false;save.note=false}
@@ -4599,10 +4668,21 @@ function resetLevel(){
   if(!state.level)return;
   clearHint();
   clearResume();                                  /* 「重玩本关」= 丢弃上次进度，重新开始 */
+  /* 重试本关 → 连胜翻倍立即停止：清掉连胜倍率，且本关通关（即使零失误、没用道具）也不再累计/享受翻倍；
+     教学关与每日挑战本来就不计连胜与竹子，不受影响 */
+  const normal=state.mode==='level'&&!isTutorialStage();
+  if(normal){
+    state.retried=true;
+    save.streak=0;save.streakKey=streakTodayKey();
+    toast(t('已重试本关 · 本关不计连胜翻倍'));
+  }else{
+    state.retried=false;
+  }
   state.cells=buildCells(state.n,state.level.region);
   state.hearts=3;state.score=0;state.mistakes=0;state.usedItems=0;state.elapsed=0;
   state.over=false;state.won=false;
   renderBoard();startTimer();persist();
+  if(normal)snapshotResume();                     /* 立刻把「已重试」写进快照：重试后退出再续玩也不会恢复翻倍 */
 }
 
 /* ================= 主题（玩的过程中随时切换） ================= */
@@ -5579,9 +5659,9 @@ function showWin(){
     save.done[getLevel(state.lvIndex).id]={s:3,t:state.elapsed};
     grantTutorialGift().forEach(x=>rw.push(x));
   }else{
-    /* 第 5 关起：竹子 + 连胜倍率 + 今日榜。只有「零失误且本局没用道具」才累加倍率，否则清零重算 */
+    /* 第 5 关起：竹子 + 连胜倍率 + 今日榜。只有「零失误、本局没用道具、且没有重试过本关」才累加倍率，否则清零重算 */
     syncStreakDay();
-    const cleanRun=zero&&state.usedItems===0;
+    const cleanRun=zero&&state.usedItems===0&&!state.retried;
     save.streak=cleanRun?((save.streak||0)+1):0;
     save.streakKey=streakTodayKey();
     const mult=cleanRun?streakMult(save.streak):1;
@@ -5899,6 +5979,7 @@ function syncSaveFromLocal(){
     const rt=Number(s.updatedAt)||0,lt=Number(save.updatedAt)||0;
     if(rt>lt){
       adoptSave(s);
+      try{bgmSync()}catch(e){}
       if(typeof save.lv==='number')state.lvIndex=save.lv;
       state.panda=save.panda;state.hints=save.hints;state.note=!!save.note;
       return true;
@@ -6102,8 +6183,14 @@ $('hSet').onclick=openSet;
 $('hAva').onclick=openMe;
 $('actMe').onclick=()=>{$('scrimSet').classList.remove('show');openMe()};
 function openSet(){
-  stopTimer();updateCloudUI();renderLangUI();$('scrimSet').classList.add('show');
+  stopTimer();updateCloudUI();renderLangUI();renderBgmUI();$('scrimSet').classList.add('show');
 }
+/* 背景音乐：独立于音效开关；0 = 关闭。切换后立刻生效并写入存档 */
+$('bgmSel').onchange=()=>{
+  const v=Number($('bgmSel').value)||0;
+  save.bgm=v;persist();
+  if(v===0)bgmPause();else bgmApply();
+};
 $('langZh').onclick=()=>setLang('zh');
 $('langEn').onclick=()=>setLang('en');
 function closeSet(){
@@ -6196,6 +6283,8 @@ $('adBannerClose').onclick=()=>AdBridge.closeBanner();
 /* ================= 启动 ================= */
 loadSave();
 setPageLang();
+renderBgmUI();
+bgmApply();                                   /* 首次交互被浏览器拦截时，手势解锁里会再次起播 */
 applyTheme(save.theme||'bamboo',true);
 renderRules();
 renderHome();
@@ -6213,8 +6302,9 @@ function saveProgressOnLeave(){
 }
 window.addEventListener('pagehide',saveProgressOnLeave);
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden')saveProgressOnLeave();
-  else if($('scrHome').classList.contains('on')){
+  if(document.visibilityState==='hidden'){saveProgressOnLeave();bgmPause();return;}
+  bgmApply();
+  if($('scrHome').classList.contains('on')){
     /* 从后台/微信挂起恢复：重新读本机存档，首页倒计时、榜单与倍率立即刷新 */
     if(syncSaveFromLocal())renderHome();
     updateHomeCountdown();
@@ -6223,7 +6313,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-29T10:02+08:00';
+const BUILD='2026-12-30T09:46+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
