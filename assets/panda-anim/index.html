@@ -57,7 +57,7 @@
   <p class="sub">
     游戏里：<b>落子</b>用下面的 v4 循环动图（找到熊猫后挤眉弄眼、吐舌头、挑眉，无缝循环）；<b>通关</b>用 v3 长动画（吃完竹子 → 鼓腮 → 舔嘴 → 贼眉鼠眼定格，播放一遍停在末帧）。<br>
     v3 剧情：恐慌（瞪眼 + 汗滴）→ <b>举起来猛啃</b> → 竹竿和叶子<b>一口一口吃光</b>（手里空了）→ 腮帮鼓成球、心虚地左右瞟 → 咽下舔嘴 → <b>半眯眼斜瞟 + 挑眉的「贼眉鼠眼」微表情</b> → <b>停在这一帧</b>。<br>
-    首帧（惊）与尾帧（无竹 · 贼眉鼠眼）由视频模型插成 24fps 连续动作，再抠掉品红底、抽成 65 帧 / 5.57 秒的透明 WebP：<b>200×200 · 337KB</b>（页面默认，另有 256×256 · 572KB 原版可切）。
+    首帧（惊）与尾帧（无竹 · 贼眉鼠眼）由视频模型插成 24fps 连续动作，再抠掉品红底、抽成 65 帧 / 5.57 秒的透明 WebP：<b>512×512 · 1.1MB</b>（高清版，游戏实际用这档；另有 200×200 · 337KB 压缩档可切）。
   </p>
 
   <div class="row">
@@ -81,14 +81,14 @@
 
   <div class="row">
     <div class="card hero">
-      <h2>动图 · 200px 压缩版 · 播放一次（停在「贼眉鼠眼」定格帧）</h2>
-      <div class="stage"><img id="heroImg" src="v3/200/panda-eat-once.webp" alt="被找到的熊猫动图 v3"></div>
+      <h2>动图 · 512px 高清版 · 播放一次（停在「贼眉鼠眼」定格帧）</h2>
+      <div class="stage"><img id="heroImg" src="v3/panda-eat-once.webp" alt="被找到的熊猫动图 v3"></div>
       <div class="playrow">
         <button class="btn" id="btnReplay">▶ 重播</button>
         <button class="btn ghost" id="btnLoop">↻ 切成循环播放</button>
-        <button class="btn ghost" id="btnSize">⇄ 切到 256px 原版（572KB）</button>
+        <button class="btn ghost" id="btnSize">⇄ 切回 200px 压缩档（337KB）</button>
       </div>
-      <div class="cap" id="heroCap">200px · panda-eat-once.webp · 65 帧 · 5.57s · 337KB（循环版 panda-eat.webp）</div>
+      <div class="cap" id="heroCap">512px · panda-eat-once.webp · 65 帧 · 5.57s · 1.1MB（循环版 panda-eat.webp）</div>
     </div>
 
     <div class="card board">
@@ -129,11 +129,11 @@
   </div>
 
   <div class="card" style="margin-top:16px">
-    <h2>压缩档对比：256px 572KB ↔ 200px 337KB（同尺寸 150px 并排）</h2>
+    <h2>压缩档对比：512px 高清版 ↔ 200px 压缩档（同尺寸 150px 并排）</h2>
     <div class="cmp">
       <div class="it">
         <img src="v3/panda-eat.webp" alt="256px">
-        <div class="t"><b>256px · 572KB</b><br>q66 · 无损 alpha（原版）</div>
+        <div class="t"><b>512px · 1.1MB</b><br>q70 · alpha_quality 50（游戏现用）</div>
       </div>
       <div class="it">
         <img src="v3/200/panda-eat.webp" alt="200px">
@@ -171,7 +171,7 @@
     <h2>文件与参数</h2>
     <div class="note" style="margin-top:0">
       <code>assets/panda-anim/v4/</code>：<code>panda-sly.webp</code>（落子循环动图 · 200×200 · 30 帧 × 110ms ＝ 3.3s · loop=0 · 147KB）。源视频 <code>.workbuddy/panda-work/vid4/panda-sly-loop.mp4</code>（首尾同为「贼眉鼠眼」帧），取 12~99 帧每 3 帧抽 1 帧，首尾接缝差 2.2（动作段 6.8~24），衔接无缝。<br>
-      <code>assets/panda-anim/v3/</code>：<code>panda-eat.webp</code>（256px 循环 · 572KB）、<code>panda-eat-once.webp</code>（256px 播一次 · 572KB）、<code>frames/f_000~064.png</code>（256 透明 PNG × 65）。<br>
+      <code>assets/panda-anim/v3/</code>：<code>panda-eat.webp</code>（512px 循环 · 1.1MB）、<code>panda-eat-once.webp</code>（512px 播一次 · 1.1MB）、<code>frames/f_000~064.png</code>（256 透明 PNG × 65）。由 <code>.workbuddy/panda-work/v3hd/make_hd.py</code> 从 768 源视频重新抽帧（512px + 轻度 USM）生成。<br>
       <code>assets/panda-anim/v3/200/</code>：<code>panda-eat.webp</code>（200px 循环 · 337KB）、<code>panda-eat-once.webp</code>（200px 播一次 · 337KB）。<br>
       时长 5.57s：首帧 520ms → 0.52~2.41s 每 2 帧取 1（70ms/帧）→ 2.41~4.62s 原速 24fps（55ms/帧）→ 末帧 955ms。两档只差分辨率与 alpha 压缩，帧序列 / 时长 / 循环标记完全一致。<br>
       源视频：<code>.workbuddy/panda-work/vid3/panda-eat-v3.mp4</code>（768P · 24fps · 124 帧）；尾帧候选：<code>gen/panda-tail-sneak.png</code>（选用）、<code>gen/panda-tail-wipe.png</code>（备选）。
@@ -201,10 +201,10 @@ const cap = document.getElementById('heroCap');
 const btnLoop = document.getElementById('btnLoop');
 const btnSize = document.getElementById('btnSize');
 let looping = false;
-let small = true;   // true = 200px 压缩版, false = 256px 原版
+let small = false;  // true = 200px 压缩档, false = 512px 高清版
 const V = {
   small:{ dir:'v3/200/', kb:'337KB', label:'200px' },
-  big:{ dir:'v3/', kb:'572KB', label:'256px' }
+  big:{ dir:'v3/', kb:'1.1MB', label:'512px' }
 };
 function heroSrc(fresh){
   const v = V[small ? 'small' : 'big'];
@@ -218,7 +218,7 @@ function heroSync(fresh){
   hero.src = heroSrc(fresh);
   btnLoop.textContent = looping ? '→ 切成播放一次' : '↻ 切成循环播放';
   btnLoop.className = 'btn ' + (looping ? 'on' : 'ghost');
-  btnSize.textContent = small ? '⇄ 切到 256px 原版（572KB）' : '⇄ 切回 200px 压缩版（337KB）';
+  btnSize.textContent = small ? '⇄ 切到 512px 高清版（1.1MB）' : '⇄ 切回 200px 压缩档（337KB）';
   heroCap();
 }
 document.getElementById('btnReplay').onclick = ()=>heroSync(true);

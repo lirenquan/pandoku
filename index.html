@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2027-01-01T00:30+08:00">
+<meta name="pandoku-build" content="2027-01-01T01:10+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6025,7 +6025,7 @@ function isTutorialLevel(){
 }
 /* 通关动画：被找到的熊猫把竹子吃得干干净净 → 鼓腮 → 舔嘴 → 贼眉鼠眼定格（播一遍停在末帧）
    时间轴：0~0.52s 惊 · 0.52~2.48s 吃竹 · 2.48~3.25s 鼓腮心虚 · 3.25~3.9s 吐舌咽下 · 3.9~4.62s 斜瞟挑眉 · 4.62~5.57s 定格 */
-const EAT_IMG='assets/panda-anim/v3/panda-eat-once.webp';
+const EAT_IMG='assets/panda-anim/v3/panda-eat-once.webp?v=3';
 const EAT_MS=5400;
 const BITE_MS=[600,880,1160,1440,1720,2000,2280];   /* 吃竹阶段每咬一口的起点 */
 const YUM_MS=3400;                                   /* 咽下 / 舔嘴 */
@@ -6823,7 +6823,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2027-01-01T00:30+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-01T01:10+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
