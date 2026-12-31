@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-30T09:46+08:00">
+<meta name="pandoku-build" content="2026-12-30T18:23+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1291,6 +1291,7 @@
       </select>
     </div>
     <div class="bgm-credit" id="bgmCredit">音乐来自 OpenGameArt：Bamboo Forest by marcelofg55、A Warm Fireplace by MouthlessGames（CC-BY 3.0）；其余为 CC0</div>
+    <div class="opt" id="voxRow"><span>鼓励语音</span><button class="sw on" id="swVox"></button></div>
     <div class="opt"><span>震动</span><button class="sw on" id="swVib"></button></div>
     <div class="opt"><span>高亮提示</span><button class="sw on" id="swHint"></button></div>
     <div class="opt" id="cloudRow">
@@ -1373,6 +1374,8 @@
       <p>游戏不申请通讯录、位置、相册等权限；未成年人请在监护人指导下使用。</p>
       <h4>背景音乐</h4>
       <p>背景音乐来自 OpenGameArt，均为可商用许可：Bamboo Forest by marcelofg55、A Warm Fireplace by MouthlessGames（CC-BY 3.0，已在此署名）；Cozy Puzzle In-Game 1 by MintoDog、Meadow Thoughts by Écrivain、Apple Cider by Zane Little Music（CC0）。音乐为按需加载的静态音频文件，不收集任何数据；可在设置中随时关闭或切换曲目。</p>
+      <h4>过程语音</h4>
+      <p>过程鼓励语音（Good job / Awesome / We did it 等 13 条）来自 itch.io 创作者 TopmadeMarti 的《Female Voice Pack - Encouraging》，按作者许可免费用于本游戏并在此致谢（Voice clips by TopmadeMarti, used with appreciation.）。语音为按需加载的静态音频文件，不收集任何数据；可在设置中随时关闭。</p>
       <h4>English</h4>
       <p class="en">Without signing in, progress, items and profile stay in your browser's localStorage and are never uploaded. If you choose "Sign in to sync" with your WorkBuddy account, the same save data is stored in WorkBuddy Cloud (isolated per account, readable only by you) so you can resume on another device. Signing out keeps both the cloud copy and the local copy. Cloud sync is available only on the WorkBuddy-hosted link. When platform ads are enabled, the ad provider may collect device and ad-interaction data under its own privacy policy. This standalone build has no ad SDK integrated yet; with no props left it only shows a greyed-out ad mark. Background music comes from OpenGameArt under commercial-friendly licenses: "Bamboo Forest" by marcelofg55 and "A Warm Fireplace" by MouthlessGames (CC-BY 3.0, credited here); Cozy Puzzle In-Game 1 by MintoDog, Meadow Thoughts by Écrivain and Apple Cider by Zane Little Music (CC0). Tracks are static files loaded on demand, collect no data, and can be switched off in Settings.</p>
     </div>
@@ -1712,6 +1715,9 @@ const I18N_EN={
   "麦田思绪":"Meadow Thoughts",
   "热苹果酒":"Apple Cider",
   "音乐来自 OpenGameArt：Bamboo Forest by marcelofg55、A Warm Fireplace by MouthlessGames（CC-BY 3.0）；其余为 CC0":"Music from OpenGameArt: \"Bamboo Forest\" by marcelofg55, \"A Warm Fireplace\" by MouthlessGames (CC-BY 3.0); others CC0",
+  "鼓励语音":"Praise Voice",
+  "过程语音":"Voice Clips",
+  "过程鼓励语音（Good job / Awesome / We did it 等 13 条）来自 itch.io 创作者 TopmadeMarti 的《Female Voice Pack - Encouraging》，按作者许可免费用于本游戏并在此致谢（Voice clips by TopmadeMarti, used with appreciation.）。语音为按需加载的静态音频文件，不收集任何数据；可在设置中随时关闭。":"The 13 praise voice clips (Good job / Awesome / We did it, etc.) come from the Female Voice Pack - Encouraging by TopmadeMarti on itch.io, used free of charge in this game under the author's terms, with appreciation. They are static audio files loaded on demand, collect no data, and can be switched off in Settings.",
 };
 function urlLangParam(){try{const v=new URLSearchParams(location.search).get('lang');return v==='en'||v==='zh'?v:''}catch(e){return ''}}
 function detectLang(){
@@ -2536,7 +2542,7 @@ function speedHTML(L,elapsed){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',note:false,resumes:{},bgm:5,lang:'',ver:3};
+const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',note:false,resumes:{},bgm:5,vox:1,lang:'',ver:3};
 /* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
    生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2614,6 +2620,7 @@ function adoptSave(s){
   const ql=urlLangParam();if(ql)save.lang=ql;
   if(save.lang!=='zh'&&save.lang!=='en')save.lang=detectLang();
   if(typeof save.bgm!=='number'||!(save.bgm===0||save.bgm===2||save.bgm===3||save.bgm===4||save.bgm===5||save.bgm===6))save.bgm=5;
+  if(save.vox!==0&&save.vox!==1)save.vox=1;      /* 过程鼓励语音：默认开（老存档没有此字段也按开处理） */
   LANG=save.lang;
 }
 function loadSave(){
@@ -2750,7 +2757,7 @@ function remoteSaveWins(remote, local){
   return false;
 }
 function adoptCloudSave(remote){
-  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},bgm:5,ver:3,updatedAt:0};
+  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},bgm:5,vox:1,ver:3,updatedAt:0};
   const keepTotal=Math.max(Number(save.totalBamboo)||0,Number(remote&&remote.totalBamboo)||0);
   for(const k of Object.keys(save))delete save[k];
   Object.assign(save, fresh, remote);
@@ -3104,7 +3111,8 @@ const SVG_EAT=`
 
 /* ================= 背景音乐（外部音频文件，独立开关，按需加载） =================
    整曲 64k mp3 放在 audio/bgm/（来源与许可见 audio/bgm-candidates/SOURCES.md）。
-   save.bgm：0 = 关闭；2/3/4/5/6 = 曲目编号（默认 5 麦田思绪）。只加载选中的那一首。 */
+   save.bgm：0 = 关闭；2/3/4/5/6 = 曲目编号（默认 5 麦田思绪）。只加载选中的那一首。
+   只在棋局进行中播放（进关起播；通关 / 失败 / 回首页立即暂停；设置里仍可试听切换）。 */
 const BGM_DEFAULT=5;
 const BGM_VOL=.34;
 const BGM_TRACKS=[
@@ -3114,7 +3122,9 @@ const BGM_TRACKS=[
   {id:5,file:'05-meadow-thoughts.mp3'},
   {id:6,file:'06-apple-cider.mp3'},
 ];
-let bgmAudio=null,bgmCur=-1;
+let bgmAudio=null,bgmCur=-1,bgmStarting=false,bgmWant=false;
+/* bgmStarting：关卡正在载入，视为已进入棋局
+   bgmWant：此刻本应出声（在棋局中且未关闭）。被浏览器自动播放策略拦下时保持 true，下一次手势/回到前台补播 */
 function bgmId(){
   const v=save.bgm;
   return (v===0||BGM_TRACKS.some(x=>x.id===v))?v:BGM_DEFAULT;
@@ -3127,19 +3137,102 @@ function bgmAudioEl(){
   }
   return bgmAudio;
 }
-/* 应用当前选择：0 关闭；切歌时换 src；页面在后台时不播（回来再续播） */
+/* 背景音乐只在「棋局进行中」播放：进入关卡开始，通关 / 失败 / 回首页立即停（暂停在当前位置，下局接着听） */
+function bgmInGame(){
+  if(bgmStarting)return true;
+  return $('scrGame').classList.contains('on') && !!state.level && !state.over && !state.won &&
+    !$('scrimRank').classList.contains('show');
+}
+/* 应用当前选择：0 关闭；不在棋局中只暂停不换源；切歌时换 src；页面在后台时不播（回来再续播） */
 function bgmApply(){
   const id=bgmId();
-  if(id===0){ if(bgmAudio)try{bgmAudio.pause()}catch(e){} bgmCur=0; return; }
+  if(id===0){
+    bgmWant=false;
+    if(bgmAudio)try{bgmAudio.pause()}catch(e){}
+    bgmCur=0; return;
+  }
+  if(!bgmInGame()){
+    bgmWant=false;
+    if(bgmAudio)try{bgmAudio.pause()}catch(e){}
+    return;
+  }
+  bgmWant=true;
   const a=bgmAudioEl();
   if(bgmCur!==id){ bgmCur=id; a.src='audio/bgm/'+BGM_TRACKS.find(x=>x.id===id).file; }
   if(document.visibilityState==='hidden')return;
+  if(!a.paused)return;
   try{const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
 }
-function bgmPause(){ if(bgmAudio)try{bgmAudio.pause()}catch(e){} }
+function bgmPause(){ bgmWant=false; if(bgmAudio)try{bgmAudio.pause()}catch(e){} }
+/* 诊断：控制台执行 bgmDebug() 查看背景音乐当前状态 */
+function bgmDebug(){ return {inGame:bgmInGame(),id:bgmId(),cur:bgmCur,want:bgmWant,hasAudio:!!bgmAudio,paused:bgmAudio?bgmAudio.paused:null,ct:bgmAudio?+bgmAudio.currentTime.toFixed(2):null,ready:bgmAudio?bgmAudio.readyState:null,err:bgmAudio&&bgmAudio.error?bgmAudio.error.code:null,src:bgmAudio?bgmAudio.currentSrc:''}; }
 function renderBgmUI(){ const sel=$('bgmSel'); if(sel)sel.value=String(bgmId()); }
 /* 存档切换（云同步 / 其它标签页）后调用：同步下拉框，曲目变了就换 */
 function bgmSync(){ renderBgmUI(); if(bgmId()!==bgmCur)bgmApply(); }
+
+/* ================= 过程鼓励语音（E 组 · TopmadeMarti 女声 13 条，同一位演员） =================
+   和背景音乐一样只在棋局里出声（回首页 / 切后台立即停）：
+   开局一句 → 连续落对 3 / 6 / 9 / 12 只夸一句 → 放错后补对说一句 → 通关（零失误单独一池）/ 失败各一句。
+   语音响起时背景音乐自动压低到 30%，说完再恢复。设置 →「鼓励语音」开关（save.vox：1 开 / 0 关）。 */
+const VOX_BASE='audio/vox/';
+const VOX_VOL=.9;
+const VOX_POOL={
+  start:['e08-lets-do-this','e09-lets-go','e13-all-set'],
+  combo3:['e02-nice-job','e04-yay','e03-woohoo'],
+  combo6:['e01-awesome','e07-this-is-so-fun','e02-nice-job','e10-too-easy'],
+  recover:['e11-thats-better'],
+  win:['e05-we-did-it','e03-woohoo','e01-awesome'],
+  winPerfect:['e06-youre-the-best','e01-awesome','e10-too-easy'],
+  lose:['e12-i-wont-give-up']
+};
+const VOX={ el:null, id:'', at:0, duckTm:0 };
+function voxOn(){ return state.sound!==false && save.vox!==0; }
+/* 同一条尽量不连着说：从池里排除上一条后随机 */
+function voxPick(pool){
+  if(!pool||!pool.length)return '';
+  if(pool.length===1)return pool[0];
+  const c=pool.filter(x=>x!==VOX.id);
+  return c[Math.floor(Math.random()*c.length)];
+}
+/* 语音播放期间压低 BGM（说完 / 被打断后恢复） */
+function voxDuck(on){
+  if(!bgmAudio)return;
+  clearTimeout(VOX.duckTm);
+  try{
+    if(on){ bgmAudio.volume=BGM_VOL*.3; }
+    else { VOX.duckTm=setTimeout(()=>{ try{ if(bgmAudio&&(!VOX.el||VOX.el.paused))bgmAudio.volume=BGM_VOL; }catch(e){} },400); }
+  }catch(e){}
+}
+function voxStop(){ if(VOX.el){ try{VOX.el.pause()}catch(e){} } voxDuck(false); }
+function voxPlay(pool,opt){
+  opt=opt||{};
+  if(!voxOn())return false;
+  const now=Date.now();
+  if(opt.gap&&now-VOX.at<opt.gap&&!opt.force)return false;    /* 冷却：两句之间别抢拍 */
+  const id=voxPick(pool);
+  if(!id)return false;
+  let a=VOX.el;
+  if(!a){
+    a=VOX.el=new Audio();
+    a.preload='auto';
+    a.addEventListener('ended',()=>voxDuck(false));
+    a.addEventListener('pause',()=>voxDuck(false));
+    a.addEventListener('error',()=>voxDuck(false));
+  }
+  try{
+    try{a.pause()}catch(e){}
+    if(VOX.id!==id){ VOX.id=id; a.src=VOX_BASE+id+'.mp3'; } else { try{a.currentTime=0}catch(e){} }
+    a.volume=VOX_VOL;
+    if(bgmAudio&&!bgmAudio.paused)voxDuck(true);
+    VOX.at=now;
+    const p=a.play();
+    if(p&&p.catch)p.catch(()=>{ voxDuck(false); });
+    return true;
+  }catch(e){ voxDuck(false); return false; }
+}
+/* 诊断：控制台执行 voxDebug() 查看鼓励语音当前状态 */
+function voxDebug(){ const a=VOX.el; return {on:voxOn(),vox:save.vox,last:VOX.id,at:VOX.at,el:a?{paused:a.paused,ct:+a.currentTime.toFixed(2),src:(a.currentSrc||'').split('/').pop(),err:a.error?a.error.code:null}:null}; }
+function renderVoxUI(){ const b=$('swVox'); if(b)b.classList.toggle('on',save.vox!==0); }
 
 /* ================= 状态 ================= */const state={
   n:10, level:null, regionColor:[],
@@ -3195,9 +3288,16 @@ function ensureAC(){
   return AC;
 }
 function ac(){ return state.sound ? ensureAC() : null; }
-/* 首次交互解锁音频（移动端 WebView 要求用户手势才能出声） */
+/* 交互解锁音频（移动端 WebView 要求用户手势才能出声）；
+   每次手势都检查一次：若「棋局中本该播放却没在播」（例如进关那一下被自动播放策略拦了），借这次手势补播 */
+function bgmKick(){
+  ensureAC();
+  if(!bgmInGame()||bgmId()===0)return;
+  if(bgmAudio&&!bgmAudio.paused)return;
+  try{bgmApply()}catch(e){}
+}
 ['pointerdown','touchstart','keydown'].forEach(ev=>
-  window.addEventListener(ev,()=>{ensureAC();bgmApply()},{once:true,passive:true}));
+  window.addEventListener(ev,()=>{bgmKick()},{passive:true}));
 
 /* 钟铃：基频 + 三个泛音，高泛音衰减更快 */
 function bell(freq,at,vol,dur){
@@ -3667,6 +3767,7 @@ function placePanda(r,c){
   if(cell.type==='panda'){
     cell.type='empty';state.score=Math.max(0,state.score-1000);renderBoard();
     sfxUnpanda();
+    state.voxCombo=0;                               /* 主动收回熊猫：连续落对计数清零（已放对又拿回来不算数） */
     queueResumeSave();
     return;
   }
@@ -3682,9 +3783,10 @@ function placePanda(r,c){
     state.hearts=Math.max(0,state.hearts-1);
     renderHUD();
     sfxWrong();
+    state.voxCombo=0;state.voxAfterMiss=true;     /* 放错：连续落对清零，下一次放对时鼓励一句「That's better.」 */
     toast(v||t('这格不对哦，再推一推'),true);
     if(state.hearts===0){
-      state.over=true;stopTimer();clearResume();queueResumeSave();
+      state.over=true;stopTimer();clearResume();queueResumeSave();bgmPause();
       setTimeout(showLose,700);
     }else queueResumeSave();
     return;
@@ -3695,8 +3797,20 @@ function placePanda(r,c){
   sfxPanda();
   renderBoard();
   coachAction('panda',r,c);
-  if(checkWin()){state.won=true;stopTimer();clearResume();setTimeout(showWin,650)}
-  else queueResumeSave();
+  if(checkWin()){
+    state.won=true;stopTimer();clearResume();bgmPause();
+    /* 通关语音：零失误用「You're the best!」一池，有失误用「We did it!」一池 */
+    state.voxCombo=0;state.voxAfterMiss=false;
+    voxPlay(state.mistakes===0?VOX_POOL.winPerfect:VOX_POOL.win,{force:true});
+    setTimeout(showWin,650);
+  }else{
+    /* 过程鼓励语音：连续落对第 3 只、第 6 只起每 3 只一句；放错后补对先说「That's better.」 */
+    state.voxCombo=(state.voxCombo||0)+1;
+    if(state.voxAfterMiss){ state.voxAfterMiss=false; voxPlay(VOX_POOL.recover,{gap:1600}); }
+    else if(state.voxCombo===3)voxPlay(VOX_POOL.combo3,{gap:2800});
+    else if(state.voxCombo>=6&&state.voxCombo%3===0)voxPlay(VOX_POOL.combo6,{gap:4500});
+    queueResumeSave();
+  }
 }
 
 $board.addEventListener('pointerdown',e=>{
@@ -4598,7 +4712,7 @@ function fmtTime(s){
 /* ================= 流程 ================= */
 function showScreen(id){
   ['scrHome','scrGame'].forEach(s=>$(s).classList.toggle('on',s===id));
-  if(id==='scrHome')AdBridge.bannerShow();else AdBridge.bannerHide();
+  if(id==='scrHome'){bgmPause();voxStop();AdBridge.bannerShow();}else AdBridge.bannerHide();
 }
 /* 开一局。mode='level' 用关卡号确定性取题；mode='daily' 用当天日期取 12×12 */
 function startLevel(mode,idx){
@@ -4609,12 +4723,18 @@ function startLevel(mode,idx){
   dismissCoach();
   stopRankLive();
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
+  bgmStarting=true;
   state.mode=mode;
   if(mode==='level'){
     state.lvIndex=Math.max(0,Math.min(LV_CAP-1,idx|0));
     state.lvNo=getLevel(state.lvIndex).id;
   }
   showScreen('scrGame');
+  try{bgmApply()}catch(e){}                    /* 在点击手势内同步起播（绕过移动端自动播放拦截） */
+  /* 开局鼓励一句（Let's do this / Let's go / All set）：和 BGM 一样在点击手势内同步起播，
+     移动端 WebView 不会把它当自动播放拦下；上一关没说完的语音顺带停掉 */
+  voxStop();
+  voxPlay(VOX_POOL.start,{force:true});
   $('loading').classList.add('show');
   /* 让加载态先绘制，再取题 */
   setTimeout(()=>{
@@ -4638,6 +4758,8 @@ function startLevel(mode,idx){
     state.elapsed=saved?saved.elapsed:0;
     state.retried=saved?!!saved.retried:false;
     state.over=false;state.won=false;
+    state.voxCombo=0;state.voxAfterMiss=false;    /* 新一局：连续落对计数与「补对」标记清零（开局语音已在点击手势里播过） */
+    bgmStarting=false;
     /* 教学关 / 第 4 关标记指引：进入时强制退出标记模式，保证引导从干净状态开始 */
     if(L&&(L.tutorial||L.coach)&&state.note){state.note=false;save.note=false}
     renderNoteUI();
@@ -4645,6 +4767,7 @@ function startLevel(mode,idx){
     renderDiff();
     renderBoard();
     $('loading').classList.remove('show');
+    try{bgmApply()}catch(e){}                    /* 进入棋局：开始播放背景音乐 */
     /* 进关百叶窗：木百叶自上而下翻开，翻完再开始计时 / 弹引导 / 提示条 */
     playBlinds(()=>{
       if(state.level!==lv)return;                 /* 期间已切关则作废 */
@@ -4681,7 +4804,10 @@ function resetLevel(){
   state.cells=buildCells(state.n,state.level.region);
   state.hearts=3;state.score=0;state.mistakes=0;state.usedItems=0;state.elapsed=0;
   state.over=false;state.won=false;
+  state.voxCombo=0;state.voxAfterMiss=false;
   renderBoard();startTimer();persist();
+  try{bgmApply()}catch(e){}                       /* 重开一局：背景音乐重新响起 */
+  voxPlay(VOX_POOL.start,{force:true});           /* 重新开始也来一句开局鼓励 */
   if(normal)snapshotResume();                     /* 立刻把「已重试」写进快照：重试后退出再续玩也不会恢复翻倍 */
 }
 
@@ -5703,6 +5829,7 @@ function showLose(){
   clearResume();
   persist();
   sfxLose();
+  voxPlay(VOX_POOL.lose,{force:true});          /* 心用完：I won't give up. 鼓一句劲 */
   toast(t(isTutorialStage()?'心用完了 · 再试一次吧':'心用完了 · 连胜已清零'),true);
   setTimeout(openExit,900);
 }
@@ -6067,6 +6194,7 @@ function renderLevels(){
   });
 }
 function goHome(){
+  bgmStarting=false;bgmPause();
   stopTimer();clearHint();clearInterval(rankTick);stopRankLive();
   dismissCoach();                     /* 中途回首页：收起未完成的引导，下次进关还能重看 */
   flushResumeSave();                   /* 返回首页：把当前进度（含用时）落盘，下次进关续上 */
@@ -6279,11 +6407,19 @@ $('adBannerClose').onclick=()=>AdBridge.closeBanner();
     state[key]=!state[key];$(id).classList.toggle('on',state[key]);
   };
 });
+/* 鼓励语音开关：立即写入存档；关掉即停，打开时试说一句「Nice job!」让用户确认能听见 */
+$('swVox').onclick=()=>{
+  save.vox=save.vox===0?1:0;
+  $('swVox').classList.toggle('on',save.vox!==0);
+  persist();
+  if(save.vox===0)voxStop(); else voxPlay(['e02-nice-job'],{force:true});
+};
 
 /* ================= 启动 ================= */
 loadSave();
 setPageLang();
 renderBgmUI();
+renderVoxUI();
 bgmApply();                                   /* 首次交互被浏览器拦截时，手势解锁里会再次起播 */
 applyTheme(save.theme||'bamboo',true);
 renderRules();
@@ -6302,7 +6438,7 @@ function saveProgressOnLeave(){
 }
 window.addEventListener('pagehide',saveProgressOnLeave);
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden'){saveProgressOnLeave();bgmPause();return;}
+  if(document.visibilityState==='hidden'){saveProgressOnLeave();bgmPause();voxStop();return;}
   bgmApply();
   if($('scrHome').classList.contains('on')){
     /* 从后台/微信挂起恢复：重新读本机存档，首页倒计时、榜单与倍率立即刷新 */
@@ -6313,7 +6449,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-30T09:46+08:00';
+const BUILD='2026-12-31T09:18+08:00';
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
