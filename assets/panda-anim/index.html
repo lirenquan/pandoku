@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>胖达趣味数独 · 被找到的熊猫动图 v3（吃完竹子 · 贼眉鼠眼定格）</title>
+<style>
+  :root{--ink:#2E2A25;--ink2:#6F6558;--bg:#F4EFE9;--card:#FFFDF9;--line:#E8DFD2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:24px 20px 48px}
+  h1{font-size:21px;margin:0 0 4px}
+  .sub{font-size:13px;color:var(--ink2);line-height:1.75;margin:0}
+  .sub b{color:var(--ink)}
+  .row{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 6px 18px rgba(70,50,20,.06)}
+  .card h2{font-size:14px;margin:0 0 10px}
+  .hero{flex:1 1 340px;display:flex;flex-direction:column;align-items:center}
+  .hero .stage{background:#F7F1E7;border:1px solid #EFE4D2;border-radius:14px;padding:14px;display:grid;place-items:center;width:100%}
+  .hero img{width:250px;height:250px;display:block}
+  .cap{font-size:12px;color:var(--ink2);margin-top:8px;text-align:center;line-height:1.65}
+  .btn{border:0;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:700;background:#2FA14E;color:#fff;cursor:pointer}
+  .btn.ghost{background:#EFE7D8;color:#5B4F3F}
+  .btn.on{background:#2E2A25;color:#fff}
+  .playrow{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;justify-content:center}
+  .board{flex:1 1 320px}
+  .cells{display:flex;align-items:flex-end;gap:16px;padding:10px 4px 26px}
+  .cell{display:grid;place-items:center;border-radius:8px;position:relative}
+  .cell img{width:84%;height:84%;object-fit:contain;display:block}
+  .cell .t{position:absolute;left:0;right:0;bottom:-19px;text-align:center;font-size:11px;color:var(--ink2)}
+  .cmp{display:flex;gap:18px;flex-wrap:wrap}
+  .cmp .it{text-align:center}
+  .cmp .it img{width:150px;height:150px;display:block;border-radius:12px;background:#F7F1E7;border:1px solid #EFE4D2}
+  .cmp .it .t{font-size:12px;color:var(--ink2);margin-top:6px;line-height:1.6}
+  .frames{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .fr{width:104px;text-align:center}
+  .fr .box{width:104px;height:104px;border-radius:12px;background:#F7F1E7;border:1px solid #EFE4D2;display:grid;place-items:center}
+  .fr img{width:92px;height:92px}
+  .fr .t{font-size:10.5px;color:var(--ink2);margin-top:5px;line-height:1.45}
+  .fr.big{width:210px}
+  .fr.big .box{width:210px;height:210px;border-radius:16px}
+  .fr.big img{width:190px;height:190px}
+  .fr.big .t{font-size:12px}
+  .endrow{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .note{font-size:12.5px;color:#7A6C59;line-height:1.85;margin-top:16px}
+  code{background:#F3EDE3;border-radius:6px;padding:1px 6px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:#E6F4EA;color:#1E7A3A;vertical-align:2px;margin-left:6px}
+  .tag.bad{background:#FBE9E7;color:#A33A2A}
+  .steps{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .step{background:#F7F1E7;border:1px solid #EFE4D2;border-radius:12px;padding:8px 12px;font-size:12px;color:var(--ink2);line-height:1.5}
+  .step b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>被找到的熊猫 · 动图 v3 <span class="tag">视频生成 · 结尾：吃完 → 贼眉鼠眼定格</span> <span class="tag">200px · 337KB</span></h1>
+  <p class="sub">
+    恐慌（瞪眼 + 汗滴）→ <b>举起来猛啃</b> → 竹竿和叶子<b>一口一口吃光</b>（手里空了）→ 腮帮鼓成球、心虚地左右瞟 → 咽下舔嘴 → <b>半眯眼斜瞟 + 挑眉的「贼眉鼠眼」微表情</b> → <b>停在这一帧</b>。<br>
+    首帧（惊）与尾帧（无竹 · 贼眉鼠眼）由视频模型插成 24fps 连续动作，再抠掉品红底、抽成 65 帧 / 5.57 秒的透明 WebP：<b>200×200 · 337KB</b>（页面默认，另有 256×256 · 572KB 原版可切）。
+  </p>
+
+  <div class="row">
+    <div class="card hero">
+      <h2>动图 · 200px 压缩版 · 播放一次（停在「贼眉鼠眼」定格帧）</h2>
+      <div class="stage"><img id="heroImg" src="v3/200/panda-eat-once.webp" alt="被找到的熊猫动图 v3"></div>
+      <div class="playrow">
+        <button class="btn" id="btnReplay">▶ 重播</button>
+        <button class="btn ghost" id="btnLoop">↻ 切成循环播放</button>
+        <button class="btn ghost" id="btnSize">⇄ 切到 256px 原版（572KB）</button>
+      </div>
+      <div class="cap" id="heroCap">200px · panda-eat-once.webp · 65 帧 · 5.57s · 337KB（循环版 panda-eat.webp）</div>
+    </div>
+
+    <div class="card board">
+      <h2>棋盘格子里的实际大小</h2>
+      <div class="cells">
+        <div class="cell" style="width:60px;height:60px;background:#2FA14E"><img src="v3/200/panda-eat.webp" alt=""><div class="t">6×6</div></div>
+        <div class="cell" style="width:46px;height:46px;background:#E05297"><img src="v3/200/panda-eat.webp" alt=""><div class="t">8×8</div></div>
+        <div class="cell" style="width:34px;height:34px;background:#F6E07E"><img src="v3/200/panda-eat.webp" alt=""><div class="t">10×10</div></div>
+        <div class="cell" style="width:46px;height:46px;background:#8E6BD8"><img src="v3/200/panda-eat.webp" alt=""><div class="t">8×8</div></div>
+        <div class="cell" style="width:34px;height:34px;background:#22B4CC"><img src="v3/200/panda-eat.webp" alt=""><div class="t">10×10</div></div>
+      </div>
+      <div class="cap" style="text-align:left">小尺寸下看的是整体轮廓与动作：瞪眼 → 举竹猛啃 → 吃光 → 鼓腮 → 贼眉鼠眼。</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>结尾这一段（吃完 → 定格，8 帧代表）</h2>
+    <div class="frames" id="tailFrames"></div>
+    <div class="steps">
+      <div class="step"><b>2.5~3.0s</b> 竹子吃光、手里空了，腮帮鼓成球，心虚地左右瞟</div>
+      <div class="step"><b>3.1~3.8s</b> 咽下去，闭眼、吐舌头舔嘴</div>
+      <div class="step"><b>3.8~5.57s</b> 半眯眼斜瞟 + 一边挑眉的微表情，<b>末帧定格</b></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>定格帧（最后一帧，停在这里）</h2>
+    <div class="endrow">
+      <div class="fr big">
+        <div class="box"><img src="v3/frames/f_064.png" alt="定格帧"></div>
+        <div class="t">f_064 · 4.62s 起停 955ms（播一次则一直停在这里）</div>
+      </div>
+      <div class="note" style="flex:1 1 300px;margin-top:0">
+        最后一帧：竹子已全部吃完（两手空空搭在肚子上），腮帮还圆着，舌头尖舔嘴角，眼睛半眯、瞳孔偏向一侧，一边眉毛抬高、嘴角一点点坏笑——「贼眉鼠眼」＋微表情。<br>
+        结尾段 3.8s 之后是 24fps 原速（每帧 55ms），把眼神和眉毛的小动作保留下来；最后一帧额外多停 955ms，播放一次时直接定格在此。
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>压缩档对比：256px 572KB ↔ 200px 337KB（同尺寸 150px 并排）</h2>
+    <div class="cmp">
+      <div class="it">
+        <img src="v3/panda-eat.webp" alt="256px">
+        <div class="t"><b>256px · 572KB</b><br>q66 · 无损 alpha（原版）</div>
+      </div>
+      <div class="it">
+        <img src="v3/200/panda-eat.webp" alt="200px">
+        <div class="t"><b>200px · 337KB</b> <span class="tag">-41%</span><br>q70 · alpha_quality 50（有损 alpha）</div>
+      </div>
+    </div>
+    <div class="note">
+      为什么只降到 337KB：透明 WebP 的体积大头是 65 帧的 alpha 通道（默认无损压缩，边缘抗锯齿噪点很难压），所以单降分辨率收益有限——200px 无损 alpha 是 449KB，把 alpha 改成有损（alpha_quality=50）后才降到 337KB；RGB 用 q70。<br>
+      对比数据：256px q66 = 572KB（现版）｜200px 无损 alpha q70 = 449KB｜200px 有损 alpha q70 = 337KB｜176px q68 = 381KB｜160px q74 = 352KB。格子里实际最大 60px，200px 已是 3 倍余量，放大 2 倍看细节会略软一点，放到棋盘尺寸看不出差别。
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>新旧对比（同尺寸 150px）</h2>
+    <div class="cmp">
+      <div class="it">
+        <img src="v2/panda-eat.webp" alt="v2">
+        <div class="t"><b>v2</b> <span class="tag bad">停在短竹</span><br>最后还握着竹叶、嘴上叼一截<br>结尾是「满足眯眼」</div>
+      </div>
+      <div class="it">
+        <img src="v3/panda-eat.webp" alt="v3">
+        <div class="t"><b>v3</b> <span class="tag">吃完 · 定格</span><br>竹子吃光、两手空空<br>结尾是「贼眉鼠眼」微表情</div>
+      </div>
+      <div class="it">
+        <img src="panda-chomp.webp" alt="旧版 5 帧">
+        <div class="t"><b>最早 5 帧</b> <span class="tag bad">已弃用</span><br>竹竿突然变短、逐帧漂移</div>
+      </div>
+    </div>
+    <div class="note">
+      v3 只重做了「尾帧 + 结尾剧情」：首帧仍是同一张「惊」，竹子这次被整根吃光（叶子和竹竿一起没了），最终帧换成 ImageGen 画的「无竹 · 贼眉鼠眼」再交给视频模型从首帧连续插值过来，所以吃竹子的动作和 v2 一样连贯，但结尾停在「偷吃完擦嘴装没事」的表情上。
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>文件与参数</h2>
+    <div class="note" style="margin-top:0">
+      <code>assets/panda-anim/v3/</code>：<code>panda-eat.webp</code>（256px 循环 · 572KB）、<code>panda-eat-once.webp</code>（256px 播一次 · 572KB）、<code>frames/f_000~064.png</code>（256 透明 PNG × 65）。<br>
+      <code>assets/panda-anim/v3/200/</code>：<code>panda-eat.webp</code>（200px 循环 · 337KB）、<code>panda-eat-once.webp</code>（200px 播一次 · 337KB）。<br>
+      时长 5.57s：首帧 520ms → 0.52~2.41s 每 2 帧取 1（70ms/帧）→ 2.41~4.62s 原速 24fps（55ms/帧）→ 末帧 955ms。两档只差分辨率与 alpha 压缩，帧序列 / 时长 / 循环标记完全一致。<br>
+      源视频：<code>.workbuddy/panda-work/vid3/panda-eat-v3.mp4</code>（768P · 24fps · 124 帧）；尾帧候选：<code>gen/panda-tail-sneak.png</code>（选用）、<code>gen/panda-tail-wipe.png</code>（备选）。
+    </div>
+  </div>
+</div>
+
+<script>
+const TAIL = [
+  [29,'2.48s 吃完 · 鼓腮心虚'],
+  [33,'2.76s 左右瞟'],
+  [37,'3.04s 咽下'],
+  [42,'3.36s 舔嘴'],
+  [48,'3.73s 半眯眼'],
+  [54,'4.06s 斜瞟'],
+  [59,'4.34s 挑眉坏笑'],
+  [64,'4.62s 定格']
+];
+const wrapFrames = document.getElementById('tailFrames');
+TAIL.forEach(([i,lab])=>{
+  const d = document.createElement('div'); d.className='fr';
+  d.innerHTML = '<div class="box"><img src="v3/frames/f_'+String(i).padStart(3,'0')+'.png" alt=""></div><div class="t">帧 '+i+' · '+lab+'</div>';
+  wrapFrames.appendChild(d);
+});
+const hero = document.getElementById('heroImg');
+const cap = document.getElementById('heroCap');
+const btnLoop = document.getElementById('btnLoop');
+const btnSize = document.getElementById('btnSize');
+let looping = false;
+let small = true;   // true = 200px 压缩版, false = 256px 原版
+const V = {
+  small:{ dir:'v3/200/', kb:'337KB', label:'200px' },
+  big:{ dir:'v3/', kb:'572KB', label:'256px' }
+};
+function heroSrc(fresh){
+  const v = V[small ? 'small' : 'big'];
+  return v.dir + (looping ? 'panda-eat.webp' : 'panda-eat-once.webp') + (fresh ? '?t=' + Date.now() : '');
+}
+function heroCap(){
+  const v = V[small ? 'small' : 'big'];
+  cap.textContent = v.label + ' · ' + (looping ? 'panda-eat.webp（循环）' : 'panda-eat-once.webp（播一次）') + ' · 65 帧 · 5.57s · ' + v.kb;
+}
+function heroSync(fresh){
+  hero.src = heroSrc(fresh);
+  btnLoop.textContent = looping ? '→ 切成播放一次' : '↻ 切成循环播放';
+  btnLoop.className = 'btn ' + (looping ? 'on' : 'ghost');
+  btnSize.textContent = small ? '⇄ 切到 256px 原版（572KB）' : '⇄ 切回 200px 压缩版（337KB）';
+  heroCap();
+}
+document.getElementById('btnReplay').onclick = ()=>heroSync(true);
+btnLoop.onclick = ()=>{ looping = !looping; heroSync(true); };
+btnSize.onclick = ()=>{ small = !small; heroSync(true); };
+heroSync(false);
+</script>
+</body>
+</html>
