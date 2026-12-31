@@ -53,11 +53,31 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>被找到的熊猫 · 动图 v3 <span class="tag">视频生成 · 结尾：吃完 → 贼眉鼠眼定格</span> <span class="tag">200px · 337KB</span></h1>
+  <h1>被找到的熊猫 · 落子 v4 + 通关 v3 <span class="tag">落子：循环鬼脸</span> <span class="tag">通关：吃完 → 贼眉鼠眼定格</span></h1>
   <p class="sub">
-    恐慌（瞪眼 + 汗滴）→ <b>举起来猛啃</b> → 竹竿和叶子<b>一口一口吃光</b>（手里空了）→ 腮帮鼓成球、心虚地左右瞟 → 咽下舔嘴 → <b>半眯眼斜瞟 + 挑眉的「贼眉鼠眼」微表情</b> → <b>停在这一帧</b>。<br>
+    游戏里：<b>落子</b>用下面的 v4 循环动图（找到熊猫后挤眉弄眼、吐舌头、挑眉，无缝循环）；<b>通关</b>用 v3 长动画（吃完竹子 → 鼓腮 → 舔嘴 → 贼眉鼠眼定格，播放一遍停在末帧）。<br>
+    v3 剧情：恐慌（瞪眼 + 汗滴）→ <b>举起来猛啃</b> → 竹竿和叶子<b>一口一口吃光</b>（手里空了）→ 腮帮鼓成球、心虚地左右瞟 → 咽下舔嘴 → <b>半眯眼斜瞟 + 挑眉的「贼眉鼠眼」微表情</b> → <b>停在这一帧</b>。<br>
     首帧（惊）与尾帧（无竹 · 贼眉鼠眼）由视频模型插成 24fps 连续动作，再抠掉品红底、抽成 65 帧 / 5.57 秒的透明 WebP：<b>200×200 · 337KB</b>（页面默认，另有 256×256 · 572KB 原版可切）。
   </p>
+
+  <div class="row">
+    <div class="card hero">
+      <h2>落子循环动图 v4 <span class="tag">200px · 147KB · 30 帧 · 3.3s 无缝循环</span></h2>
+      <div class="stage"><img src="v4/panda-sly.webp" style="width:250px;height:250px" alt="落子循环动图 v4"></div>
+      <div class="cap">找到熊猫落子后，格子里循环播放：半眯眼 → 挤眉皱脸 → 睁眼挑眉 → 吐大舌头 → 晃头 → 回到起始，首尾衔接无缝循环。</div>
+    </div>
+    <div class="card board">
+      <h2>落子后格子里的实际大小</h2>
+      <div class="cells">
+        <div class="cell" style="width:60px;height:60px;background:#2FA14E"><img src="v4/panda-sly.webp" alt=""><div class="t">6×6</div></div>
+        <div class="cell" style="width:46px;height:46px;background:#E05297"><img src="v4/panda-sly.webp" alt=""><div class="t">8×8</div></div>
+        <div class="cell" style="width:34px;height:34px;background:#F6E07E"><img src="v4/panda-sly.webp" alt=""><div class="t">10×10</div></div>
+        <div class="cell" style="width:46px;height:46px;background:#8E6BD8"><img src="v4/panda-sly.webp" alt=""><div class="t">8×8</div></div>
+        <div class="cell" style="width:34px;height:34px;background:#22B4CC"><img src="v4/panda-sly.webp" alt=""><div class="t">10×10</div></div>
+      </div>
+      <div class="cap" style="text-align:left">游戏里落子用这张循环图；下面的 v3 长动图改作通关动画。</div>
+    </div>
+  </div>
 
   <div class="row">
     <div class="card hero">
@@ -150,6 +170,7 @@
   <div class="card" style="margin-top:16px">
     <h2>文件与参数</h2>
     <div class="note" style="margin-top:0">
+      <code>assets/panda-anim/v4/</code>：<code>panda-sly.webp</code>（落子循环动图 · 200×200 · 30 帧 × 110ms ＝ 3.3s · loop=0 · 147KB）。源视频 <code>.workbuddy/panda-work/vid4/panda-sly-loop.mp4</code>（首尾同为「贼眉鼠眼」帧），取 12~99 帧每 3 帧抽 1 帧，首尾接缝差 2.2（动作段 6.8~24），衔接无缝。<br>
       <code>assets/panda-anim/v3/</code>：<code>panda-eat.webp</code>（256px 循环 · 572KB）、<code>panda-eat-once.webp</code>（256px 播一次 · 572KB）、<code>frames/f_000~064.png</code>（256 透明 PNG × 65）。<br>
       <code>assets/panda-anim/v3/200/</code>：<code>panda-eat.webp</code>（200px 循环 · 337KB）、<code>panda-eat-once.webp</code>（200px 播一次 · 337KB）。<br>
       时长 5.57s：首帧 520ms → 0.52~2.41s 每 2 帧取 1（70ms/帧）→ 2.41~4.62s 原速 24fps（55ms/帧）→ 末帧 955ms。两档只差分辨率与 alpha 压缩，帧序列 / 时长 / 循环标记完全一致。<br>

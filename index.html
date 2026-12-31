@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-31T14:38+08:00">
+<meta name="pandoku-build" content="2026-12-31T14:54+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -163,6 +163,8 @@
   .cell.nmarked > .nl{bottom:5%}
   .cell.nmarked > .nl .x{width:28%;opacity:.8;transform:none}
   .cell .panda{width:84%;height:84%;filter:drop-shadow(0 2px 1.5px rgba(40,20,0,.26))}
+  /* 落定的熊猫是 3D 循环动图（挤眉弄眼吐舌头 · 调皮），SVG 只在动图加载失败时兜底、以及笔记草稿/图标里用 */
+  .cell img.panda{display:block;object-fit:contain;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
   .cell.bad > .x{opacity:1;transform:scale(1.25)}
   .cell.bad > .x path{stroke:#E5484D}
   .cell.shake{animation:shake .38s}
@@ -894,6 +896,13 @@
   }
   .eat-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;width:100%;padding:0 16px}
   .eat-svg{width:300px;height:330px;overflow:visible}
+  /* 通关动画：被找到的熊猫把竹子吃得干干净净 → 鼓腮 → 舔嘴 → 贼眉鼠眼定格（播一遍停在末帧） */
+  .eat-img{
+    display:block;width:min(276px,74vw);height:auto;margin:0 auto;
+    filter:drop-shadow(0 12px 14px rgba(160,100,0,.20));
+    -webkit-user-select:none;user-select:none;-webkit-user-drag:none;pointer-events:none;
+  }
+  .eat-img.done{animation:eatDone .5s cubic-bezier(.34,1.56,.64,1)}
   /* 情绪价值：通关称号 + 一句话夸夸（参考 Meowdoku 通关页） */
   .eat-title{
     font-size:38px;font-weight:900;letter-spacing:8px;padding-left:8px;line-height:1.15;
@@ -3044,6 +3053,17 @@ const SVG_PANDA=`
     <path d="M42.5 70 Q50 78 57.5 70" fill="none" stroke="#232323" stroke-width="2.6" stroke-linecap="round"/>
   </g>
 </svg>`;
+/* 落定的熊猫：3D 循环动图（200px · 30 帧 · 3.3s：挤眉弄眼、吐舌头、挑眉，循环播放）
+   用 <img> 承载动图；重建棋盘时复用旧 <img> 节点（见 renderBoard 的 keepPanda），动图不会从头重播 */
+const PANDA_SRC='assets/panda-anim/v4/panda-sly.webp';
+function pandaImg(){
+  const im=new Image();
+  im.className='panda';im.alt='';im.draggable=false;
+  im.onerror=()=>{if(im.parentNode)im.outerHTML=SVG_PANDA};   /* 动图缺失/不支持时退回 SVG 熊猫 */
+  im.src=PANDA_SRC;
+  return im;
+}
+try{const _prePanda=new Image();_prePanda.src=PANDA_SRC}catch(e){}
 const SVG_X=`<svg class="x" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/></svg>`;
 const SVG_X_RED=`<svg class="x" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="#E5484D" stroke-width="4.2" stroke-linecap="round"/></svg>`;
 const SVG_HEART=`<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.1 2.7 4.5 6.3 4.5c2.1 0 3.7 1.1 5.7 3.3 2-2.2 3.6-3.3 5.7-3.3 3.6 0 5.4 3.6 3.9 7.2C19.5 16.4 12 21 12 21z" fill="#F5B924"/></svg>`;
@@ -3715,6 +3735,12 @@ function renderBoard(){
   $board.style.gap=(n>=11?'3px':'4px');
   $board.style.gridTemplateColumns=`repeat(${n},1fr)`;
   $board.style.gridTemplateRows=`repeat(${n},1fr)`;
+  /* 重建前先把每格现役的熊猫 <img> 记下来：重绘后原样放回，循环动图保持连续、不闪回第 0 帧 */
+  const keepPanda=new Map();
+  for(const ch of $board.children){
+    const im=ch.firstElementChild;
+    if(im&&im.tagName==='IMG'&&im.classList.contains('panda'))keepPanda.set(ch.dataset.r+','+ch.dataset.c,im);
+  }
   $board.innerHTML='';
   const H=state.hint;
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){
@@ -3724,8 +3750,13 @@ function renderBoard(){
     el.style.setProperty('--c',PALETTE[state.regionColor[cell.region]]);
     /* 正式层（cell.type）：熊猫 / 正式 ✕（含标错） */
     if(cell.type==='panda'){
-      el.innerHTML=SVG_PANDA;
-      if(cell.fresh)el.firstElementChild.classList.add('pop');
+      const old=keepPanda.get(r+','+c);
+      if(old){old.classList.remove('pop');el.appendChild(old);}
+      else{
+        const im=pandaImg();
+        if(cell.fresh)im.classList.add('pop');
+        el.appendChild(im);
+      }
     }else if(cell.type==='mark'){
       el.classList.add('marked');
       if(cell.bad)el.classList.add('bad');
@@ -3973,7 +4004,12 @@ function paintCellMark(r,c){
   el.classList.toggle('bad',!!(mk&&cell.bad));
   el.classList.toggle('nmarked',cell.note==='nmark');
   el.classList.toggle('pmarked',cell.note==='pmark');
-  el.innerHTML=cell.type==='panda'?SVG_PANDA:(mk?(cell.bad?SVG_X_RED:SVG_X):'');
+  if(cell.type==='panda'){
+    const im=el.firstElementChild;
+    if(!(im&&im.tagName==='IMG'&&im.classList.contains('panda')))el.appendChild(pandaImg());
+  }else{
+    el.innerHTML=mk?(cell.bad?SVG_X_RED:SVG_X):'';
+  }
   if(cell.note==='nmark'||cell.note==='pmark'){
     const ns=document.createElement('span');
     ns.className='nl';
@@ -4969,6 +5005,7 @@ function startLevel(mode,idx){
   stopRankLive();
   ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
   bgmStarting=true;
+  preloadEatArt();                    /* 进关就顺手预下载通关动画（只下一次） */
   state.mode=mode;
   if(mode==='level'){
     state.lvIndex=Math.max(0,Math.min(LV_CAP-1,idx|0));
@@ -5946,9 +5983,29 @@ function showRank(ctx,claim,asResult){
 function isTutorialLevel(){
   return state.mode==='level'&&!!getLevel(state.lvIndex).tutorial;
 }
-const EAT_MS=2600;
-const BITE_MS=[340,740,1140,1540];     /* 与 CSS eatSlide / e-seg 关键帧对齐：每咬一口的起点 */
+/* 通关动画：被找到的熊猫把竹子吃得干干净净 → 鼓腮 → 舔嘴 → 贼眉鼠眼定格（播一遍停在末帧）
+   时间轴：0~0.52s 惊 · 0.52~2.48s 吃竹 · 2.48~3.25s 鼓腮心虚 · 3.25~3.9s 吐舌咽下 · 3.9~4.62s 斜瞟挑眉 · 4.62~5.57s 定格 */
+const EAT_IMG='assets/panda-anim/v3/panda-eat-once.webp';
+const EAT_MS=5400;
+const BITE_MS=[600,880,1160,1440,1720,2000,2280];   /* 吃竹阶段每咬一口的起点 */
+const YUM_MS=3400;                                   /* 咽下 / 舔嘴 */
+const RW_MS=3000;                                    /* 奖励与成就弹出：竹子吃完之后 */
 let eatTm=null,eatRwTm=null,eatSnd=[];
+/* 提前把通关动画下好（空闲时预加载一次），通关那一刻不用等 */
+/* 通关动画提前下好并存成 Blob：每次通关用一个新的 objectURL 播放。
+   同一个 URL 重新插入 <img> 浏览器不会从头播（会直接停在末帧），新 objectURL 才会重播；
+   fetch 走 HTTP 缓存不会重复下载；fetch 不可用（如 file:// 打开）时退回直接 URL。 */
+let _eatBlob=null,_eatBlobP=null;
+function preloadEatArt(){
+  if(_eatBlobP)return _eatBlobP;
+  if(typeof fetch!=='function')return null;
+  _eatBlobP=fetch(EAT_IMG,{cache:'force-cache'})
+    .then(r=>{if(!r.ok)throw 0;return r.blob()})
+    .then(b=>{_eatBlob=b;return b})
+    .catch(()=>{_eatBlobP=null;return null});
+  return _eatBlobP;
+}
+try{setTimeout(preloadEatArt,1500)}catch(e){}
 /* 情绪价值：通关称号 + 一句话夸夸（候选池见 PRAISE_POOL，可按需删减/替换） */
 const PRAISE_POOL={
   /* 零失误且未用道具 */
@@ -5988,7 +6045,22 @@ function pickPraise(){
 }
 function playEat(done){
   const sc=$('scrimEat');
-  $('eatStage').innerHTML=SVG_EAT;
+  /* 每次通关都用新的 blob URL 新建 <img>：从头播一遍，播完停在末帧（WebP 的 loop=1） */
+  const st=$('eatStage');
+  st.innerHTML='';
+  const mount=url=>{
+    const im=new Image();
+    im.className='eat-img';im.alt='';im.draggable=false;
+    im.src=url;st.appendChild(im);
+  };
+  if(_eatBlob){
+    const u=URL.createObjectURL(_eatBlob);
+    mount(u);
+    setTimeout(()=>{try{URL.revokeObjectURL(u)}catch(e){}},9000);
+  }else{
+    mount(EAT_IMG);
+    preloadEatArt();                 /* 这次先用直接 URL 顶上，同时把 Blob 备好（下次通关即可正常重播） */
+  }
   $('eatRw').innerHTML='';
   /* 每次通关随机给一句不重复的夸夸（按表现分池） */
   const praise=pickPraise();
@@ -6005,14 +6077,13 @@ function playEat(done){
     done&&done();
   };
   eatSnd=BITE_MS.map(ms=>setTimeout(sfxCrunch,ms));
-  eatSnd.push(setTimeout(sfxYum,1760));
+  eatSnd.push(setTimeout(sfxYum,YUM_MS));
   eatRwTm=setTimeout(()=>{
-    /* 奖励（竹子/道具）+ 本关用时 + 成就徽章 一起弹出 */
+    /* 奖励（竹子/道具）+ 本关用时 + 成就徽章 一起弹出（竹子吃完之后） */
     $('eatRw').innerHTML=rwHTML(resultRw,'')+
       `<div class="eat-time">${SVG_CLOCK}<span>${t('用时')}</span><b>${fmtTime(state.elapsed)}</b>${resultSpeed}</div>`+
       resultStat;
-  },1300);
-  setTimeout(()=>{const s=$('eatStage').querySelector('.eat-svg');if(s)s.classList.add('done')},1620);
+  },RW_MS);
   eatTm=setTimeout(finish,EAT_MS);
   /* 刻意不提供跳过：这一口一口的嘎吱声就是通关的奖励本身 */
 }
@@ -6712,7 +6783,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-31T14:38+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2026-12-31T14:54+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
