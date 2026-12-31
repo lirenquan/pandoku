@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2026-12-31T16:50+08:00">
+<meta name="pandoku-build" content="2027-01-01T00:30+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -103,23 +103,17 @@
     margin:8px 0;position:relative;
     container-type:size;
   }
-  /* 立体棋盘：厚卡座（下沿两层硬边 = 厚度）+ 内发光 + 落地阴影；格子是凸起的「键帽」 */
+  /* 棋盘：一块平整的哑光圆角底板（只做格子的承托，不再有下沿厚边/落地阴影，避免边缘像悬浮阴影 */
   .board{
     display:grid;gap:4px;
     width:100%;                 /* 旧浏览器兜底 */
     width:min(100cqw,100cqh);   /* 取可用宽高中较小者，绝不溢出 */
     aspect-ratio:1/1;
-    padding:7px 7px 8px;
+    padding:7px;
     border-radius:16px;
-    /* 哑光卡座：整块同一色调（不再用「上浅下深的高光渐变」），避免格缝之间出现亮暗相间的反光条 */
+    /* 哑光底板：整块同一色调、无渐变无外阴影，只留极淡的内描边界定边缘 */
     background:var(--slab);
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,.22),
-      inset 0 -2px 0 rgba(0,0,0,.06),
-      inset 0 0 0 1px rgba(0,0,0,.05),
-      0 4px 0 var(--slab),
-      0 7px 0 var(--slab-dark),
-      0 10px 14px rgba(58,38,18,.16);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.035);
     touch-action:none;
   }
   /* 水纹/划痕叠加层：盖在棋盘上但不拦截任何触摸 */
@@ -253,8 +247,8 @@
     box-shadow:0 2px 6px rgba(62,123,217,.4);white-space:nowrap;
   }
   .tool.note.on .nflag{display:block}
-  /* 标记模式下棋盘描一圈蓝边（保留立体卡座厚度），提醒「现在只是做笔记」 */
-  .board.noting{box-shadow:0 0 0 2px #3E7BD9,0 0 0 5px rgba(62,123,217,.18),inset 0 1px 0 rgba(255,255,255,.22),0 4px 0 var(--slab),0 7px 0 var(--slab-dark),0 10px 14px rgba(58,38,18,.16)}
+  /* 标记模式下棋盘描一圈蓝边，提醒「现在只是做笔记」 */
+  .board.noting{box-shadow:0 0 0 2px #3E7BD9,0 0 0 5px rgba(62,123,217,.18),inset 0 0 0 1px rgba(0,0,0,.035)}
   /* 草稿熊猫标记（笔记层）：约为真熊猫一半大小（42% vs 84%）、半透明、贴近格子下沿，一眼能看出是笔记 */
   .cell.pmarked{outline:1.5px dashed rgba(255,255,255,.9);outline-offset:-3px}
   .cell.pmarked > .nl svg{width:42%;height:auto;opacity:.58;filter:saturate(.72)}
@@ -3069,11 +3063,12 @@ const SVG_PANDA=`
   </g>
 </svg>`;
 /* 落定的熊猫：3D 循环动图（200px · 30 帧 · 3.3s：挤眉弄眼、吐舌头、挑眉，循环播放）
-   用 <img> 承载动图；重建棋盘时复用旧 <img> 节点（见 renderBoard 的 keepPanda），动图不会从头重播 */
-const PANDA_SRC='assets/panda-anim/v4/panda-sly.webp';
+   用 <img> 承载动图；重建棋盘时复用旧 <img> 节点（见 renderBoard 的 keepPanda），动图不会从头重播
+   ?v=2：修复单眼眨眼(wink)后的版本（双眼都睁开） */
+const PANDA_SRC='assets/panda-anim/v4/panda-sly.webp?v=2';
 /* 结算页停顿期探头专用：从上面那段动图里截出的「眯眼 → 挑眉吐舌」片段（第 7 帧起 19 帧 ≈ 2.1s），
    一探出头就是一副挤眉弄眼的调皮样 */
-const PEEK_SRC='assets/panda-anim/v4/panda-peek.webp';
+const PEEK_SRC='assets/panda-anim/v4/panda-peek.webp?v=2';
 function pandaImg(){
   const im=new Image();
   im.className='panda';im.alt='';im.draggable=false;
@@ -6828,7 +6823,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2026-12-31T16:50+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-01T00:30+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
