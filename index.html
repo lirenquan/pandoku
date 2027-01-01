@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2027-01-01T22:22+08:00">
+<meta name="pandoku-build" content="2027-01-01T22:33+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3514,7 +3514,8 @@ function bgmSync(){ renderBgmUI(); if(bgmId()!==bgmCur)bgmApply(); }
 /* ================= 过程鼓励语音（E 组 · TopmadeMarti 女声 13 条，同一位演员） =================
    和背景音乐一样只在棋局里出声（回首页 / 切后台立即停）：
    开局不播报 → 从找到第 5 只熊猫起每找到一只都夸一句（越往后档位越高：praise1 轻夸 → praise2 升级 → praise3 最好听）
-   → 放错后补对说一句「That's better.」→ 通关（零失误单独一池）/ 失败各一句。
+   → 放错后补对说一句「That's better.」→ 通关固定一句：完美通关（零失误 + 没用道具 + 没重试过）「You're the best!」，
+     有失误 / 用过道具 / 重试过「We did it!」→ 失败一句。
    语音正在播时新的一句不硬抢，进队列等它念完接上（只留最新一条）。
    语音响起时背景音乐自动压低到 30%，说完再恢复。设置 →「鼓励语音」开关（save.vox：1 开 / 0 关）。 */
 const VOX_BASE='audio/vox/';
@@ -3522,10 +3523,10 @@ const VOX_VOL=.9;
 const VOX_POOL={
   praise1:['e02-nice-job','e04-yay','e03-woohoo'],                           /* 第 5 只 · 轻夸 */
   praise2:['e01-awesome','e07-this-is-so-fun','e02-nice-job','e03-woohoo'],  /* 第 6~7 只 · 升级 */
-  praise3:['e06-youre-the-best','e10-too-easy','e01-awesome','e05-we-did-it'], /* 第 8 只起 · 收尾最好听 */
+  praise3:['e10-too-easy','e01-awesome'],                                  /* 第 8 只起 · 收尾最好听（e05 / e06 留给通关专属，不在中途出现） */
   recover:['e11-thats-better'],
-  win:['e05-we-did-it','e03-woohoo','e01-awesome'],
-  winPerfect:['e06-youre-the-best','e01-awesome','e10-too-easy'],
+  win:['e05-we-did-it'],                        /* 通关固定 · 有失误 / 用过道具 / 重试过 */
+  winPerfect:['e06-youre-the-best'],            /* 通关固定 · 完美（零失误 + 无道具 + 未重试） */
   lose:['e12-i-wont-give-up']
 };
 const VOX={ el:null, id:'', at:0, duckTm:0, pending:null };
@@ -4674,9 +4675,10 @@ function placePanda(r,c){
   coachAction('panda',r,c);
   if(checkWin()){
     state.won=true;stopTimer();clearResume();bgmPause();
-    /* 通关语音：零失误用「You're the best!」一池，有失误用「We did it!」一池 */
+    /* 通关语音固定：完美通关（零失误 + 没用道具 + 没重试过）用「You're the best!」，有失误或用过道具用「We did it!」 */
     state.voxCombo=0;state.voxAfterMiss=false;
-    voxPlay(state.mistakes===0?VOX_POOL.winPerfect:VOX_POOL.win,{force:true});
+    const perfectWin=state.mistakes===0&&state.usedItems===0&&!state.retried;
+    voxPlay(perfectWin?VOX_POOL.winPerfect:VOX_POOL.win,{force:true});
     setTimeout(showWin,650);
   }else{
     /* 过程鼓励语音：找到第 5 只起，每找到一只都夸一句；越到后面夸得越狠（第 5 只轻夸 → 第 6~7 只升级 → 第 8 只起最好听）
@@ -7463,7 +7465,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2027-01-01T22:22+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-01T22:33+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
