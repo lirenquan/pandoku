@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2027-01-01T19:26+08:00">
+<meta name="pandoku-build" content="2027-01-01T21:12+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1194,6 +1194,88 @@
   .help-rules .rule .rt b{display:inline;font-size:13.5px;margin-right:4px}
   .help-foot{margin:8px 2px 0;font-size:11.5px;line-height:1.55;font-weight:700;color:var(--ink-3);text-align:center}
   .help-ok{display:block;margin:12px auto 2px;min-width:176px;padding:12px 34px;font-size:16px}
+  /* 概览卡：道具与工具 */
+  .help-tools{display:flex;flex-direction:column}
+  .help-tool{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px dashed #EFE4D6;font-size:13px;font-weight:700;color:var(--ink-2);line-height:1.35}
+  .help-tool:last-child{border-bottom:none}
+  .help-tool .ht-ic{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:8px;background:#FFF6E5}
+  .help-tool .ht-ic svg{width:20px;height:20px;display:block}
+  .help-tool b{color:var(--green);font-weight:900;margin-right:4px}
+
+  /* ================= 玩法说明选择（问号）：规则概览 / 互动教学 ================= */
+  #scrimLearn{background:rgba(30,22,16,.72);padding:18px}
+  .learn-card{width:min(100%,330px);background:var(--card);border-radius:24px;padding:20px 16px 14px;box-shadow:var(--shadow-2);animation:pop .25s cubic-bezier(.3,1.4,.6,1)}
+  .learn-title{text-align:center;font-size:18px;font-weight:900;letter-spacing:2px;color:var(--ink);margin-bottom:14px}
+  .learn-opt{display:flex;align-items:center;gap:12px;width:100%;border:none;background:#FFF8EC;border-radius:18px;padding:13px 14px;margin-bottom:10px;cursor:pointer;font-family:inherit;text-align:left;box-shadow:inset 0 0 0 1.5px #F1E2CC}
+  .learn-opt:active{transform:scale(.985)}
+  .learn-ic{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:24px;font-weight:900;color:#E39A16;background:#FFEFD2}
+  .learn-ic svg{width:30px;height:30px;display:block}
+  .learn-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .learn-tx b{font-size:16px;font-weight:900;color:#4A3728;line-height:1.2}
+  .learn-tx small{font-size:12px;font-weight:700;color:#8A7566;line-height:1.35}
+  .learn-arrow{font-size:22px;font-weight:900;color:#D8C6B0;flex:none}
+  .learn-cancel{display:block;width:100%;border:none;background:none;padding:8px;font-size:14px;font-weight:800;color:var(--ink-3);cursor:pointer;font-family:inherit}
+
+  /* ================= 互动教学（独立覆盖层，不占关卡） ================= */
+  #tut{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;align-items:center;
+    background:radial-gradient(120% 70% at 50% 0%,#FFF9EE 0%,#F6EFE4 55%,#F0E8DD 100%);color:#4A3728;
+    overflow-y:auto;overscroll-behavior:contain;padding:calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+  #tut.show{display:flex;animation:fade .22s ease-out}
+  .tut-stage{width:min(100%,430px);display:flex;flex-direction:column;gap:10px;margin:auto 0}
+  .tut-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+  .tut-head .icon-btn{width:36px;height:36px;background:rgba(255,255,255,.82);color:#4A3728;box-shadow:none;border:1.5px solid #E4D5C4}
+  .tut-head .icon-btn svg{width:20px;height:20px}
+  .tut-title{font-size:16px;font-weight:900;letter-spacing:2px;color:#8B4A2B;flex:1;text-align:center}
+  .tut-redo{border:1.5px solid #E4D5C4;background:rgba(255,255,255,.7);color:#8A7566;font-size:12.5px;font-weight:800;border-radius:999px;padding:6px 12px;cursor:pointer;font-family:inherit;flex:none}
+  .tut-card{background:#fff;border:2px solid #E9D9C6;border-radius:18px;padding:12px 15px 11px;text-align:center;box-shadow:0 4px 0 rgba(120,90,60,.07);min-height:94px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+  .tut-t{font-size:clamp(16px,4.6vw,19px);font-weight:900;line-height:1.35;color:#4A3728}
+  .tut-t b,.tut-s b{color:#E2532C}
+  .tut-s{font-size:13.5px;font-weight:700;color:#8A7566;line-height:1.5}
+  .tut-tip{display:flex;align-items:center;gap:8px;text-align:left;margin-top:6px;padding:8px 10px;border-radius:12px;background:#FFF6E0;border:1.5px dashed #F0C472;color:#8A5410;font-size:13px;font-weight:800;line-height:1.4;animation:tipIn .3s ease-out both}
+  .tut-tip[hidden]{display:none}
+  .tut-tip svg{width:22px;height:22px;flex-shrink:0;display:block}
+  @keyframes tipIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .tut-board{width:100%;aspect-ratio:1/1;padding:8px;gap:7px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);
+    background:#E3D9CD;border-radius:20px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.04),0 6px 18px rgba(120,90,60,.10);
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  .tcell{position:relative;border-radius:14px;background:var(--c);
+    background-image:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.30),inset 0 -3px 0 rgba(0,0,0,.14),0 1px 0 rgba(0,0,0,.08);
+    display:flex;align-items:center;justify-content:center;
+    transition:filter .28s ease,opacity .28s ease,box-shadow .28s ease,transform .2s ease}
+  .tcell.dim{filter:brightness(.55) saturate(.62);opacity:.9;transform:scale(.985)}
+  .tcell.hl{z-index:3;box-shadow:0 0 0 3px #FFE9A8,0 0 18px 5px rgba(255,205,74,.92),inset 0 2px 0 rgba(255,255,255,.30),inset 0 -3px 0 rgba(0,0,0,.14);animation:hlPulse 1.15s ease-in-out infinite}
+  @keyframes hlPulse{0%,100%{transform:scale(1.03)}50%{transform:scale(1.075)}}
+  .tcell svg.tpanda{width:80%;height:80%;display:block;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.18));animation:pop .36s cubic-bezier(.2,1.5,.4,1) both}
+  .tcell svg.tx{width:52%;height:52%;display:block;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18));animation:popx .28s cubic-bezier(.2,1.5,.4,1) both}
+  @keyframes pop{0%{transform:scale(.35) rotate(-8deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+  @keyframes popx{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+  .tcell .tring{position:absolute;inset:-5px;border-radius:18px;pointer-events:none;border:3px solid rgba(255,255,255,.9);opacity:0;animation:ring .55s ease-out both}
+  @keyframes ring{0%{transform:scale(.82);opacity:.95}100%{transform:scale(1.18);opacity:0}}
+  .tut-board.win .tcell svg.tpanda{animation:winBounce .7s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes winBounce{0%{transform:scale(1)}35%{transform:scale(1.22) rotate(-6deg)}70%{transform:scale(.94) rotate(3deg)}100%{transform:scale(1) rotate(0)}}
+  .tut-act{display:none;align-items:center;justify-content:center;gap:6px;font-size:13.5px;font-weight:900;color:#C26A12;letter-spacing:.3px;min-height:22px;text-align:center}
+  .tut-nudge{min-height:18px;font-size:12.5px;font-weight:800;color:#D2452F;text-align:center;opacity:0;transition:opacity .18s}
+  .tut-nudge.show{opacity:1}
+  .tut-foot{display:flex;flex-direction:column;align-items:center;gap:10px;padding-bottom:2px}
+  .tut-btn{position:relative;min-width:200px;max-width:100%;border:none;cursor:pointer;padding:14px 38px;border-radius:999px;color:#fff;font-family:inherit;font-size:20px;font-weight:900;letter-spacing:3px;line-height:1.2;
+    background:linear-gradient(180deg,#FFC24A 0%,#F59A12 100%);text-shadow:0 1px 0 rgba(160,80,0,.28);
+    box-shadow:0 5px 0 #D97F06,0 10px 20px rgba(245,154,18,.32);animation:okPulse 1.9s ease-in-out infinite;transition:transform .08s ease;user-select:none}
+  .tut-btn:active{transform:translateY(3px)}
+  .tut-btn[disabled]{opacity:.6;animation:none}
+  .tut-btn.go{background:linear-gradient(180deg,#4CC46B 0%,#2FA14E 100%);box-shadow:0 5px 0 #1F7A39,0 10px 20px rgba(47,161,78,.32);animation:none}
+  @keyframes okPulse{0%,100%{box-shadow:0 5px 0 #D97F06,0 10px 20px rgba(245,154,18,.30),0 0 0 0 rgba(245,166,35,.36)}50%{box-shadow:0 5px 0 #D97F06,0 10px 22px rgba(245,154,18,.40),0 0 0 12px rgba(245,166,35,0)}}
+  .tut-dots{display:flex;gap:6px;align-items:center;justify-content:center;height:8px;flex-wrap:wrap}
+  .tut-dots i{width:7px;height:7px;border-radius:50%;background:#E4D8CA;transition:all .25s ease}
+  .tut-dots i.done{background:#F2C479}
+  .tut-dots i.on{width:20px;border-radius:8px;background:#F5A623}
+  @media (max-height:700px){
+    .tut-stage{gap:7px}
+    .tut-card{min-height:76px;padding:9px 14px 8px}
+    .tut-t{font-size:16px}
+    .tut-s{font-size:12.5px}
+    .tut-btn{padding:11px 34px;font-size:18px}
+  }
 </style>
 </head>
 <body>
@@ -1255,6 +1337,7 @@
     <button class="icon-btn" id="btnBack" aria-label="返回">
       <svg viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
+    <button class="icon-btn h-help" id="btnHelp" aria-label="玩法说明" title="玩法说明">?</button>
     </div>
     <div class="hud-mid">
       <div class="stat"><div class="lb" id="lbLv">关卡</div><div class="vl" id="lvNo">1</div><div class="lvstar" id="lvStars"></div></div>
@@ -1439,8 +1522,53 @@
       <div id="helpHands"></div>
       <div class="help-sec">基本规则</div>
       <div class="help-rules" id="helpRules"></div>
+      <div class="help-sec" id="helpToolsSec">道具与工具</div>
+      <div class="help-tools" id="helpTools"></div>
       <div class="help-foot">每关有 3 颗心，放错位置扣 1 颗；再点一下已画的 ✕ 可以取消。</div>
       <button class="btn gold help-ok" id="helpOk">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- 玩法说明选择（首页 / 对局的问号）：规则概览（一张卡片）或互动教学（动手流程） -->
+<div class="scrim" id="scrimLearn">
+  <div class="learn-card">
+    <div class="learn-title" id="learnTitle">玩法说明</div>
+    <button class="learn-opt" id="learnHelp">
+      <span class="learn-ic">?</span>
+      <span class="learn-tx"><b>规则概览</b><small>一张卡片看完手势与规则</small></span>
+      <span class="learn-arrow">›</span>
+    </button>
+    <button class="learn-opt" id="learnTut">
+      <span class="learn-ic" id="learnTutIco"></span>
+      <span class="learn-tx"><b>互动教学</b><small>跟着提示动手试一遍</small></span>
+      <span class="learn-arrow">›</span>
+    </button>
+    <button class="learn-cancel" id="learnCancel">取消</button>
+  </div>
+</div>
+
+<!-- 互动教学（独立覆盖层，不占关卡）：规则步骤点「明白了」看效果，操作步骤必须亲手做对才进入下一步 -->
+<div id="tut" role="dialog" aria-modal="true" aria-label="互动教学">
+  <div class="tut-stage">
+    <div class="tut-head">
+      <button class="icon-btn" id="tutClose" aria-label="退出教学">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+      <div class="tut-title">互动教学</div>
+      <button class="tut-redo" id="tutRedo">↻ 重看</button>
+    </div>
+    <div class="tut-card" aria-live="polite">
+      <div class="tut-t" id="tutT"></div>
+      <div class="tut-s" id="tutS"></div>
+      <div class="tut-tip" id="tutTip" hidden></div>
+    </div>
+    <div class="tut-board" id="tutBoard" aria-label="4×4 教学棋盘"></div>
+    <div class="tut-nudge" id="tutNudge"></div>
+    <div class="tut-foot">
+      <div class="tut-act" id="tutAct"></div>
+      <button class="tut-btn" id="tutBtn" type="button">明白了</button>
+      <div class="tut-dots" id="tutDots"></div>
     </div>
   </div>
 </div>
@@ -1856,6 +1984,54 @@ const I18N_EN={
   "色块上叠加不同图案，方便色弱玩家区分":"Adds distinct patterns to each color block for color-blind players",
   "色盲模式已开启：色块上叠加了不同图案":"Colorblind mode on — patterns added to each color block",
   "已关闭色盲模式":"Colorblind mode off",
+  /* ---- 玩法说明选择 / 互动教学 ---- */
+  "玩法说明":"How to Play",
+  "规则概览":"Rules at a Glance",
+  "一张卡片看完手势与规则":"All gestures and rules on one card",
+  "互动教学":"Interactive Tutorial",
+  "跟着提示动手试一遍":"Follow the prompts and try it hands-on",
+  "退出教学":"Exit tutorial",
+  "4×4 教学棋盘":"4×4 tutorial board",
+  "道具与工具":"Props & Tools",
+  "熊猫道具":"Panda prop",
+  "直接落一只熊猫，不扣心":"Places a panda for you, no heart lost",
+  "提示灯泡":"Hint bulb",
+  "告诉你哪格能排除、为什么":"Tells you which cell can be ruled out and why",
+  "只做草稿笔记，不判对错":"Draft notes only, no right/wrong checks",
+  "明白了":"Got it",
+  "回到游戏":"Back to Game",
+  "去玩一局":"Play a Level",
+  "↻ 重看":"↻ Replay",
+  "要快速点两下哦":"Tap twice quickly",
+  "快速点两下闪光的那格":"Quickly double-tap the glowing cell",
+  "点一下闪光的那格":"Tap the glowing cell",
+  "再点一下那格，把 ✕ 擦掉":"Tap it again to erase the ✕",
+  "按住闪光的一排横着滑过去":"Press and drag across the glowing row",
+  "规则 · 每行、每列、每块颜色各一只":"Rule · One per row, column, and color",
+  "每一<b>行</b>、每一<b>列</b>、每一块<b>颜色</b>里，都恰好住着一只熊猫。看棋盘——":"Each <b>row</b>, each <b>column</b>, and each <b>color block</b> holds exactly one panda. Watch the board —",
+  "操作 · 双击放一只熊猫":"Try it · Double-tap to place a panda",
+  "右下角深绿这块<b>只有这一格</b>，它一定住着熊猫。<br>在<b>闪光那格</b>快速点两下（双击）试试！":"The dark green block at bottom right has <b>only this one cell</b>, so it must hold a panda.<br>Quickly tap the <b>glowing cell</b> twice (double-tap)!",
+  "操作 · 单击画 ✕ 排除":"Try it · Tap to mark ✕",
+  "熊猫<b>周围和同行同列</b>都不能再住熊猫。<br>在闪光那格<b>单击</b>一下，画个 ✕ 把它排除。":"No other panda can sit <b>around it or in its row/column</b>.<br><b>Tap</b> the glowing cell once to rule it out with ✕.",
+  "操作 · 再点一下擦掉 ✕":"Try it · Tap again to erase ✕",
+  "画错了也没关系：<b>再点一下</b>同一格，✕ 就会擦掉。试试看。":"Mistakes are fine: <b>tap the same cell again</b> and the ✕ is erased. Try it.",
+  "操作 · 按住拖动，一排一起画 ✕":"Try it · Press and drag to mark a row",
+  "按住第 3 行闪光的一格，<b>横着滑过这三格</b>，一次画满 ✕。":"Press one glowing cell in row 3 and <b>slide across all three</b> to mark them with ✕ at once.",
+  "规则 · 熊猫四周不能再有熊猫":"Rule · No panda next to another",
+  "上下左右和四个<b>斜角</b>都不行。看，它周围剩下的格子也全部画上 ✕。":"Not up, down, left, right, or on any <b>diagonal</b>. See: the remaining cells around it get ✕ too.",
+  "规则 · 同行同列也不能有第二只":"Rule · No second panda in a row or column",
+  "同一行、同一列只能有一只熊猫。把同行、同列的空格也画上 ✕。":"Only one panda per row and per column. The other cells in its row and column get ✕ too.",
+  "操作 · 双击放第二只熊猫":"Try it · Double-tap to place the second panda",
+  "粉红色这块只剩这一格没被排除，它一定住着熊猫。<b>双击</b>闪光那格！":"Only this cell of the pink block is left — it must hold a panda. <b>Double-tap</b> the glowing cell!",
+  "小提示 · 卡住了就点灯泡":"Tip · Stuck? Tap the bulb",
+  "实在推不出来时，点底部的灯泡会告诉你哪一格能确定，并说明原因。看这个例子：":"When you get stuck, the bulb at the bottom shows which cell can be decided and why. Here's an example:",
+  "第 2 行只剩这一格了，熊猫一定在这里。":"Row 2 has only this cell left — a panda must be here.",
+  "操作 · 双击放第三只熊猫":"Try it · Double-tap to place the third panda",
+  "第 2 行只剩这一格了。<b>双击</b>闪光那格，放下第三只熊猫。":"Row 2 has only this cell left. <b>Double-tap</b> the glowing cell to place the third panda.",
+  "操作 · 双击放最后一只熊猫":"Try it · Double-tap for the last panda",
+  "最后一格，<b>双击</b>它，四只熊猫就齐啦！":"The last cell — <b>double-tap</b> it and all four pandas are home!",
+  "太棒了！你已经掌握基本玩法":"Great job! You know the basics",
+  "四只熊猫全部找到：每行、每列、每块颜色各一只，互不相邻。<br>开局卡住了，就点灯泡提示。":"All four pandas found: one per row, column, and color block, none touching.<br>Stuck in a level? Tap the bulb for a hint.",
   /* ---- 背景音乐 ---- */
   "背景音乐":"Music",
   "温馨谜题 1":"Cozy Puzzle 1",
@@ -2186,8 +2362,8 @@ function generate(n){
    难度分 score 来自离线「人类推理求解器」的实测（LEVEL_BANK 的 d = score×100）：
    只允许玩家也会用的基础推理（唯一候选 + 色块-行列锁定排除），记录卡住后要「假设」几层、试多少分支。
    星级按 score 分档，每一段（每 10 关）内部再按 score 从易到难排：
-     · 3★ 入门（score < 7.2）：纯逻辑或至多一步假设。第 1~3 关 4×4/5×5/6×6 教学、第 4 关 6×6 标记教学；
-       第 5~8 关 6×6/7×7；之后每段的 3★ 固定是 9×9（或 8×8）的纯逻辑题 —— 棋盘大但不烧脑，用来喘口气。
+     · 3★ 入门（score < 7.2）：纯逻辑或至多一步假设。第 1~4 关是 4×4 / 5×5 / 6×6 的新手小盘（普通关，不再承担演示教学；
+       玩法教学已独立成「互动教学」，从首页/对局的问号进入）；第 5~8 关 6×6/7×7；之后每段的 3★ 固定是 9×9（或 8×8）的纯逻辑题 —— 棋盘大但不烧脑，用来喘口气。
      · 4★ 进阶（7.2 ≤ score < 11）：需要 1~3 层假设推理，9×9 / 10×10 / 8×8 混排，每段 6 关逐关变难。
      · 5★ 挑战（score ≥ 11）：第 1~60 关每逢 10 的倍数关（10/20/30/40/50/60），固定 10×10，
        且是全库推理最深的 6 道题，按难度分从易到难：11.07 → 11.64 → 12.30 → 12.92 → 14.79 → 17.57。
@@ -2197,10 +2373,10 @@ const LEVEL_COUNT=60;
 /* [边长n, 难度星, 题库下标(9×9 库 0~16 为原题库、17~31 为新增纯逻辑/中档题；教学关 -1), 对称变换(0~7), 教学标记] */
 const LEVEL_PLAN=[
   /* ── 第 1 段 · 第 1~10 关 ── */
-  [ 4,3,-1,0,'t1'],  /* L1  3★ 4×4    教学关 */
-  [ 5,3,-1,0,'t2'],  /* L2  3★ 5×5    教学关 */
-  [ 6,3,-1,0,'t3'],  /* L3  3★ 6×6    教学关 */
-  [ 6,3, 0,0,'c4'],  /* L4  3★ 6×6    标记模式教学 */
+  [ 4,3, 0,0,''],  /* L1  3★ 4×4    普通关（新手小盘） */
+  [ 5,3, 0,0,''],  /* L2  3★ 5×5    普通关 */
+  [ 6,3, 3,0,''],  /* L3  3★ 6×6    普通关 */
+  [ 6,3, 1,0,''],  /* L4  3★ 6×6    普通关 */
   [ 6,3, 5,0,''],  /* L5  3★ 6×6 */
   [ 7,3, 0,0,''],  /* L6  3★ 7×7 */
   [ 7,3, 6,0,''],  /* L7  3★ 7×7 */
@@ -2542,9 +2718,8 @@ function transformLevel(base,n,k){
   }
   return {n,sol,region,unique:true,fromBank:true};
 }
-/* 教学关（第 1~3 关）专用简单谜题：每关都带「一整块颜色只有一格」的色块，
-   一眼就能确定那只熊猫，其余位置也能一路靠「某行/列/色块只剩一个候选」推完，
-   不再从题库随取导致开局太难。 */
+/* 互动教学专用棋盘（TUTORIAL_PUZZLES[1]）：4×4，右下深绿块只有 (3,2) 一格，
+   解 (0,1)(1,3)(2,0)(3,2)；教学覆盖层直接读它，不再占用任何关卡。 */
 const TUTORIAL_PUZZLES={
   1:{n:4,sol:[1,3,0,2],
      region:[[0,0,0,0],
@@ -4044,16 +4219,326 @@ function helpHandsHTML(){
     :(v==='x'?`<i style="background:#3E7BD9">✕</i>`:`<i style="background:#8AD467"></i>`);
   return HELP_HANDS.map(h=>`<div class="help-hand"><div class="hdemo">${h.d.map(cell).join('')}</div><div class="hh-t"><b>${t(h.b)}</b> ${t(h.t)}</div></div>`).join('');
 }
+function helpToolsHTML(){
+  const rows=[
+    {i:SVG_PANDA,b:t('熊猫道具'),d:t('直接落一只熊猫，不扣心')},
+    {i:SVG_BULB,b:t('提示灯泡'),d:t('告诉你哪格能排除、为什么')},
+    {i:SVG_NOTE,b:t('标记模式'),d:t('只做草稿笔记，不判对错')}
+  ];
+  return rows.map(r=>`<div class="help-tool"><span class="ht-ic">${r.i}</span><span><b>${r.b}</b>${r.d}</span></div>`).join('');
+}
 function renderHelp(){
   $('helpHands').innerHTML=helpHandsHTML();
   $('helpRules').innerHTML=rulesHTML();
+  $('helpTools').innerHTML=helpToolsHTML();
   if(LANG==='en')i18nDom($('scrimHelp'));
 }
 function openHelp(){
   renderHelp();
   $('scrimHelp').classList.add('show');
 }
-function closeHelp(){ $('scrimHelp').classList.remove('show'); }
+/* 关闭概览：若此前在对局中（问号暂停了计时），回到对局继续计时 */
+function closeHelp(){ $('scrimHelp').classList.remove('show'); learnResume(); }
+
+/* ================= 玩法说明入口（首页 / 对局的问号） =================
+   不再直接弹大卡片：先让玩家选「规则概览」（一张卡片看完）或「互动教学」（动手流程）。 */
+let learnPaused=false;
+function learnPause(){
+  if(learnPaused) return;
+  if($('scrGame').classList.contains('on')&&state.level&&!state.over&&!state.won){ stopTimer(); learnPaused=true; }
+}
+function learnResume(){
+  if(!learnPaused) return;
+  learnPaused=false;
+  if($('scrGame').classList.contains('on')&&state.level&&!state.over&&!state.won&&!state.hint) startTimer();
+}
+function openLearn(){
+  learnPause();
+  $('scrimLearn').classList.add('show');
+}
+function closeLearn(){ $('scrimLearn').classList.remove('show'); learnResume(); }
+function learnHelpGo(){ $('scrimLearn').classList.remove('show'); openHelp(); }
+function learnTutGo(){ $('scrimLearn').classList.remove('show'); startTut(); }
+
+/* ================= 互动教学（独立于关卡的 4×4 教学流程） =================
+   · 固定 4×4 教学盘（与 TUTORIAL_PUZZLES[1] 同一布局），自带状态机：不读关卡、不写存档/进度/连胜/排行；
+   · 规则类步骤：点「明白了」→ 棋盘演示效果 → 自动进入下一步；
+   · 操作类步骤：按钮隐藏，玩家必须亲手做到（双击放熊猫 / 单击画✕ / 再点擦除 / 按住拖动一排✕）才进入下一步。 */
+const TUT_REG=[[0,0,0,0],[0,1,1,1],[2,2,2,1],[2,2,3,1]];
+const TUT_COL=['#22B4CC','#8AD467','#E05297','#2FA14E'];
+const TUT_PANDA='<svg class="tpanda" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
+  +'<circle cx="23" cy="24" r="15" fill="#232323"/><circle cx="77" cy="24" r="15" fill="#232323"/>'
+  +'<ellipse cx="50" cy="55" rx="38" ry="34" fill="#FFFFFF"/>'
+  +'<ellipse cx="32" cy="50" rx="12" ry="15" fill="#232323" transform="rotate(-18 32 50)"/>'
+  +'<ellipse cx="68" cy="50" rx="12" ry="15" fill="#232323" transform="rotate(18 68 50)"/>'
+  +'<ellipse cx="32" cy="50" rx="6.4" ry="7.2" fill="#FFFFFF"/><ellipse cx="68" cy="50" rx="6.4" ry="7.2" fill="#FFFFFF"/>'
+  +'<circle cx="33" cy="50" r="3.6" fill="#111"/><circle cx="69" cy="50" r="3.6" fill="#111"/>'
+  +'<circle cx="34.5" cy="48.4" r="1.5" fill="#fff"/><circle cx="70.5" cy="48.6" r="1.5" fill="#fff"/>'
+  +'<ellipse cx="19" cy="64" rx="7" ry="4.2" fill="#FF9DB6" opacity=".8"/><ellipse cx="81" cy="64" rx="7" ry="4.2" fill="#FF9DB6" opacity=".8"/>'
+  +'<ellipse cx="50" cy="62" rx="5.2" ry="3.6" fill="#232323"/>'
+  +'<path d="M42.5 70 Q50 78 57.5 70" fill="none" stroke="#232323" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const TUT_X='<svg class="tx" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/></svg>';
+let tutOpen=false,tutGrid=null,tutStep=0,tutBusy=false,tutToken=0,tutLastTap=null,tutTapTm=null,tutPt=null,tutNudgeTm=null,tutInGame=false;
+
+function tutSleep(ms,tk){return new Promise(r=>setTimeout(()=>r(tk===undefined||tk===tutToken),ms));}
+function tutBuild(){
+  const b=$('tutBoard');b.innerHTML='';tutGrid=[];
+  for(let r=0;r<4;r++){
+    tutGrid.push([]);
+    for(let c=0;c<4;c++){
+      const el=document.createElement('div');
+      el.className='tcell';el.style.setProperty('--c',TUT_COL[TUT_REG[r][c]]);
+      el.dataset.r=r;el.dataset.c=c;
+      b.appendChild(el);
+      tutGrid[r].push({el,panda:false,x:false});
+    }
+  }
+}
+function tutFocus(list){
+  const set=new Set((list||[]).map(p=>p[0]+','+p[1])),any=set.size>0;
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+    const g=tutGrid&&tutGrid[r]&&tutGrid[r][c];if(!g)continue;
+    const on=set.has(r+','+c);
+    g.el.classList.toggle('hl',on);g.el.classList.toggle('dim',any&&!on);
+  }
+}
+function tutPutPanda(r,c){
+  const g=tutGrid[r][c];if(!g)return;
+  g.panda=true;g.x=false;g.el.classList.remove('hl');
+  g.el.innerHTML=TUT_PANDA+'<i class="tring"></i>';
+  setTimeout(()=>{const rg=g.el.querySelector('.tring');if(rg&&rg.parentNode)rg.parentNode.removeChild(rg)},620);
+}
+function tutPutXNow(r,c){
+  const g=tutGrid[r][c];if(!g||g.panda||g.x)return false;
+  g.x=true;g.el.innerHTML=TUT_X;return true;
+}
+async function tutPutXSeq(list,tk){
+  for(const [r,c] of list){ if(!tutPutXNow(r,c))continue; if(!await tutSleep(120,tk))return false; }
+  return true;
+}
+function tutHideTip(){const e=$('tutTip');e.hidden=true;e.innerHTML='';}
+function tutShowTip(txt){const e=$('tutTip');e.innerHTML=SVG_BULB+'<span>'+txt+'</span>';e.hidden=false;}
+function tutNudge(msg){
+  const e=$('tutNudge');if(!e)return;
+  e.textContent=msg||'';e.classList.add('show');
+  clearTimeout(tutNudgeTm);tutNudgeTm=setTimeout(()=>e.classList.remove('show'),1500);
+}
+
+/* 12 步：0/5/6/8 是「规则/说明」类（点明白了看效果），1/2/3/4/7/9/10 是操作类（必须亲手做），11 是完成 */
+const TUT_STEPS=[
+  {t:'规则 · 每行、每列、每块颜色各一只',
+   s:'每一<b>行</b>、每一<b>列</b>、每一块<b>颜色</b>里，都恰好住着一只熊猫。看棋盘——',
+   run:async tk=>{
+     for(let r=0;r<4;r++){ tutFocus([[r,0],[r,1],[r,2],[r,3]]); if(!await tutSleep(170,tk))return; }
+     for(let c=0;c<4;c++){ tutFocus([[0,c],[1,c],[2,c],[3,c]]); if(!await tutSleep(170,tk))return; }
+     for(let g=0;g<4;g++){ const cs=[]; for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(TUT_REG[r][c]===g)cs.push([r,c]); tutFocus(cs); if(!await tutSleep(260,tk))return; }
+     tutFocus([]); await tutSleep(220,tk);
+   }},
+  {t:'操作 · 双击放一只熊猫',
+   s:'右下角深绿这块<b>只有这一格</b>，它一定住着熊猫。<br>在<b>闪光那格</b>快速点两下（双击）试试！',
+   act:'dbl',target:[[3,2]],hl:[[3,2]],wait:'快速点两下闪光的那格',
+   do:async tk=>{ tutPutPanda(3,2); await tutSleep(560,tk); }},
+  {t:'操作 · 单击画 ✕ 排除',
+   s:'熊猫<b>周围和同行同列</b>都不能再住熊猫。<br>在闪光那格<b>单击</b>一下，画个 ✕ 把它排除。',
+   act:'tap',target:[[3,3]],hl:[[3,3]],wait:'点一下闪光的那格',
+   do:async tk=>{ tutPutXNow(3,3); await tutSleep(520,tk); }},
+  {t:'操作 · 再点一下擦掉 ✕',
+   s:'画错了也没关系：<b>再点一下</b>同一格，✕ 就会擦掉。试试看。',
+   act:'untap',target:[[3,3]],hl:[[3,3]],wait:'再点一下那格，把 ✕ 擦掉',
+   do:async tk=>{ const g=tutGrid[3][3]; if(g){g.x=false;g.el.innerHTML='';} await tutSleep(480,tk); }},
+  {t:'操作 · 按住拖动，一排一起画 ✕',
+   s:'按住第 3 行闪光的一格，<b>横着滑过这三格</b>，一次画满 ✕。',
+   act:'drag',dragRow:2,dragCols:[1,2,3],hl:[[2,1],[2,2],[2,3]],wait:'按住闪光的一排横着滑过去',
+   do:async tk=>{ await tutSleep(460,tk); }},
+  {t:'规则 · 熊猫四周不能再有熊猫',
+   s:'上下左右和四个<b>斜角</b>都不行。看，它周围剩下的格子也全部画上 ✕。',
+   run:async tk=>{
+     tutFocus([[2,1],[2,2],[2,3],[3,1],[3,3]]); if(!await tutSleep(320,tk))return;
+     if(!await tutPutXSeq([[3,1],[3,3]],tk))return;
+     if(!await tutSleep(460,tk))return; tutFocus([]); await tutSleep(180,tk);
+   }},
+  {t:'规则 · 同行同列也不能有第二只',
+   s:'同一行、同一列只能有一只熊猫。把同行、同列的空格也画上 ✕。',
+   run:async tk=>{
+     const cs=[[3,0],[0,2],[1,2]]; tutFocus(cs); if(!await tutSleep(320,tk))return;
+     if(!await tutPutXSeq(cs,tk))return;
+     if(!await tutSleep(420,tk))return; tutFocus([]); await tutSleep(180,tk);
+   }},
+  {t:'操作 · 双击放第二只熊猫',
+   s:'粉红色这块只剩这一格没被排除，它一定住着熊猫。<b>双击</b>闪光那格！',
+   act:'dbl',target:[[2,0]],hl:[[2,0]],wait:'快速点两下闪光的那格',
+   do:async tk=>{
+     tutPutPanda(2,0); if(!await tutSleep(280,tk))return;
+     tutFocus([[0,0],[1,0],[1,1]]); if(!await tutPutXSeq([[0,0],[1,0],[1,1]],tk))return;
+     if(!await tutSleep(420,tk))return; tutFocus([]); await tutSleep(160,tk);
+   }},
+  {t:'小提示 · 卡住了就点灯泡',
+   s:'实在推不出来时，点底部的灯泡会告诉你哪一格能确定，并说明原因。看这个例子：',
+   run:async tk=>{
+     tutFocus([[1,3]]); tutShowTip(t('第 2 行只剩这一格了，熊猫一定在这里。'));
+     await tutSleep(1900,tk); if(tk!==tutToken)return;
+     tutFocus([]); await tutSleep(180,tk);
+   }},
+  {t:'操作 · 双击放第三只熊猫',
+   s:'第 2 行只剩这一格了。<b>双击</b>闪光那格，放下第三只熊猫。',
+   act:'dbl',target:[[1,3]],hl:[[1,3]],wait:'快速点两下闪光的那格',
+   do:async tk=>{
+     tutPutPanda(1,3); if(!await tutSleep(280,tk))return;
+     tutFocus([[0,3]]); if(!await tutPutXSeq([[0,3]],tk))return;
+     if(!await tutSleep(420,tk))return; tutFocus([]); await tutSleep(160,tk);
+   }},
+  {t:'操作 · 双击放最后一只熊猫',
+   s:'最后一格，<b>双击</b>它，四只熊猫就齐啦！',
+   act:'dbl',target:[[0,1]],hl:[[0,1]],wait:'快速点两下闪光的那格',
+   do:async tk=>{ tutPutPanda(0,1); $('tutBoard').classList.add('win'); await tutSleep(800,tk); }},
+  {t:'太棒了！你已经掌握基本玩法',
+   s:'四只熊猫全部找到：每行、每列、每块颜色各一只，互不相邻。<br>开局卡住了，就点灯泡提示。',
+   final:true}
+];
+
+function tutRender(){
+  const st=TUT_STEPS[tutStep];
+  $('tutT').innerHTML=t(st.t);
+  $('tutS').innerHTML=t(st.s);
+  tutHideTip();
+  $('tutDots').innerHTML=TUT_STEPS.map((_,i)=>`<i class="${i===tutStep?'on':(i<tutStep?'done':'')}"></i>`).join('');
+  const btn=$('tutBtn'),act=$('tutAct');
+  if(st.final){
+    btn.style.display='';btn.disabled=false;btn.classList.add('go');
+    btn.textContent=tutInGame?t('回到游戏'):t('去玩一局');
+    act.style.display='none';
+  }else if(st.act){
+    btn.style.display='none';
+    act.style.display='flex';
+    act.innerHTML='<span>👆</span>'+t(st.wait);
+  }else{
+    btn.style.display='';btn.disabled=tutBusy;btn.classList.remove('go');
+    btn.textContent=t('明白了');
+    act.style.display='none';
+  }
+  tutFocus(st.hl||[]);
+}
+function tutReset(){
+  tutToken++;tutStep=0;tutBusy=false;tutLastTap=null;tutPt=null;
+  clearTimeout(tutTapTm);clearTimeout(tutNudgeTm);
+  $('tutBoard').classList.remove('win');
+  $('tutNudge').classList.remove('show');$('tutNudge').textContent='';
+  tutBuild();tutRender();
+}
+function startTut(){
+  learnPause();tutInGame=learnPaused;
+  $('scrimLearn').classList.remove('show');
+  $('scrimHelp').classList.remove('show');
+  $('tut').classList.add('show');
+  tutOpen=true;
+  tutReset();
+}
+function closeTut(go){
+  const wasGame=tutInGame;
+  tutToken++;tutOpen=false;tutBusy=false;tutLastTap=null;tutPt=null;
+  clearTimeout(tutTapTm);
+  $('tut').classList.remove('show');
+  learnResume();
+  if(go&&!wasGame) startLevel('level',Math.min(save.lv||0,LV_CAP-1));
+}
+async function tutOk(){
+  if(tutBusy||!tutOpen) return;
+  const st=TUT_STEPS[tutStep];
+  if(st.final){ closeTut(true); return; }
+  if(st.act) return;
+  tutBusy=true;$('tutBtn').disabled=true;
+  const tk=tutToken;
+  try{ if(st.run) await st.run(tk); }catch(e){}
+  if(tk!==tutToken||!tutOpen) return;
+  tutBusy=false;
+  if(tutStep<TUT_STEPS.length-1){ tutStep++; tutRender(); }
+}
+async function tutActOk(kind){
+  if(tutBusy||!tutOpen) return;
+  const st=TUT_STEPS[tutStep];if(!st||st.act!==kind) return;
+  tutBusy=true;const tk=tutToken;
+  try{ if(st.do) await st.do(tk); }catch(e){}
+  if(tk!==tutToken||!tutOpen) return;
+  if(!await tutSleep(240,tk)) return;
+  tutBusy=false;
+  if(tutStep<TUT_STEPS.length-1){ tutStep++; tutRender(); }
+}
+/* 教学棋盘指针交互：单击 / 双击 / 按住拖动（与正式棋盘手势一致，但只作用于教学盘自己的状态） */
+function tutCellOf(el){return el&&el.closest?el.closest('.tcell'):null;}
+function tutRevertDrag(pt,row,cols){
+  if(!pt||!pt.visited)return;
+  pt.visited.forEach(k=>{
+    const [r,c]=k.split(',').map(Number),g=tutGrid[r]&&tutGrid[r][c];
+    if(g&&g.el.classList.contains('tdragx')&&!g.panda){ g.x=false;g.el.classList.remove('tdragx');g.el.innerHTML=''; }
+  });
+}
+function tutDown(e){
+  if(tutBusy||!tutOpen)return;
+  const st=TUT_STEPS[tutStep];if(!st||!st.act)return;
+  const cell=tutCellOf(e.target);if(!cell)return;
+  e.preventDefault();
+  const r=+cell.dataset.r,c=+cell.dataset.c;
+  try{$('tutBoard').setPointerCapture(e.pointerId)}catch(_){}
+  tutPt={r,c,x:e.clientX,y:e.clientY,moved:false,visited:new Set()};
+  if(st.act==='drag'&&r===st.dragRow&&st.dragCols.includes(c)){
+    const g=tutGrid[r][c];
+    if(g&&!g.panda&&!g.x){ g.x=true;g.el.classList.add('tdragx');g.el.innerHTML=TUT_X;tutPt.visited.add(r+','+c); }
+  }
+}
+function tutMove(e){
+  if(!tutPt||!tutOpen||tutBusy)return;
+  const st=TUT_STEPS[tutStep];if(!st||st.act!=='drag')return;
+  if(Math.hypot(e.clientX-tutPt.x,e.clientY-tutPt.y)>8) tutPt.moved=true;
+  const cell=tutCellOf(document.elementFromPoint(e.clientX,e.clientY));if(!cell)return;
+  const r=+cell.dataset.r,c=+cell.dataset.c;
+  if(r!==st.dragRow||!st.dragCols.includes(c))return;
+  const g=tutGrid[r][c];
+  if(!g||g.panda||g.x)return;
+  g.x=true;g.el.classList.add('tdragx');g.el.innerHTML=TUT_X;tutPt.visited.add(r+','+c);
+}
+function tutUp(e){
+  if(!tutPt||!tutOpen)return;
+  const pt=tutPt;tutPt=null;
+  const st=TUT_STEPS[tutStep];if(!st||!st.act)return;
+  if(st.act==='drag'){
+    const all=st.dragCols.every(c=>pt.visited.has(st.dragRow+','+c));
+    if(all){ tutActOk('drag'); }
+    else{
+      tutRevertDrag(pt,st.dragRow,st.dragCols);
+      if(!pt.moved&&!pt.visited.size) tutNudge(t(st.wait));
+    }
+    return;
+  }
+  if(st.act==='dbl'){
+    const tr=st.target[0];
+    if(pt.r!==tr[0]||pt.c!==tr[1]){ tutNudge(t(st.wait)); return; }
+    const now=performance.now();
+    if(tutLastTap&&tutLastTap.r===pt.r&&tutLastTap.c===pt.c&&now-tutLastTap.t<380){
+      tutLastTap=null;clearTimeout(tutTapTm);tutActOk('dbl');
+    }else{
+      tutLastTap={r:pt.r,c:pt.c,t:now};
+      clearTimeout(tutTapTm);
+      tutTapTm=setTimeout(()=>{
+        if(tutOpen&&tutLastTap&&TUT_STEPS[tutStep].act==='dbl'){ tutNudge(t('要快速点两下哦'));tutLastTap=null; }
+      },430);
+    }
+    return;
+  }
+  if(st.act==='tap'||st.act==='untap'){
+    const tr=st.target[0];
+    if(pt.r!==tr[0]||pt.c!==tr[1]){ tutNudge(t(st.wait)); return; }
+    tutActOk(st.act);
+  }
+}
+function tutCancel(){
+  if(tutPt){ const st=TUT_STEPS[tutStep]; if(st&&st.act==='drag')tutRevertDrag(tutPt,st.dragRow,st.dragCols); }
+  tutPt=null;
+}
+$('tutBoard').addEventListener('pointerdown',tutDown);
+$('tutBoard').addEventListener('pointermove',tutMove);
+$('tutBoard').addEventListener('pointerup',tutUp);
+$('tutBoard').addEventListener('pointercancel',tutCancel);
+$('tutBoard').addEventListener('contextmenu',e=>e.preventDefault());
 /* 关卡信息条已移除：关卡号/尺寸在顶部与首页已展示，规则卡也说明清楚，不再重复占一行 */
 function renderDiff(){}
 
@@ -5135,7 +5620,8 @@ function startLevel(mode,idx){
   clearHint();
   dismissCoach();
   stopRankLive();
-  ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
+  ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe','scrimLearn'].forEach(id=>$(id).classList.remove('show'));
+  if($('tut').classList.contains('show')){ tutToken++;tutOpen=false;$('tut').classList.remove('show'); }
   bgmStarting=true;
   preloadEatArt();                    /* 进关就顺手预下载通关动画（只下一次） */
   state.mode=mode;
@@ -6715,7 +7201,9 @@ function goHome(){
   dismissCoach();                     /* 中途回首页：收起未完成的引导，下次进关还能重看 */
   flushResumeSave();                   /* 返回首页：把当前进度（含用时）落盘，下次进关续上 */
   syncSaveFromLocal();                 /* 其它标签页可能有更新的进度 / 连胜，回首页前同步 */
-  ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe'].forEach(id=>$(id).classList.remove('show'));
+  ['scrimRank','scrimEat','scrimSet','scrimExit','scrimLevels','scrimMe','scrimLearn'].forEach(id=>$(id).classList.remove('show'));
+  if($('tut').classList.contains('show')){ tutToken++;tutOpen=false;$('tut').classList.remove('show'); }
+  learnPaused=false;
   renderHome();showScreen('scrHome');startHomeTick();
 }
 function dailyPlayCount(key){
@@ -6824,7 +7312,16 @@ $('hRank').onclick=()=>{
   showRank('level');
 };
 $('hSet').onclick=openSet;
-$('hHelp').onclick=openHelp;
+$('hHelp').onclick=openLearn;
+$('btnHelp').onclick=openLearn;
+$('learnTutIco').innerHTML=MINI_PANDA;
+$('learnHelp').onclick=learnHelpGo;
+$('learnTut').onclick=learnTutGo;
+$('learnCancel').onclick=closeLearn;
+$('scrimLearn').onclick=e=>{if(e.target===$('scrimLearn'))closeLearn()};
+$('tutBtn').onclick=tutOk;
+$('tutClose').onclick=()=>closeTut(false);
+$('tutRedo').onclick=tutReset;
 $('helpOk').onclick=closeHelp;
 $('scrimHelp').onclick=e=>{if(e.target===$('scrimHelp'))closeHelp()};
 $('swCb').onclick=toggleCb;
@@ -6971,7 +7468,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2027-01-01T19:26+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-01T21:12+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
