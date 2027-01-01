@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>胖达趣味数独 · 玩法演示</title>
+<style>
+  :root{
+    --bg:#F4EFE9; --ink:#4A3728; --ink2:#8A7566; --ink3:#B8A898;
+    --card:#FFFFFF; --line:#E9D9C6; --slab:#E3D9CD;
+    --gold:#F5A623; --gold-d:#D97F06; --gold-l:#FFC24A;
+    --accent:#E2532C; --green:#2FA14E;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--ink); min-height:100dvh;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:radial-gradient(120% 70% at 50% 0%,#FFF9EE 0%,#F6EFE4 55%,#F0E8DD 100%);
+    display:flex; align-items:stretch; justify-content:center;
+  }
+  .stage{
+    width:min(100vw,430px); min-height:100dvh;
+    padding:12px 18px calc(16px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:10px;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .top{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:34px}
+  .brand{display:flex; align-items:center; gap:8px; min-width:0}
+  .logo{font-weight:900; font-size:17px; letter-spacing:.4px; color:#8B4A2B; line-height:1}
+  .logo b{color:var(--gold); font-weight:900}
+  .tag{font-size:11px; font-weight:800; color:#8A7566; background:#F1E4D3; border-radius:999px; padding:3px 9px; letter-spacing:.5px; white-space:nowrap}
+  .restart{
+    border:1.5px solid #E4D5C4; background:rgba(255,255,255,.7); color:#8A7566;
+    font-size:12.5px; font-weight:800; border-radius:999px; padding:6px 12px; cursor:pointer;
+    font-family:inherit; flex-shrink:0;
+  }
+  .restart:active{transform:scale(.96)}
+
+  /* ---------- 主区 ---------- */
+  .main{flex:1; display:flex; flex-direction:column; justify-content:center; gap:14px; min-height:0}
+
+  /* 说明卡 */
+  .guide{
+    background:var(--card); border:2px solid var(--line); border-radius:18px;
+    padding:13px 16px 12px; text-align:center;
+    box-shadow:0 4px 0 rgba(120,90,60,.07);
+    min-height:96px; display:flex; flex-direction:column; justify-content:center; gap:5px;
+  }
+  .g-title{font-size:clamp(16px,4.8vw,19px); font-weight:900; line-height:1.35; color:var(--ink); letter-spacing:.2px}
+  .g-title em{font-style:normal; color:var(--accent)}
+  .g-title .rule{display:block; font-size:.78em; color:var(--ink2); font-weight:900; letter-spacing:1px; margin-bottom:1px}
+  .g-sub{font-size:13.5px; font-weight:700; color:var(--ink2); line-height:1.5}
+  .g-tip{
+    display:flex; align-items:center; gap:8px; text-align:left;
+    margin-top:7px; padding:8px 10px; border-radius:12px;
+    background:#FFF6E0; border:1.5px dashed #F0C472; color:#8A5410;
+    font-size:13px; font-weight:800; line-height:1.4;
+    animation:tipIn .3s ease-out both;
+  }
+  .g-tip[hidden]{display:none}
+  .g-tip svg{width:22px; height:22px; flex-shrink:0; display:block}
+  @keyframes tipIn{from{opacity:0; transform:translateY(-4px)} to{opacity:1; transform:none}}
+
+  /* 棋盘 */
+  .board{
+    width:100%; aspect-ratio:1/1; padding:8px; gap:7px;
+    display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr);
+    background:var(--slab); border-radius:20px;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.04), 0 6px 18px rgba(120,90,60,.10);
+  }
+  .cell{
+    position:relative; border-radius:14px; background:var(--c);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.30), inset 0 -3px 0 rgba(0,0,0,.14), 0 1px 0 rgba(0,0,0,.08);
+    display:flex; align-items:center; justify-content:center;
+    transition:filter .28s ease, opacity .28s ease, box-shadow .28s ease, transform .2s ease;
+    /* 亮色角色上叠一点顶部渐变，和游戏里的键帽格一致 */
+    background-image:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%);
+    background-size:100% 100%; overflow:visible;
+  }
+  .cell.dim{filter:brightness(.55) saturate(.62); opacity:.9; transform:scale(.985)}
+  .cell.hl{
+    z-index:3; transform:scale(1.035);
+    box-shadow:0 0 0 3px #FFE9A8, 0 0 18px 5px rgba(255,205,74,.92), inset 0 2px 0 rgba(255,255,255,.30), inset 0 -3px 0 rgba(0,0,0,.14);
+    animation:hlPulse 1.15s ease-in-out infinite;
+  }
+  @keyframes hlPulse{0%,100%{transform:scale(1.03)} 50%{transform:scale(1.075)}}
+
+  .cell svg.panda{
+    width:78%; height:78%; display:block; pointer-events:none;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.18));
+    animation:pop .36s cubic-bezier(.2,1.5,.4,1) both;
+  }
+  .cell svg.x{
+    width:52%; height:52%; display:block; pointer-events:none;
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.18));
+    animation:popx .28s cubic-bezier(.2,1.5,.4,1) both;
+  }
+  @keyframes pop{0%{transform:scale(.35) rotate(-8deg); opacity:0} 60%{opacity:1} 100%{transform:scale(1) rotate(0); opacity:1}}
+  @keyframes popx{0%{transform:scale(.4); opacity:0} 100%{transform:scale(1); opacity:1}}
+  .cell .ring{
+    position:absolute; inset:-5px; border-radius:18px; pointer-events:none;
+    border:3px solid rgba(255,255,255,.9); opacity:0;
+    animation:ring .55s ease-out both;
+  }
+  @keyframes ring{0%{transform:scale(.82); opacity:.95} 100%{transform:scale(1.18); opacity:0}}
+
+  .board.win .cell svg.panda{animation:winBounce .7s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes winBounce{0%{transform:scale(1)} 35%{transform:scale(1.22) rotate(-6deg)} 70%{transform:scale(.94) rotate(3deg)} 100%{transform:scale(1) rotate(0)}}
+
+  /* 底部按钮 */
+  .foot{display:flex; flex-direction:column; align-items:center; gap:12px}
+  .ok{
+    position:relative; min-width:208px; max-width:100%; border:none; cursor:pointer;
+    padding:15px 40px; border-radius:999px; color:#fff; font-family:inherit;
+    font-size:21px; font-weight:900; letter-spacing:3px; line-height:1.2;
+    background:linear-gradient(180deg,#FFC24A 0%,#F59A12 100%);
+    text-shadow:0 1px 0 rgba(160,80,0,.28);
+    box-shadow:0 5px 0 #D97F06, 0 10px 20px rgba(245,154,18,.32);
+    animation:okPulse 1.9s ease-in-out infinite;
+    transition:transform .08s ease;
+    user-select:none;
+  }
+  .ok:active{transform:translateY(3px)}
+  @keyframes okPulse{
+    0%,100%{box-shadow:0 5px 0 #D97F06, 0 10px 20px rgba(245,154,18,.30), 0 0 0 0 rgba(245,166,35,.36)}
+    50%{box-shadow:0 5px 0 #D97F06, 0 10px 22px rgba(245,154,18,.40), 0 0 0 12px rgba(245,166,35,0)}
+  }
+  .ok.go{background:linear-gradient(180deg,#4CC46B 0%,#2FA14E 100%); box-shadow:0 5px 0 #1F7A39, 0 10px 20px rgba(47,161,78,.32); animation:none}
+  .ok:disabled{cursor:default}
+  .dots{display:flex; gap:6px; align-items:center; justify-content:center; height:8px}
+  .dots i{width:7px; height:7px; border-radius:50%; background:#E4D8CA; transition:all .25s ease}
+  .dots i.done{background:#F2C479}
+  .dots i.on{width:20px; border-radius:4px; background:var(--gold)}
+  .hint-line{font-size:12.5px; font-weight:800; color:var(--ink3); letter-spacing:.3px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="top">
+    <div class="brand">
+      <span class="logo">PAN<b>DO</b>KU</span>
+      <span class="tag">玩法演示</span>
+    </div>
+    <button class="restart" id="restart" type="button">↻ 重看一遍</button>
+  </header>
+
+  <main class="main">
+    <section class="guide" id="guide" aria-live="polite">
+      <div class="g-title" id="gTitle"></div>
+      <div class="g-sub" id="gSub"></div>
+      <div class="g-tip" id="gTip" hidden></div>
+    </section>
+
+    <div class="board" id="board" aria-label="4x4 演示棋盘"></div>
+
+    <div class="foot">
+      <button class="ok" id="okBtn" type="button">明白了</button>
+      <div class="dots" id="dots"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- 图标（与游戏同一套熊猫 / ✕ / 灯泡） ---------- */
+var SVG_PANDA='<svg class="panda" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
+  +'<circle cx="23" cy="24" r="15" fill="#232323"/><circle cx="77" cy="24" r="15" fill="#232323"/>'
+  +'<ellipse cx="50" cy="55" rx="38" ry="34" fill="#FFFFFF"/>'
+  +'<ellipse cx="32" cy="50" rx="12" ry="15" fill="#232323" transform="rotate(-18 32 50)"/>'
+  +'<ellipse cx="68" cy="50" rx="12" ry="15" fill="#232323" transform="rotate(18 68 50)"/>'
+  +'<ellipse cx="32" cy="50" rx="6.4" ry="7.2" fill="#FFFFFF"/><ellipse cx="68" cy="50" rx="6.4" ry="7.2" fill="#FFFFFF"/>'
+  +'<circle cx="33" cy="50" r="3.6" fill="#111"/><circle cx="69" cy="50" r="3.6" fill="#111"/>'
+  +'<circle cx="34.5" cy="48.4" r="1.5" fill="#fff"/><circle cx="70.5" cy="48.6" r="1.5" fill="#fff"/>'
+  +'<ellipse cx="19" cy="64" rx="7" ry="4.2" fill="#FF9DB6" opacity=".8"/><ellipse cx="81" cy="64" rx="7" ry="4.2" fill="#FF9DB6" opacity=".8"/>'
+  +'<ellipse cx="50" cy="62" rx="5.2" ry="3.6" fill="#232323"/>'
+  +'<path d="M42.5 70 Q50 78 57.5 70" fill="none" stroke="#232323" stroke-width="2.6" stroke-linecap="round"/>'
+  +'</svg>';
+var SVG_X='<svg class="x" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/></svg>';
+var SVG_BULB='<svg viewBox="0 0 24 24" fill="none"><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.7h5.2v-.7c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="#F5B924"/><rect x="9.2" y="17.2" width="5.6" height="2" rx="1" fill="#B8860B"/><rect x="10" y="19.6" width="4" height="1.8" rx=".9" fill="#8A6508"/></svg>';
+
+/* ---------- 演示棋盘：独立固定的 4×4（不依赖游戏关卡数据） ----------
+   色块布局与游戏第 1 关（4×4 教学盘）同一张，但这是演示自己的状态机。
+   每个色块各一只熊猫 → 解 (0,1) (1,3) (2,0) (3,2)，其中右下角深绿块只有一格。 */
+var N=4;
+var REG=[[0,0,0,0],[0,1,1,1],[2,2,2,1],[2,2,3,1]];
+var COL=['#22B4CC','#8AD467','#E05297','#2FA14E'];   /* 湖青 / 嫩绿 / 玫粉 / 翠绿（竹林主题） */
+
+var boardEl=document.getElementById('board');
+var gTitle=document.getElementById('gTitle');
+var gSub=document.getElementById('gSub');
+var gTip=document.getElementById('gTip');
+var okBtn=document.getElementById('okBtn');
+var dotsEl=document.getElementById('dots');
+var restartBtn=document.getElementById('restart');
+
+var grid=[], busy=false, stepIdx=0;
+function buildGrid(){
+  boardEl.innerHTML=''; grid=[];
+  for(var r=0;r<N;r++){
+    grid.push([]);
+    for(var c=0;c<N;c++){
+      var el=document.createElement('div');
+      el.className='cell';
+      el.style.setProperty('--c',COL[REG[r][c]]);
+      el.dataset.r=r; el.dataset.c=c;
+      boardEl.appendChild(el);
+      grid[r].push({el:el, x:false, panda:false});
+    }
+  }
+}
+function sleep(ms){return new Promise(function(res){setTimeout(res,ms)});}
+
+/* 落熊猫：弹入 + 白色水波纹 */
+async function putPanda(r,c){
+  var cell=grid[r][c];
+  if(!cell||cell.panda) return;
+  cell.panda=true; cell.x=false;
+  cell.el.innerHTML=SVG_PANDA;
+  var ring=document.createElement('i'); ring.className='ring';
+  cell.el.appendChild(ring);
+  setTimeout(function(){ if(ring.parentNode) ring.parentNode.removeChild(ring); },600);
+  await sleep(320);
+}
+/* 画 ✕：逐个依次弹出 */
+async function putX(list){
+  for(var i=0;i<list.length;i++){
+    var cell=grid[list[i][0]][list[i][1]];
+    if(!cell||cell.x||cell.panda) continue;
+    cell.x=true;
+    cell.el.innerHTML=SVG_X;
+    await sleep(105);
+  }
+  await sleep(140);
+}
+
+/* ---------- 演示步骤（简化版：每一步都停下来等用户点「明白了」） ---------- */
+var STEPS=[
+  {
+    t:'双击 <em>找到格子里的熊猫</em>',
+    s:'这种颜色只剩这一格，里面一定住着熊猫。双击闪光的那格试试！',
+    hl:[[3,2]],
+    run:async function(){ await putPanda(3,2); }
+  },
+  {
+    t:'<span class="rule">规则 1</span>一种颜色 <em>只准住一只熊猫</em>',
+    s:'每一块颜色里都恰好住一只熊猫，不多也不少。',
+    run:async function(){}
+  },
+  {
+    t:'<span class="rule">规则 2</span>熊猫的四周 <em>不能有另一只熊猫</em>',
+    s:'上下左右和四个斜角都不行。看，闪光的那 5 格都要画 ✕ 排除掉。',
+    hl:[[2,1],[2,2],[2,3],[3,1],[3,3]],
+    run:async function(){ await putX([[2,1],[2,2],[2,3],[3,1],[3,3]]); }
+  },
+  {
+    t:'<span class="rule">规则 3</span>同一行、同一列 <em>也不能有第二只</em>',
+    s:'把这只熊猫同行、同列剩下的空格也画上 ✕。',
+    hl:[[3,0],[0,2],[1,2]],
+    run:async function(){ await putX([[3,0],[0,2],[1,2]]); }
+  },
+  {
+    t:'只剩一个格子了！<em>双击找到熊猫</em>',
+    s:'粉红色这块只剩这一格还没被排除，它一定住着熊猫。',
+    hl:[[2,0]],
+    run:async function(){
+      await putPanda(2,0);
+      await sleep(260);
+      await putX([[0,0],[1,0],[1,1]]);   /* 新落子带出来的同行同列 + 四周 */
+    }
+  },
+  {
+    t:'卡住了？点一下 <em>灯泡提示</em>',
+    s:'提示会告诉你哪一格能确定，还能一键排除。看——',
+    tip:'第 2 行只剩这一格了，熊猫一定在这里 → 点「明白了」快速排除',
+    hl:[[1,3]],
+    run:async function(){
+      await putPanda(1,3);
+      await sleep(260);
+      await putX([[0,3]]);
+    }
+  },
+  {
+    t:'<em>找到最后一只熊猫</em>吧！',
+    s:'最后一格，双击它，四只熊猫就齐了。',
+    hl:[[0,1]],
+    run:async function(){
+      await putPanda(0,1);
+      boardEl.classList.add('win');
+    }
+  },
+  {
+    t:'<em>太棒了！</em>你已经掌握游戏规则',
+    s:'四只熊猫全部找到。准备好了，就去挑战真正的关卡吧！',
+    btn:'去玩一局',
+    final:true
+  }
+];
+
+function setFocus(hl){
+  var set={};
+  (hl||[]).forEach(function(p){ set[p[0]+','+p[1]]=1; });
+  var any=!!(hl&&hl.length);
+  for(var r=0;r<N;r++) for(var c=0;c<N;c++){
+    var el=grid[r][c].el, on=!!set[r+','+c];
+    el.classList.toggle('hl', on);
+    el.classList.toggle('dim', any && !on);
+  }
+}
+
+function renderStep(){
+  var st=STEPS[stepIdx];
+  gTitle.innerHTML=st.t;
+  gSub.innerHTML=st.s||'';
+  if(st.tip){ gTip.innerHTML=SVG_BULB+'<span>'+st.tip+'</span>'; gTip.hidden=false; }
+  else { gTip.hidden=true; gTip.innerHTML=''; }
+  okBtn.textContent=st.btn||'明白了';
+  okBtn.classList.toggle('go', !!st.final);
+  var html='';
+  for(var i=0;i<STEPS.length;i++) html+='<i class="'+(i===stepIdx?'on':(i<stepIdx?'done':''))+'"></i>';
+  dotsEl.innerHTML=html;
+  setFocus(st.hl||[]);
+}
+
+function resetDemo(){
+  busy=false; stepIdx=0;
+  boardEl.classList.remove('win');
+  okBtn.disabled=false;
+  buildGrid();
+  renderStep();
+}
+
+okBtn.addEventListener('click', async function(){
+  if(busy) return;
+  var st=STEPS[stepIdx];
+  if(st.final){
+    /* 演示结束：去真正的游戏（本页与 index.html 同级目录时可用） */
+    location.href='../index.html';
+    return;
+  }
+  busy=true; okBtn.disabled=true;
+  try{ if(st.run) await st.run(); }catch(e){ console.error(e); }
+  await sleep(240);
+  if(stepIdx<STEPS.length-1) stepIdx++;
+  renderStep();
+  okBtn.disabled=false; busy=false;
+});
+
+restartBtn.addEventListener('click', function(){ if(busy) return; resetDemo(); });
+
+resetDemo();
+})();
+</script>
+</body>
+</html>
