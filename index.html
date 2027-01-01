@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2027-01-01T21:12+08:00">
+<meta name="pandoku-build" content="2027-01-01T22:22+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3513,17 +3513,16 @@ function bgmSync(){ renderBgmUI(); if(bgmId()!==bgmCur)bgmApply(); }
 
 /* ================= 过程鼓励语音（E 组 · TopmadeMarti 女声 13 条，同一位演员） =================
    和背景音乐一样只在棋局里出声（回首页 / 切后台立即停）：
-   开局一句 → 找到第 3 只起每找到一只都夸一句（越往后档位越高：praise1 轻夸 → praise2 升级 → praise3 最好听）
+   开局不播报 → 从找到第 5 只熊猫起每找到一只都夸一句（越往后档位越高：praise1 轻夸 → praise2 升级 → praise3 最好听）
    → 放错后补对说一句「That's better.」→ 通关（零失误单独一池）/ 失败各一句。
    语音正在播时新的一句不硬抢，进队列等它念完接上（只留最新一条）。
    语音响起时背景音乐自动压低到 30%，说完再恢复。设置 →「鼓励语音」开关（save.vox：1 开 / 0 关）。 */
 const VOX_BASE='audio/vox/';
 const VOX_VOL=.9;
 const VOX_POOL={
-  start:['e08-lets-do-this','e09-lets-go','e13-all-set'],
-  praise1:['e02-nice-job','e04-yay','e03-woohoo'],                           /* 找到第 3 只起 · 轻夸（进度 < 50%） */
-  praise2:['e01-awesome','e07-this-is-so-fun','e02-nice-job','e03-woohoo'],  /* 过半 · 升级（50%~75%） */
-  praise3:['e06-youre-the-best','e10-too-easy','e01-awesome','e05-we-did-it'], /* 收尾 · 最好听（> 75%） */
+  praise1:['e02-nice-job','e04-yay','e03-woohoo'],                           /* 第 5 只 · 轻夸 */
+  praise2:['e01-awesome','e07-this-is-so-fun','e02-nice-job','e03-woohoo'],  /* 第 6~7 只 · 升级 */
+  praise3:['e06-youre-the-best','e10-too-easy','e01-awesome','e05-we-did-it'], /* 第 8 只起 · 收尾最好听 */
   recover:['e11-thats-better'],
   win:['e05-we-did-it','e03-woohoo','e01-awesome'],
   winPerfect:['e06-youre-the-best','e01-awesome','e10-too-easy'],
@@ -4680,16 +4679,15 @@ function placePanda(r,c){
     voxPlay(state.mistakes===0?VOX_POOL.winPerfect:VOX_POOL.win,{force:true});
     setTimeout(showWin,650);
   }else{
-    /* 过程鼓励语音：找到第 3 只起，每找到一只都夸一句；越到后面夸得越狠（按已找到数/总数分三档，包不够就档内轮换重复）
+    /* 过程鼓励语音：找到第 5 只起，每找到一只都夸一句；越到后面夸得越狠（第 5 只轻夸 → 第 6~7 只升级 → 第 8 只起最好听）
        —— 放错后补对先说「That's better.」；上一句没念完则进队列，念完接上，不打断 */
     state.voxCombo=(state.voxCombo||0)+1;
     if(state.voxAfterMiss){ state.voxAfterMiss=false; voxPlay(VOX_POOL.recover,{gap:1600}); }
     else{
       let found=0;
       for(const row of state.cells)for(const x of row)if(x.type==='panda')found++;
-      if(found>=3){
-        const p=found/state.n;
-        const pool=p<0.5?VOX_POOL.praise1:(p<=0.75?VOX_POOL.praise2:VOX_POOL.praise3);
+      if(found>=5){
+        const pool=found<=5?VOX_POOL.praise1:(found<=7?VOX_POOL.praise2:VOX_POOL.praise3);
         voxPlay(pool,{queue:true});
       }
     }
@@ -5631,10 +5629,8 @@ function startLevel(mode,idx){
   }
   showScreen('scrGame');
   try{bgmApply()}catch(e){}                    /* 在点击手势内同步起播（绕过移动端自动播放拦截） */
-  /* 开局鼓励一句（Let's do this / Let's go / All set）：和 BGM 一样在点击手势内同步起播，
-     移动端 WebView 不会把它当自动播放拦下；上一关没说完的语音顺带停掉 */
+  /* 进局只停掉上一关没说完的语音（开局不再播报；鼓励语音从找到第 5 只熊猫起） */
   voxStop();
-  voxPlay(VOX_POOL.start,{force:true});
   $('loading').classList.add('show');
   /* 让加载态先绘制，再取题 */
   setTimeout(()=>{
@@ -5658,7 +5654,7 @@ function startLevel(mode,idx){
     state.elapsed=saved?saved.elapsed:0;
     state.retried=saved?!!saved.retried:false;
     state.over=false;state.won=false;
-    state.voxCombo=0;state.voxAfterMiss=false;    /* 新一局：连续落对计数与「补对」标记清零（开局语音已在点击手势里播过） */
+    state.voxCombo=0;state.voxAfterMiss=false;    /* 新一局：连续落对计数与「补对」标记清零（开局不播语音） */
     bgmStarting=false;
     /* 教学关 / 第 4 关标记指引：进入时强制退出标记模式，保证引导从干净状态开始 */
     if(L&&(L.tutorial||L.coach)&&state.note){state.note=false;save.note=false}
@@ -5706,8 +5702,7 @@ function resetLevel(){
   state.over=false;state.won=false;
   state.voxCombo=0;state.voxAfterMiss=false;
   renderBoard();startTimer();persist();
-  try{bgmApply()}catch(e){}                       /* 重开一局：背景音乐重新响起 */
-  voxPlay(VOX_POOL.start,{force:true});           /* 重新开始也来一句开局鼓励 */
+  try{bgmApply()}catch(e){}                       /* 重开一局：背景音乐重新响起（不播开局语音） */
   if(normal)snapshotResume();                     /* 立刻把「已重试」写进快照：重试后退出再续玩也不会恢复翻倍 */
 }
 
@@ -7468,7 +7463,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2027-01-01T21:12+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-01T22:22+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
