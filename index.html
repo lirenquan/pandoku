@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2027-01-01T10:53+08:00">
+<meta name="pandoku-build" content="2027-01-01T19:26+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -744,6 +744,9 @@
   }
   .toast.show{opacity:1}
   .toast.bad{background:rgba(229,72,77,.95)}
+  /* 行内图标（如竹子）：必须给定尺寸，否则内联 svg 会按默认 300×150 撑成一个黑块 */
+  .toast svg{width:15px;height:15px;display:inline-block;vertical-align:-2.5px;margin:0 1px}
+  .toast.wrap{white-space:normal;text-align:center;line-height:1.55;border-radius:18px;max-width:86vw;padding:10px 16px}
 
   /* ================= 主题（可随时切换） ================= */
   .theme-btn{
@@ -3436,9 +3439,9 @@ function buildCells(n,region){
 /* ================= DOM ================= */
 const $=id=>document.getElementById(id);
 const $board=$('board');
-function toast(msg,bad){
-  const el=$('toast');el.innerHTML=msg;el.classList.toggle('bad',!!bad);el.classList.add('show');
-  clearTimeout(el._tm);el._tm=setTimeout(()=>el.classList.remove('show'),1500);
+function toast(msg,bad,wrap){
+  const el=$('toast');el.innerHTML=msg;el.classList.toggle('bad',!!bad);el.classList.toggle('wrap',!!wrap);el.classList.add('show');
+  clearTimeout(el._tm);el._tm=setTimeout(()=>el.classList.remove('show'),wrap?2600:1500);
 }
 function buzz(ms){ if(state.vib&&navigator.vibrate) try{navigator.vibrate(ms)}catch(e){} }
 
@@ -6887,7 +6890,7 @@ $('rkBack').onclick=()=>{
   $('scrimRank').classList.remove('show');
   if(!$('scrGame').classList.contains('on'))renderHome();
 };
-$('rkInfo').onclick=()=>toast(t('按今日获得的 {b} 数量排名 · 每天 0 点开榜，次日结算发奖',{b:SVG_BAMBOO_S}));
+$('rkInfo').onclick=()=>toast(t('按今日获得的 {b} 数量排名 · 每天 0 点开榜，次日结算发奖',{b:SVG_BAMBOO_S}),false,true);
 $('awardDbl').onclick=awardDblClaim;
 $('awardOk').onclick=()=>{
   $('scrimAward').classList.remove('show');
@@ -6968,7 +6971,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2027-01-01T10:53+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-01T19:26+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
