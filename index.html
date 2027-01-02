@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2027-01-02T16:15+08:00">
+<meta name="pandoku-build" content="2027-01-02T17:05+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -908,7 +908,7 @@
   }
   .eat-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;width:100%;padding:0 16px}
   .eat-svg{width:300px;height:330px;overflow:visible}
-  /* 通关动画：被找到的熊猫把竹子吃得干干净净 → 鼓腮 → 舔嘴 → 贼眉鼠眼定格（播一遍停在末帧） */
+  /* 通关动画：被找到的熊猫把竹子吃得干干净净 → 鼓腮 → 咽下 → 眯眼咧嘴满足笑定格（轻轻呼吸，播一遍停在末帧） */
   .eat-img{
     display:block;width:min(276px,74vw);height:auto;margin:0 auto;
     filter:drop-shadow(0 12px 14px rgba(160,100,0,.20));
@@ -1226,6 +1226,7 @@
   .tut-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
   .tut-head .icon-btn{width:36px;height:36px;background:rgba(255,255,255,.82);color:#4A3728;box-shadow:none;border:1.5px solid #E4D5C4}
   .tut-head .icon-btn svg{width:20px;height:20px}
+  .tut-head .icon-btn.skip{width:auto;padding:0 13px;border-radius:999px;font-family:inherit;font-size:13px;font-weight:900;letter-spacing:1px;color:#8B4A2B;background:#FFF6E7}
   .tut-title{font-size:16px;font-weight:900;letter-spacing:2px;color:#8B4A2B;flex:1;text-align:center}
   .tut-redo{border:1.5px solid #E4D5C4;background:rgba(255,255,255,.7);color:#8A7566;font-size:12.5px;font-weight:800;border-radius:999px;padding:6px 12px;cursor:pointer;font-family:inherit;flex:none}
   .tut-card{background:#fff;border:2px solid #E9D9C6;border-radius:18px;padding:12px 15px 11px;text-align:center;box-shadow:0 4px 0 rgba(120,90,60,.07);min-height:94px;display:flex;flex-direction:column;justify-content:center;gap:5px}
@@ -1556,7 +1557,7 @@
       <button class="icon-btn" id="tutClose" aria-label="退出教学">
         <svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
       </button>
-      <div class="tut-title">互动教学</div>
+      <div class="tut-title" id="tutTitle">互动教学</div>
       <button class="tut-redo" id="tutRedo">↻ 重看</button>
     </div>
     <div class="tut-card" aria-live="polite">
@@ -1676,6 +1677,9 @@ const CJK_RE=/[\u3400-\u9fff]/;
 const I18N_EN={
   /* ---- 静态界面 / 通用 ---- */
   "熊猫逻辑解谜":"Pandoku",
+  "新手引导":"Getting Started",
+  "跳过":"Skip",
+  "开始闯关":"Start playing",
   "今日":"Today’s",
   "榜":"Board",
   "今日{b}榜":"Today’s {b} Board",
@@ -1842,6 +1846,7 @@ const I18N_EN={
   "广告暂未接入 · 接入后可看视频领 1 个{k}":"Ads aren’t connected yet · watch a video here later for +1 {k}",
   "熊猫 +1":"Panda +1",
   "提示 +1":"Hint +1",
+  "新手礼包：熊猫 ×2 · 提示 ×5":"Starter gift: Panda ×2 · Hint ×5",
   "道具·熊猫":"Panda",
   "道具·提示":"Hint",
   "笔记模式下道具不可用，先关闭左边的「标记」开关":"Props are paused in Note mode — switch off Note on the left first",
@@ -2867,7 +2872,7 @@ function speedHTML(L,elapsed){
 
 /* ================= 存档 ================= */
 const SAVE_KEY='pandoku_save_v1';
-const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',note:false,resumes:{},bgm:5,vox:1,lang:'',cb:0,ver:3};
+const save={lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:"",rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',note:false,resumes:{},bgm:5,vox:1,lang:'',cb:0,guide:0,ver:3};
 /* 新用户默认档案：英文名 Panda + 4 位随机字母数字（如 Panda7K3M），头像默认 0 号胖达；
    生成时避开全部机器人昵称、本机发过的名字和当前名字，撞名就重抽，尽量保证唯一。 */
 const GUEST_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2935,9 +2940,10 @@ function adoptSave(s){
   if(typeof save.hints!=='number'||save.hints<0||isNaN(save.hints))save.hints=0;
   if(typeof save.note!=='boolean')save.note=false;
   if(save.cb!==0&&save.cb!==1)save.cb=0;   /* 色盲模式：0 关 / 1 开（常开，写入存档） */
-  /* 教程道具奖励改为「前 4 关全部通关后一次性发 熊猫×2、提示×5」：
-     老存档拿过第 4 关标记指引礼（noteGift）的视为已领，避免重复发；没拿过的等通关第 4 关时补发 */
-  if(typeof save.tutGift!=='boolean')save.tutGift=!!save.noteGift;
+  if(typeof s.guide!=='number')save.guide=1;   /* 新手向导：老存档没有 guide 字段 → 视为已看过，不强制重看 */
+  /* 新手礼包（熊猫×2、提示×5）改为「首次开始正式关卡时发」：
+     老存档拿过第 4 关标记指引礼（noteGift）的视为已领，避免重复发；没拿过的等下次进关 / 通关时补发 */
+  if(typeof save.tutGift!=='boolean')save.tutGift=!!save.noteGift||!!(save.lv>0||Object.keys(save.done||{}).length>0);   /* 有进度的老存档按已领过新手礼包处理，避免重复发 */
   if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
   if(!save.dailyPlays||typeof save.dailyPlays!=='object'||Array.isArray(save.dailyPlays))save.dailyPlays={};
   if(!save.rankPaid||typeof save.rankPaid!=='object'||Array.isArray(save.rankPaid))save.rankPaid={};
@@ -2990,6 +2996,7 @@ function loadSave(){
   if(!save.name.trim()){save.name=genGuestName();dirty=true}
   if(typeof save.note!=='boolean')save.note=false;
   if(save.cb!==0&&save.cb!==1)save.cb=0;   /* 色盲模式：0 关 / 1 开（常开，写入存档） */
+  if(save.guide!==0&&save.guide!==1)save.guide=1;   /* 新手向导：0 还没看过 / 1 已看过或跳过 */
   if(!save.resumes||typeof save.resumes!=='object'||Array.isArray(save.resumes))save.resumes={};
   const sPanda=save.panda,sHints=save.hints,sStreak=save.streak,sStreakKey=save.streakKey;
   state.note=!!save.note;
@@ -3084,11 +3091,13 @@ function remoteSaveWins(remote, local){
   return false;
 }
 function adoptCloudSave(remote){
-  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},bgm:5,vox:1,cb:0,ver:3,updatedAt:0};
+  const fresh = {lv:0,done:{},daily:{},dailyPlays:{},panda:0,hints:0,medals:0,streak:0,streakKey:'',rank:null,rankPaid:{},rankAward:null,totalBamboo:0,tut:{},theme:'bamboo',ava:0,name:'',note:false,resumes:{},bgm:5,vox:1,cb:0,guide:0,ver:3,updatedAt:0};
   const keepTotal=Math.max(Number(save.totalBamboo)||0,Number(remote&&remote.totalBamboo)||0);
   for(const k of Object.keys(save))delete save[k];
   Object.assign(save, fresh, remote);
+  const remoteHasGuide=!!(remote&&typeof remote.guide==='number');
   adoptSave(save);
+  if(!remoteHasGuide)save.guide=1;   /* 云端老存档没有 guide → 按老用户处理 */
   /* 累计竹子是记录：云端与本机谁更高取谁，不因整份存档切换而变小 */
   save.totalBamboo=Math.max(Number(save.totalBamboo)||0,keepTotal);
   if(typeof save.lv!=='number'||save.lv<0)save.lv=0;
@@ -4279,7 +4288,7 @@ const TUT_PANDA='<svg class="tpanda" viewBox="0 0 100 100" xmlns="http://www.w3.
   +'<ellipse cx="50" cy="62" rx="5.2" ry="3.6" fill="#232323"/>'
   +'<path d="M42.5 70 Q50 78 57.5 70" fill="none" stroke="#232323" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const TUT_X='<svg class="tx" viewBox="0 0 24 24" fill="none"><path d="M5 5l14 14M19 5L5 19" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/></svg>';
-let tutOpen=false,tutGrid=null,tutStep=0,tutBusy=false,tutToken=0,tutLastTap=null,tutTapTm=null,tutPt=null,tutNudgeTm=null,tutInGame=false;
+let tutOpen=false,tutGrid=null,tutStep=0,tutBusy=false,tutToken=0,tutLastTap=null,tutTapTm=null,tutPt=null,tutNudgeTm=null,tutInGame=false,tutIntro=false;
 
 function tutSleep(ms,tk){return new Promise(r=>setTimeout(()=>r(tk===undefined||tk===tutToken),ms));}
 function tutBuild(){
@@ -4399,6 +4408,12 @@ const TUT_STEPS=[
 
 function tutRender(){
   const st=TUT_STEPS[tutStep];
+  const tt=$('tutTitle');if(tt)tt.textContent=tutIntro?t('新手引导'):t('互动教学');
+  const tc=$('tutClose');
+  if(tc){
+    if(tutIntro){ tc.classList.add('skip'); tc.innerHTML='<span>'+t('跳过')+'</span>'; tc.setAttribute('aria-label',t('跳过')); }
+    else{ tc.classList.remove('skip'); if(!tc.querySelector('svg'))tc.innerHTML='<svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'; tc.setAttribute('aria-label','退出教学'); }
+  }
   $('tutT').innerHTML=t(st.t);
   $('tutS').innerHTML=t(st.s);
   tutHideTip();
@@ -4406,7 +4421,7 @@ function tutRender(){
   const btn=$('tutBtn'),act=$('tutAct');
   if(st.final){
     btn.style.display='';btn.disabled=false;btn.classList.add('go');
-    btn.textContent=tutInGame?t('回到游戏'):t('去玩一局');
+    btn.textContent=tutInGame?t('回到游戏'):(tutIntro?t('开始闯关'):t('去玩一局'));
     act.style.display='none';
   }else if(st.act){
     btn.style.display='none';
@@ -4426,7 +4441,8 @@ function tutReset(){
   $('tutNudge').classList.remove('show');$('tutNudge').textContent='';
   tutBuild();tutRender();
 }
-function startTut(){
+function startTut(intro){
+  tutIntro=!!intro;
   learnPause();tutInGame=learnPaused;
   $('scrimLearn').classList.remove('show');
   $('scrimHelp').classList.remove('show');
@@ -4436,6 +4452,7 @@ function startTut(){
 }
 function closeTut(go){
   const wasGame=tutInGame;
+  if(tutIntro){ tutIntro=false; save.guide=1; persist(); }   /* 向导完成或跳过都只出现一次 */
   tutToken++;tutOpen=false;tutBusy=false;tutLastTap=null;tutPt=null;
   clearTimeout(tutTapTm);
   $('tut').classList.remove('show');
@@ -5630,6 +5647,9 @@ function startLevel(mode,idx){
     state.lvIndex=Math.max(0,Math.min(LV_CAP-1,idx|0));
     state.lvNo=getLevel(state.lvIndex).id;
   }
+  /* 新手礼包：首次开始正式关卡（看完或跳过向导后点的第一关，通常就是第 1 关）即发 熊猫 ×2、提示 ×5 */
+  const newGift=state.mode==='level'&&grantTutorialGift().length>0;
+  if(newGift)persist();
   showScreen('scrGame');
   try{bgmApply()}catch(e){}                    /* 在点击手势内同步起播（绕过移动端自动播放拦截） */
   /* 进局只停掉上一关没说完的语音（开局不再播报；鼓励语音从找到第 5 只熊猫起） */
@@ -5671,6 +5691,7 @@ function startLevel(mode,idx){
     playBlinds(()=>{
       if(state.level!==lv)return;                 /* 期间已切关则作废 */
       startTimer();
+      if(newGift)toast(t('新手礼包：熊猫 ×2 · 提示 ×5'));   /* 第一次进正式关卡：告知已发新手礼包 */
       /* 第 1~3 关与第 4 关（标记开关）：进入关卡后先做引导（引导期间计时暂停） */
       if(L&&(L.tutorial||L.coach))startCoach(L.coach||L.id);
       if(!lv.unique)toast(t('此尺寸解不唯一，仍按隐藏解校验'));
@@ -6649,9 +6670,9 @@ function showRank(ctx,claim,asResult){
 function isTutorialLevel(){
   return state.mode==='level'&&!!getLevel(state.lvIndex).tutorial;
 }
-/* 通关动画：被找到的熊猫把竹子吃得干干净净 → 鼓腮 → 舔嘴 → 贼眉鼠眼定格（播一遍停在末帧）
-   时间轴：0~0.52s 惊 · 0.52~2.48s 吃竹 · 2.48~3.25s 鼓腮心虚 · 3.25~3.9s 吐舌咽下 · 3.9~4.62s 斜瞟挑眉 · 4.62~5.57s 定格 */
-const EAT_IMG='assets/panda-anim/v3/panda-eat-once.webp?v=3';
+/* 通关动画：被找到的熊猫把竹子吃得干干净净 → 鼓腮 → 咽下 → 眯眼咧嘴满足笑定格（轻轻呼吸，播一遍停在末帧）
+   时间轴：0~0.52s 惊 · 0.52~3.46s 吃竹 · 3.46~3.57s 鼓腮 · 3.57~3.74s 咽下 / 笑开 · 3.74~5.57s 满足大笑定格（v4 换掉原吐舌挑眉） */
+const EAT_IMG='assets/panda-anim/v3/panda-eat-once.webp?v=4';
 const EAT_MS=5400;
 const BITE_MS=[600,880,1160,1440,1720,2000,2280];   /* 吃竹阶段每咬一口的起点 */
 const YUM_MS=3400;                                   /* 咽下 / 舔嘴 */
@@ -7021,13 +7042,10 @@ function demoDone(kind){
   if(!s||s.demo!==kind)return;
   setTimeout(()=>{if(coachSteps&&coachSteps[coachIdx]===s)coachNext()},900);
 }
-/* 教程道具奖励：前 4 个教程关全部完成后一次性发 熊猫 ×2、提示 ×5（每份存档只发一次）。
-   中间的教学关不再单独送道具，避免奖励碎片化。 */
-const TUT_LEVEL_IDS=[1,2,3,4];
+/* 新手礼包：正式开玩第一关时一次性发 熊猫 ×2、提示 ×5（每份存档只发一次；跳过向导同样发放）。
+   原为「第 1~4 关演示关全部通过后发」，现 1~4 关已恢复普通关 → 改为进入正式关卡（startLevel）时即发。 */
 function grantTutorialGift(){
   if(save.tutGift)return [];
-  const done=save.done||{};
-  if(!TUT_LEVEL_IDS.every(id=>!!done[id]))return [];
   save.tutGift=true;
   state.panda+=2;state.hints+=5;
   return [['panda',2],['hint',5]];
@@ -7445,6 +7463,8 @@ showScreen('scrHome');
 startHomeTick();
 i18nDom(document.body);
 renderLangUI();                              /* 首页今日榜倒计时每秒走动 */
+/* 新用户首次进入（本地没有存档）：自动先走一遍互动向导，学会基本操作后再去闯关；老存档 guide=1 不再弹出 */
+if(save.guide!==1)setTimeout(()=>{ if(save.guide!==1&&!tutOpen)startTut(true); },340);
 setTimeout(()=>showRankAwardIfAny(),420);     /* 昨日榜单结算奖励：进入首页后弹出 */
 /* 切后台 / 关闭页面时也保存进行中的对局进度（只写本机，避免误触云同步） */
 function saveProgressOnLeave(){
@@ -7466,7 +7486,7 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2027-01-02T16:15+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-02T17:05+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
   if(vl)vl.textContent=t('版本 {v} · 熊猫逻辑解谜',{v:BUILD.slice(5,16).replace('T',' ')});
