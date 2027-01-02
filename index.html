@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="pandoku-build" content="2027-01-01T22:33+08:00">
+<meta name="pandoku-build" content="2027-01-02T16:15+08:00">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>胖达趣味数独 Pandoku</title>
+<title>熊猫逻辑解谜 Pandoku</title>
+<meta name="description" content="熊猫主题的逻辑解谜：像数独一样按行、列和色块推理，像扫雷一样标记排除；双击放熊猫、拖动划一片 ✕，1000+ 关、每日挑战，还能拼速度上今日榜。">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <style>
   :root{
@@ -1297,7 +1298,7 @@
   <div class="h-logo">
     <div class="l1">PAN</div>
     <div class="l2">D<span class="o-ring"></span>KU</div>
-    <div class="h-sub">胖达趣味数独</div>
+    <div class="h-sub">熊猫逻辑解谜</div>
   </div>
 
   <div class="h-sp"></div>
@@ -1629,7 +1630,7 @@
   <div class="sheet">
     <h3>隐私与条款</h3>
     <div class="priv">
-      <p>《胖达趣味数独》是一款单机休闲游戏。我们尽量少收集数据，说明如下：</p>
+      <p>《熊猫逻辑解谜》是一款单机休闲游戏。我们尽量少收集数据，说明如下：</p>
       <h4>本机保存与云同步</h4>
       <p>未登录时，关卡进度、道具数量、昵称与头像选择、广告频次记录只保存在你当前设备的浏览器本地存储（localStorage）中，不会上传到我们的服务器；清除浏览器数据或更换设备后会丢失。</p>
       <p>当你主动点击「登录同步」并使用 WorkBuddy 账号登录后，上述游戏存档会保存到 WorkBuddy 云服务数据库，按账号隔离、仅你本人可读写，用于在不同设备间恢复进度。退出登录后云端副本保留，本机进度也继续保留；你可以随时在设置中退出云同步。云同步仅在 WorkBuddy 发布的主链接域名下可用。</p>
@@ -1674,7 +1675,7 @@ let LANG='zh';
 const CJK_RE=/[\u3400-\u9fff]/;
 const I18N_EN={
   /* ---- 静态界面 / 通用 ---- */
-  "胖达趣味数独":"Pandoku",
+  "熊猫逻辑解谜":"Pandoku",
   "今日":"Today’s",
   "榜":"Board",
   "今日{b}榜":"Today’s {b} Board",
@@ -1754,7 +1755,7 @@ const I18N_EN={
   "提示：哪些格可以排除，以及为什么":"Hint: which cells can be excluded, and why",
   "推理提示":"Hint",
   /* ---- 隐私说明 ---- */
-  "《胖达趣味数独》是一款单机休闲游戏。我们尽量少收集数据，说明如下：":"Pandoku is a casual single-player game. We collect as little data as possible. Here’s the rundown:",
+  "《熊猫逻辑解谜》是一款单机休闲游戏。我们尽量少收集数据，说明如下：":"Pandoku is a casual single-player game. We collect as little data as possible. Here’s the rundown:",
   "本机保存与云同步":"Local Storage & Cloud Sync",
   "未登录时，关卡进度、道具数量、昵称与头像选择、广告频次记录只保存在你当前设备的浏览器本地存储（localStorage）中，不会上传到我们的服务器；清除浏览器数据或更换设备后会丢失。":"When you’re not signed in, level progress, prop counts, nickname and avatar choices, and ad-frequency records stay in your browser’s localStorage on this device — never uploaded to our servers. Clearing browser data or switching devices will lose them.",
   "当你主动点击「登录同步」并使用 WorkBuddy 账号登录后，上述游戏存档会保存到 WorkBuddy 云服务数据库，按账号隔离、仅你本人可读写，用于在不同设备间恢复进度。退出登录后云端副本保留，本机进度也继续保留；你可以随时在设置中退出云同步。云同步仅在 WorkBuddy 发布的主链接域名下可用。":"If you choose “Sign in to Sync” with your WorkBuddy account, this save data is stored in the WorkBuddy cloud database — isolated per account and readable only by you — so you can restore progress across devices. Signing out keeps both the cloud copy and your local progress; you can sign out of cloud sync anytime in Settings. Cloud sync is available only on the WorkBuddy-hosted link.",
@@ -1887,7 +1888,7 @@ const I18N_EN={
   "通关 {n} 关后开启每日挑战":"Clear {n} levels to unlock the Daily Challenge",
   "头像 {n}":"Avatar {n}",
   /* ---- 版本检查 ---- */
-  "版本 {v} · 胖达趣味数独":"Version {v} · Pandoku",
+  "版本 {v} · 熊猫逻辑解谜":"Version {v} · Pandoku",
   "检查中…":"Checking…",
   "正在检查，请稍候…":"Checking, please wait…",
   "已是最新版本":"You’re on the latest version",
@@ -2072,7 +2073,7 @@ function t(s,vars){
 }
 function setPageLang(){
   document.documentElement.lang=LANG==='zh'?'zh-CN':'en';
-  document.title=LANG==='zh'?'胖达趣味数独 Pandoku':'Pandoku — Cute Panda Sudoku';
+  document.title=LANG==='zh'?'熊猫逻辑解谜 Pandoku':'Pandoku — Panda Logic Puzzle';
 }
 /* 静态 HTML 文本 / 属性的双向翻译：英文时把中文文本记进 WeakMap 再替换，切回中文时还原 */
 const I18N_TEXT_ORIG=new WeakMap(),I18N_ATTR_ORIG=new WeakMap(),I18N_ATTRS=['title','aria-label','placeholder','alt'];
@@ -7465,10 +7466,10 @@ document.addEventListener('visibilitychange',()=>{
 initCloud();
 
 /* ================= 版本自检（防止微信等内置 WebView 缓存旧页面） ================= */
-const BUILD='2027-01-01T22:33+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
+const BUILD='2027-01-02T16:15+08:00';   /* 发版时必须与 <head> 的 meta[name=pandoku-build] 一起改，否则检查更新会误判有新版本 */
 function renderVerLine(){
   const vl=$('verLine');
-  if(vl)vl.textContent=t('版本 {v} · 胖达趣味数独',{v:BUILD.slice(5,16).replace('T',' ')});
+  if(vl)vl.textContent=t('版本 {v} · 熊猫逻辑解谜',{v:BUILD.slice(5,16).replace('T',' ')});
 }
 renderVerLine();
 (function(){
